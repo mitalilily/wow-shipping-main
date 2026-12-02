@@ -1,0 +1,1 @@
+ALTER TABLE "service_providers" ADD COLUMN "poll_tracking" boolean DEFAULT true NOT NULL;

@@ -1,0 +1,20 @@
+import { Router } from "express";
+import { body, query } from "express-validator";
+import { asyncHandler } from "../middleware/asyncHandler.js";
+import { requireAdminAuth } from "../middleware/auth.js";
+import { requireAdminPermission } from "../middleware/requireAdminPermission.js";
+import { validate } from "../middleware/validate.js";
+import { attachAdminScope } from "../middleware/adminScope.js";
+import { handleCreditSettlement, handleCreditSettlementPreview, handleDeleteCreditAccount, handleListCreditAccounts, handleListCreditTransactions, handleSaveCreditAccount, handleSetCreditAccountActive } from "../controllers/creditBilling.controller.js";
+
+const router = Router();
+router.use(requireAdminAuth);
+router.use(attachAdminScope);
+router.get("/accounts", requireAdminPermission("codremittance.view"), query("search").optional().isString().trim(), validate, asyncHandler(handleListCreditAccounts));
+router.get("/transactions", requireAdminPermission("codremittance.view"), query("userId").optional().isUUID(), validate, asyncHandler(handleListCreditTransactions));
+router.put("/accounts", requireAdminPermission("codremittance.credit_manually"), [body("userId").isUUID(), body("creditLimit").isFloat({ min: 0 }), body("isActive").optional().isBoolean(), body("dueDate").optional({ nullable: true }).isISO8601(), body("statementFrequency").optional().isIn(["weekly", "monthly"]), body("statementDay").optional().isInt({ min: 1, max: 31 }), body("usageAlertThresholdPercent").optional().isInt({ min: 1, max: 100 }), body("settlementModes").optional().isArray()], validate, asyncHandler(handleSaveCreditAccount));
+router.patch("/accounts/:userId/status", requireAdminPermission("codremittance.credit_manually"), body("isActive").isBoolean(), validate, asyncHandler(handleSetCreditAccountActive));
+router.delete("/accounts/:userId", requireAdminPermission("codremittance.credit_manually"), asyncHandler(handleDeleteCreditAccount));
+router.post("/settlement-preview", requireAdminPermission("codremittance.confirm_settlement"), [body("remittanceIds").isArray({ min: 1 }), body("remittanceIds.*").isUUID()], validate, asyncHandler(handleCreditSettlementPreview));
+router.post("/settle", requireAdminPermission("codremittance.confirm_settlement"), [body("remittanceIds").isArray({ min: 1 }), body("utrNumber").optional().isString().trim()], validate, asyncHandler(handleCreditSettlement));
+export default router;

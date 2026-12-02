@@ -1,0 +1,283 @@
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { db } from "../config/db.js";
+import { courierBrands, couriers, serviceProviders } from "../db/schema.js";
+import type { Pagination } from "../types/index.js";
+import { brandFor } from "../config/courierBrands.js";
+import { AppError } from "../utils/AppError.js";
+
+export class CourierError extends AppError {
+  constructor(status: number, message: string) {
+    super(status, message);
+    this.name = "CourierError";
+  }
+}
+
+type CourierRow = typeof couriers.$inferSelect;
+
+/** The brand fields a courier row carries when joined against courier_brands. */
+export interface CourierBrandRef {
+  brandId: string | null;
+  brandName: string | null;
+  brandLogo: string | null;
+}
+
+/**
+ * The mark to render for a courier, in priority order:
+ *   1. a logo pinned on the courier itself (per-service override)
+ *   2. its brand's logo (courier_brands.logo_url) — the normal case
+ *
+ * Deliberately does NOT fall back to the aggregator's logo: sellers must never
+ * see the provider behind a courier, so an unmapped courier resolves to null
+ * and the UI renders the platform mark instead. Map it to a brand in
+ * Admin → Couriers to give it a real logo.
+ */
+export function resolveCourierLogo(
+  courierLogo: string | null | undefined,
+  brandLogo: string | null | undefined,
+): string | null {
+  return courierLogo || brandLogo || null;
+}
+
+export interface CourierListItem extends CourierBrandRef {
+  id: string;
+  name: string;
+  serviceProvider: string;
+  serviceProviderDisplayName: string;
+  courierType: "delivery";
+  businessType: string[];
+  isEnabled: boolean;
+  logo: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+function toListItem(doc: CourierRow & Partial<CourierBrandRef>): CourierListItem {
+  const provider = brandFor(doc.serviceProvider);
+  return {
+    id: doc.id,
+    name: doc.name,
+    serviceProvider: doc.serviceProvider,
+    serviceProviderDisplayName: provider.name,
+    brandId: doc.brandId ?? null,
+    brandName: doc.brandName ?? null,
+    brandLogo: doc.brandLogo ?? null,
+    // courierType isn't a column on the new schema; default to "delivery".
+    courierType: (doc.courierType as "delivery" | null) ?? "delivery",
+    businessType: doc.businessType ?? [],
+    isEnabled: doc.isEnabled,
+    logo: resolveCourierLogo(doc.logo, doc.brandLogo),
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+export interface CourierStats {
+  total: number;
+  enabled: number;
+  disabled: number;
+  delivery: number;
+}
+
+export interface ListCouriersResult {
+  couriers: CourierListItem[];
+  pagination: Pagination;
+  stats: CourierStats;
+}
+
+export async function listCouriers(opts?: {
+  serviceProvider?: string;
+  businessType?: string;
+  isEnabled?: boolean;
+  brandId?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ListCouriersResult> {
+  const page = opts?.page ?? 1;
+  const limit = opts?.limit ?? 50;
+  const skip = (page - 1) * limit;
+
+  const conditions = [] as ReturnType<typeof eq>[];
+  if (opts?.serviceProvider) conditions.push(eq(couriers.serviceProvider, opts.serviceProvider));
+  if (opts?.brandId) {
+    conditions.push(
+      opts.brandId === "unmapped"
+        ? (sql`${couriers.brandId} is null` as unknown as ReturnType<typeof eq>)
+        : eq(couriers.brandId, opts.brandId),
+    );
+  }
+  if (opts?.businessType) {
+    // businessType is jsonb<string[]> — use `?` containment operator.
+    conditions.push(sql`${couriers.businessType} ? ${opts.businessType}` as unknown as ReturnType<typeof eq>);
+  }
+  if (opts?.isEnabled !== undefined) conditions.push(eq(couriers.isEnabled, opts.isEnabled));
+
+  const whereClause = conditions.length ? and(...conditions) : undefined;
+  const enabledWhere = conditions.length
+    ? and(...conditions, eq(couriers.isEnabled, true))
+    : eq(couriers.isEnabled, true);
+
+  const [totalRow, docs, enabledCountRow] = await Promise.all([
+    db.select({ value: count() }).from(couriers).where(whereClause).then((r) => r[0]?.value ?? 0),
+    db
+      .select({
+        courier: couriers,
+        brandName: courierBrands.name,
+        brandLogo: courierBrands.logoUrl,
+      })
+      .from(couriers)
+      .leftJoin(courierBrands, eq(courierBrands.id, couriers.brandId))
+      .where(whereClause)
+      .orderBy(asc(couriers.serviceProvider), asc(couriers.name))
+      .offset(skip)
+      .limit(limit)
+      .then((rows) => rows.map((r) => ({ ...r.courier, brandName: r.brandName, brandLogo: r.brandLogo }))),
+    db.select({ value: count() }).from(couriers).where(enabledWhere).then((r) => r[0]?.value ?? 0),
+  ]);
+
+  const total = totalRow;
+  const enabledCount = enabledCountRow;
+
+  return {
+    couriers: docs.map((doc) => toListItem(doc)),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+    stats: {
+      total,
+      enabled: enabledCount,
+      disabled: total - enabledCount,
+      delivery: total,
+    },
+  };
+}
+
+/**
+ * Resolve courier display names for a set of courier ids in one query.
+ * Returns a Map of courierId → couriers.name (the seller-facing courier name).
+ */
+export async function getCourierNameMap(ids: Array<string | null | undefined>): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (!unique.length) return new Map();
+  const rows = await db
+    .select({ id: couriers.id, name: couriers.name })
+    .from(couriers)
+    .where(inArray(couriers.id, unique));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/**
+ * Seller-facing label for a single order's courier.
+ *
+ * Always prefers couriers.name; the provider slug is only ever a fallback for
+ * manual orders that have no courier row. Anything a seller reads — wallet
+ * ledger, toasts, labels — has to go through this rather than
+ * `order.serviceProvider`, which is the aggregator ("shiprocket").
+ */
+export async function resolveCourierLabel(
+  courierId: string | null | undefined,
+  fallback: string | null | undefined,
+): Promise<string> {
+  if (courierId) {
+    const names = await getCourierNameMap([courierId]);
+    const name = names.get(courierId);
+    if (name) return name;
+  }
+  return fallback ?? "";
+}
+
+/**
+ * Same as {@link getCourierNameMap} but also resolves the brand mark, for the
+ * order lists that render a logo next to the courier name.
+ */
+export async function getCourierDisplayMap(
+  ids: Array<string | null | undefined>,
+): Promise<Map<string, { name: string; logo: string | null }>> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (!unique.length) return new Map();
+  const rows = await db
+    .select({
+      id: couriers.id,
+      name: couriers.name,
+      logo: couriers.logo,
+      brandLogo: courierBrands.logoUrl,
+    })
+    .from(couriers)
+    .leftJoin(courierBrands, eq(courierBrands.id, couriers.brandId))
+    .where(inArray(couriers.id, unique));
+  return new Map(
+    rows.map((r) => [r.id, { name: r.name, logo: resolveCourierLogo(r.logo, r.brandLogo) }]),
+  );
+}
+
+export async function createCourier(data: {
+  name: string;
+  serviceProvider: string;
+  brandId?: string | null;
+  businessType?: string[];
+  isEnabled?: boolean;
+  logo?: string | null;
+}): Promise<CourierRow> {
+  const sp = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.slug, data.serviceProvider),
+  });
+  if (!sp) throw new CourierError(400, `Service provider "${data.serviceProvider}" does not exist`);
+
+  if (data.brandId) await assertBrandExists(data.brandId);
+
+  const [doc] = await db
+    .insert(couriers)
+    .values({
+      name: data.name,
+      serviceProvider: data.serviceProvider,
+      brandId: data.brandId ?? null,
+      courierType: "delivery",
+      businessType: data.businessType ?? ["b2c"],
+      isEnabled: data.isEnabled ?? true,
+      logo: data.logo ?? null,
+    })
+    .returning();
+
+  return doc;
+}
+
+async function assertBrandExists(brandId: string): Promise<void> {
+  const brand = await db.query.courierBrands.findFirst({ where: eq(courierBrands.id, brandId) });
+  if (!brand) throw new CourierError(400, "Courier brand does not exist");
+}
+
+/** Partial update — currently the brand mapping, name and per-courier logo override. */
+export async function updateCourier(
+  id: string,
+  data: { name?: string; brandId?: string | null; logo?: string | null },
+): Promise<CourierRow> {
+  if (data.brandId) await assertBrandExists(data.brandId);
+
+  const patch: Partial<typeof couriers.$inferInsert> = { updatedAt: new Date() };
+  if (data.name !== undefined) patch.name = data.name;
+  if (data.brandId !== undefined) patch.brandId = data.brandId;
+  if (data.logo !== undefined) patch.logo = data.logo;
+
+  const [doc] = await db.update(couriers).set(patch).where(eq(couriers.id, id)).returning();
+  if (!doc) throw new CourierError(404, "Courier not found");
+  return doc;
+}
+
+export async function deleteCourier(id: string): Promise<void> {
+  const [doc] = await db.delete(couriers).where(eq(couriers.id, id)).returning();
+  if (!doc) throw new CourierError(404, "Courier not found");
+}
+
+export async function toggleCourier(id: string): Promise<CourierRow> {
+  const doc = await db.query.couriers.findFirst({ where: eq(couriers.id, id) });
+  if (!doc) throw new CourierError(404, "Courier not found");
+
+  const [updated] = await db
+    .update(couriers)
+    .set({ isEnabled: !doc.isEnabled, updatedAt: new Date() })
+    .where(eq(couriers.id, id))
+    .returning();
+  return updated;
+}

@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+api-docs/
+
+# Build
+dist/
+*.tsbuildinfo
+.vite/
+
+# Test
+coverage/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+lead-magnet/
+# Local .env backups — never commit (they hold real secrets)
+.env.bak*
