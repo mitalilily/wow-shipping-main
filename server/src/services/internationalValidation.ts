@@ -1,0 +1,303 @@
+import { AppError } from "../utils/AppError.js";
+
+export const INTERNATIONAL_CARRIERS = ["aramex", "dhl", "fedex"] as const;
+export type InternationalCarrier = (typeof INTERNATIONAL_CARRIERS)[number];
+export const PROFILE_FIELDS: Record<string, string[]> = {
+  preferences: [
+    "purpose",
+    "currency",
+    "commodity3c",
+    "meis",
+    "igst",
+    "incoterm",
+    "abn",
+    "swissVat",
+    "rfcType",
+    "rfc",
+    "lut",
+  ],
+  taxes: ["eori", "ioss", "taxId", "voec"],
+  kyc: [
+    "organisationType",
+    "companyName",
+    "iec",
+    "adCode",
+    "pan",
+    "documentType",
+    "documentNumber",
+    "aadhaar",
+    "termsAccepted",
+  ],
+  bank: [
+    "accountNumber",
+    "accountType",
+    "beneficiary",
+    "ifsc",
+    "bankName",
+    "branchName",
+  ],
+};
+
+export function cleanProfile(
+  section: string,
+  value: unknown,
+): Record<string, string | boolean> {
+  if (
+    !Object.prototype.hasOwnProperty.call(PROFILE_FIELDS, section) ||
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  )
+    throw new AppError(400, "Invalid settings section");
+  const source = value as Record<string, unknown>;
+  const result: Record<string, string | boolean> = {};
+  for (const field of PROFILE_FIELDS[section]) {
+    const input = source[field];
+    if (input === undefined) continue;
+    if (["commodity3c", "meis", "termsAccepted"].includes(field)) {
+      if (typeof input !== "boolean")
+        throw new AppError(400, `${field} must be a boolean`);
+      result[field] = input;
+    } else {
+      if (typeof input !== "string" || input.length > 500)
+        throw new AppError(400, `Invalid ${field}`);
+      result[field] = input.trim();
+    }
+  }
+  const enums: Record<string, string[]> = {
+    purpose: ["Gift", "Sample", "Commercial"],
+    currency: ["INR", "USD", "GBP", "EUR", "AUD", "CAD", "SAR", "AED", "SGD"],
+    igst: ["A", "B", "C"],
+    incoterm: ["FOB", "CIF"],
+    rfcType: ["Individual", "Business"],
+    organisationType: [
+      "Individual",
+      "Company",
+      "Trust or Foundation",
+      "Partnership",
+      "Sole Proprietor",
+    ],
+    accountType: ["Savings", "Current"],
+  };
+  for (const [field, values] of Object.entries(enums))
+    if (result[field] && !values.includes(String(result[field])))
+      throw new AppError(400, `Invalid ${field}`);
+  for (const [field, pattern] of Object.entries({
+    pan: /^[A-Z]{5}[0-9]{4}[A-Z]$/,
+    iec: /^[A-Z0-9]{10}$/,
+    adCode: /^\d{14}$/,
+    aadhaar: /^\d{12}$/,
+    ifsc: /^[A-Z]{4}0[A-Z0-9]{6}$/,
+    accountNumber: /^\d{6,34}$/,
+  })) {
+    if (result[field] && !pattern.test(String(result[field])))
+      throw new AppError(400, `Please enter a valid ${field}`);
+  }
+  return result;
+}
+
+export function positiveNumber(
+  value: unknown,
+  name: string,
+  min = 0.01,
+  max = 100000,
+): number {
+  if (value === "" || value === null || typeof value === "boolean")
+    throw new AppError(400, `Enter a valid ${name}`);
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < min || n > max)
+    throw new AppError(400, `Enter a valid ${name}`);
+  return n;
+}
+
+export function validateInternationalOrder(value: any, complete = true) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new AppError(400, "Invalid order");
+  if (!INTERNATIONAL_CARRIERS.includes(value.carrier))
+    throw new AppError(400, "Select an assigned courier");
+  // Drafts may be incomplete, but are bounded and never treated as booked shipments.
+  if (JSON.stringify(value).length > 100000)
+    throw new AppError(400, "Order is too large");
+  const data: any = { carrier: value.carrier };
+  for (const field of [
+    "pickupAddressId",
+    "country",
+    "postalCode",
+    "state",
+    "city",
+    "address1",
+    "address2",
+    "phone",
+    "name",
+    "email",
+    "company",
+    "orderId",
+    "orderDate",
+    "invoiceNumber",
+    "taxId",
+    "billingAddress",
+  ]) {
+    if (value[field] === undefined) continue;
+    if (typeof value[field] !== "string" || value[field].length > 500)
+      throw new AppError(400, `Invalid ${field}`);
+    data[field] = value[field].trim();
+  }
+  for (const field of [
+    "weight",
+    "length",
+    "breadth",
+    "height",
+    "shippingCharges",
+    "giftWrap",
+    "transactionFee",
+    "discount",
+  ]) {
+    if (value[field] === undefined || value[field] === "") continue;
+    data[field] = positiveNumber(value[field], field, 0, 10000000);
+  }
+  data.billingSame = value.billingSame !== false;
+  data.preferences = cleanProfile("preferences", value.preferences || {});
+  if (
+    value.products !== undefined &&
+    (!Array.isArray(value.products) || value.products.length > 100)
+  )
+    throw new AppError(400, "Invalid products");
+  data.products = (value.products || []).map((p: any) => {
+    if (!p || typeof p !== "object" || Array.isArray(p))
+      throw new AppError(400, "Invalid product");
+    const result: any = {};
+    for (const key of ["name", "sku", "hsn", "description"]) {
+      if (
+        p[key] !== undefined &&
+        (typeof p[key] !== "string" || p[key].length > 500)
+      )
+        throw new AppError(400, `Invalid product ${key}`);
+      result[key] = p[key] || "";
+    }
+    result.price =
+      p.price === "" || p.price === undefined
+        ? 0
+        : positiveNumber(p.price, "unit price", 0, 10000000);
+    result.quantity =
+      p.quantity === "" || p.quantity === undefined
+        ? 1
+        : positiveNumber(p.quantity, "quantity", 1, 100000);
+    if (!Number.isInteger(result.quantity))
+      throw new AppError(400, "Quantity must be a whole number");
+    return result;
+  });
+  if (!complete) return data;
+  for (const field of [
+    "pickupAddressId",
+    "country",
+    "postalCode",
+    "state",
+    "city",
+    "address1",
+    "phone",
+    "name",
+    "email",
+    "orderDate",
+  ]) {
+    if (
+      typeof data[field] !== "string" ||
+      !data[field].trim() ||
+      data[field].length > 500
+    )
+      throw new AppError(400, `Please complete ${field}`);
+  }
+  if (!/^[A-Z]{2}$/.test(data.country) || data.country === "IN")
+    throw new AppError(400, "Select a destination outside India");
+  if (
+    !/^\+?[\d ()-]{7,24}$/.test(data.phone) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)
+  )
+    throw new AppError(400, "Enter valid buyer contact details");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(data.orderDate) ||
+    Number.isNaN(Date.parse(data.orderDate))
+  )
+    throw new AppError(400, "Enter a valid order date");
+  data.weight = positiveNumber(data.weight, "dead weight", 0.05, 1000);
+  for (const dim of ["length", "breadth", "height"])
+    data[dim] = positiveNumber(data[dim], dim, 0.51, 1000);
+  if (
+    !Array.isArray(data.products) ||
+    !data.products.length ||
+    data.products.length > 100
+  )
+    throw new AppError(400, "Add between 1 and 100 products");
+  data.products = data.products.map((p: any) => {
+    if (
+      !p ||
+      typeof p.name !== "string" ||
+      !p.name.trim() ||
+      !/^\d{6,8}$/.test(String(p.hsn)) ||
+      typeof p.description !== "string" ||
+      !p.description.trim()
+    )
+      throw new AppError(
+        400,
+        "Complete product name, 6–8 digit HSN and HSN description",
+      );
+    const quantity = positiveNumber(p.quantity, "quantity", 1, 100000);
+    if (!Number.isInteger(quantity))
+      throw new AppError(400, "Quantity must be a whole number");
+    return {
+      name: p.name.slice(0, 500),
+      sku: String(p.sku || "").slice(0, 100),
+      hsn: String(p.hsn),
+      description: p.description.slice(0, 500),
+      quantity,
+      price: positiveNumber(p.price, "unit price", 0.01, 10000000),
+    };
+  });
+  data.preferences = cleanProfile("preferences", data.preferences || {});
+  if (!data.preferences.purpose || !data.preferences.currency)
+    throw new AppError(400, "Select shipment purpose and currency");
+  for (const field of [
+    "shippingCharges",
+    "giftWrap",
+    "transactionFee",
+    "discount",
+  ])
+    data[field] = positiveNumber(data[field] || 0, field, 0, 10000000);
+  if (
+    data.billingSame === false &&
+    (typeof data.billingAddress !== "string" ||
+      !data.billingAddress.trim() ||
+      data.billingAddress.length > 2000)
+  )
+    throw new AppError(400, "Enter the billing address");
+  data.paymentType = "prepaid";
+  return data;
+}
+
+export function internationalWeight(
+  carrier: string,
+  weight: number,
+  length: number,
+  breadth: number,
+  height: number,
+) {
+  const volumetric =
+    (length * breadth * height) / (carrier === "aramex" ? 6000 : 5000);
+  return { volumetric, chargeable: Math.max(weight, volumetric) };
+}
+
+export function validateInternationalFile(buffer: Buffer, mime: string) {
+  if (!buffer.length || buffer.length > 3 * 1024 * 1024)
+    throw new AppError(400, "Documents must be at most 3 MB");
+  const valid =
+    mime === "application/pdf"
+      ? buffer.subarray(0, 5).toString() === "%PDF-"
+      : mime === "image/png"
+        ? buffer
+            .subarray(0, 8)
+            .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        : mime === "image/jpeg"
+          ? buffer[0] === 255 && buffer[1] === 216 && buffer[2] === 255
+          : false;
+  if (!valid)
+    throw new AppError(400, "Upload a valid JPG, PNG or PDF document");
+}

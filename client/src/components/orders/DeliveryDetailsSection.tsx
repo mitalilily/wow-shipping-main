@@ -75,6 +75,7 @@ export function DeliveryDetailsSection() {
           />
           <FormInput
             label="Phone Number"
+            guidance="Enter the buyer’s reachable 10-digit Indian mobile number. Delivery updates and verification use this number."
             required
             placeholder="10-digit phone number"
             icon={<Phone className="w-4 h-4" />}

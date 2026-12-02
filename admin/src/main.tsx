@@ -10,6 +10,7 @@ import App from "./App";
 import AppSpinner from "./components/common/AppSpinner";
 import { getAntdTheme, injectThemeVars } from "./theme";
 import "./index.css";
+import "./wow-workspace.css";
 
 // Read saved theme before first paint to avoid light-mode flash
 const savedTheme = localStorage.getItem("wowshipping-admin-theme");

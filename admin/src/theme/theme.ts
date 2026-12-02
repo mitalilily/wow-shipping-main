@@ -64,23 +64,23 @@ export interface ColorPalette {
 /* ── Light palette ── */
 
 export const lightColors: ColorPalette = {
-  primary: "#1E3A6E",
-  primaryHover: "#16294F",
-  primaryBg: "rgba(30, 58, 110, 0.08)",
+  primary: "#0875C8",
+  primaryHover: "#0664AC",
+  primaryBg: "rgba(8, 117, 200, 0.08)",
   primaryLight: "#DCE4F2",
 
   accent: "#F97316",
   accentHover: "#EA6A0C",
   accentBg: "rgba(249, 115, 22, 0.10)",
 
-  text: "#0F1B2D",
+  text: "#17191F",
   textSecondary: "#51607A",
   textTertiary: "#8B97AC",
 
   border: "#E2E8F2",
   borderLight: "rgba(226, 232, 242, 0.6)",
 
-  bg: "#F9FBFD",
+  bg: "#FFF8F2",
   bgElevated: "#FFFFFF",
 
   heroDark: "#0B1A33",
@@ -158,7 +158,7 @@ export const darkColors: ColorPalette = {
 export const theme = {
   color: lightColors,
   fontFamily: {
-    sans: "'Plus Jakarta Sans', system-ui, sans-serif",
+    sans: "'Manrope', system-ui, sans-serif",
   },
   radius: {
     sm: 6,

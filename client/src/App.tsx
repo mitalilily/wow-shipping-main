@@ -56,6 +56,10 @@ import WeightFreezesPage from "./pages/WeightFreezesPage";
 import WebhooksPage from "./pages/settings/webhooks";
 import CourierPriorityPage from "./pages/settings/courier-priority";
 import { ApiDocsPage } from "./pages/ApiDocsPage";
+import { InternationalOrderPage } from "./pages/international/InternationalOrderPage";
+import { InternationalOrdersPage } from "./pages/international/InternationalOrdersPage";
+import { InternationalSettingsPage } from "./pages/international/InternationalSettingsPage";
+import { InternationalRateCalculatorPage, InternationalTrackingPage } from "./pages/international/InternationalToolsPage";
 function App() {
   return (
     <Routes>
@@ -119,6 +123,13 @@ function App() {
         <Route path="/orders/draft" element={<OrdersPage key="draft" type="draft" />} />
         <Route path="/orders/b2b" element={<OrdersPage key="b2b" type="b2b" />} />
         <Route path="/orders/b2c" element={<OrdersPage key="b2c" type="b2c" />} />
+        <Route path="/international/orders" element={<InternationalOrdersPage />} />
+        <Route path="/international/orders/create" element={<InternationalOrderPage />} />
+        <Route path="/international/orders/:id" element={<InternationalOrderPage />} />
+        <Route path="/settings/international/:section" element={<InternationalSettingsPage />} />
+        <Route path="/settings/international" element={<Navigate to="/settings/international/kyc" replace />} />
+        <Route path="/tools/international-rate-calculator" element={<InternationalRateCalculatorPage />} />
+        <Route path="/tools/international-tracking" element={<InternationalTrackingPage />} />
         <Route path="/orders/create" element={<CreateOrderPage />} />
         <Route path="/orders/ship-drafts" element={<ShipDraftsPage />} />
         <Route path="/orders/b2c/bulk-upload" element={<BulkB2CPage />} />

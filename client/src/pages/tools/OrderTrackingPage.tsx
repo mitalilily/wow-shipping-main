@@ -101,6 +101,7 @@ export function OrderTrackingPage() {
         subtitle="Track shipments by Order ID, AWB number, email, or phone"
       />
 
+      <nav className="wow-tabs" aria-label="Tracking type"><Link to="/tools/order-tracking" aria-current="page">Domestic</Link><Link to="/tools/international-tracking">International</Link></nav>
       {/* Search */}
       <div className="bg-background-elevated border border-border rounded-xl p-5 mb-6">
         <div className="mb-4">

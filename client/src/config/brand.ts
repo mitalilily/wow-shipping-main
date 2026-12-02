@@ -41,7 +41,7 @@ export interface BrandStat {
 }
 
 export interface Brand {
-  /** Display name / wordmark, e.g. "WOW Shipping" */
+  /** Display name / wordmark, e.g. "WOW Shippings" */
   name: string;
   /** Full legal entity name (footer, invoices, legal pages) */
   legalName: string;
@@ -62,18 +62,18 @@ export interface Brand {
 }
 
 export const brand: Brand = {
-  name: "WOW Shipping",
-  legalName: "WOW Shipping",
+  name: "WOW Shippings",
+  legalName: "WOW Shippings",
   tagline: "Ship Smarter. Grow Faster.",
   shortDescription:
     "India's Ecommerce Operating System — shipping, AI, profit tracking, and business health in one intelligent platform.",
   seoDescription:
     "WOW Shipping — India's AI-powered Ecommerce OS. One dashboard for 50+ couriers, AI courier selection, live tracking, RTO recovery, and real-time profit & business health.",
-  url: "/",
+  url: "https://wow-shipping.onrender.com",
 
   contact: {
     // No public phone number — support is over email only.
-    email: "",
+    email: "info@wowshippings.com",
     address: {
       label: "Corporate Office",
       lines: [],

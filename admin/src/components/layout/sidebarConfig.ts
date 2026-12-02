@@ -78,6 +78,7 @@ export { isGroup };
  * Items marked * are superadmin-only.
  */
 export const sidebarConfig: SidebarEntry[] = [
+  { label: "International Shipping", path: "/international", icon: Truck, requiresRole: "superadmin" },
   { label: "Dashboard", path: "/", icon: LayoutDashboard },
 
   {

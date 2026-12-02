@@ -11,6 +11,7 @@ import { Toaster } from "sonner";
 import App from "./App";
 import { getAntdTheme, injectThemeVars } from "./theme";
 import "./index.css";
+import "./wow-workspace.css";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 

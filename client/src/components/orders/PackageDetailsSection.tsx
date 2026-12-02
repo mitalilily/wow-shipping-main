@@ -76,6 +76,7 @@ export function PackageDetailsSection() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <FormInput
             label="Weight"
+            guidance="Enter the physical weight of the final packed shipment in grams. The courier charges the higher of actual and volumetric weight."
             required
             placeholder="0"
             type="number"

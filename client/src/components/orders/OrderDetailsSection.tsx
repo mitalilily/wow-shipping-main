@@ -12,7 +12,7 @@ import { FormSectionCard } from "@/components/common";
 import { generateOrderId } from "@/utils/orderHelpers";
 import type { OrderFormValues } from "@/schemas/orderSchema";
 
-export function OrderDetailsSection() {
+export function OrderDetailsSection({ hidePayment = false }: { hidePayment?: boolean }) {
   const {
     register,
     setValue,
@@ -76,7 +76,7 @@ export function OrderDetailsSection() {
           )}
         </div>
 
-        <Controller
+        {!hidePayment && <Controller
           name="paymentType"
           control={control}
           render={({ field }) => (
@@ -98,7 +98,7 @@ export function OrderDetailsSection() {
               onChange={field.onChange}
             />
           )}
-        />
+        />}
       </div>
     </FormSectionCard>
   );

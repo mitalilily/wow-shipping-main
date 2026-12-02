@@ -13,6 +13,7 @@ import { getCorsOptions } from "./config/cors.js";
 import { assertRuntimeConfig } from "./config/runtime.js";
 import { resolveAssetsDir } from "./config/email.js";
 import routes from "./routes/index.js";
+import { ensureInternationalSchema } from "./services/international.js";
 import { seedAdminUser } from "./seeds/adminUser.js";
 import { seedAdminRolePresets } from "./seeds/rolePresets.js";
 import { seedPlans } from "./services/plan.js";
@@ -74,6 +75,7 @@ app.use("/api", routes);
 async function start() {
   assertRuntimeConfig();
   await connectDB();
+  await ensureInternationalSchema();
   await ensureLabelDownloadSchema();
   await ensureBookingProtectionSchema();
   await ensureCourierPrioritySchema();

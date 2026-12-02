@@ -47,6 +47,7 @@ export function DashboardHeader({ onMobileMenuOpen, sidebarCollapsed, onToggleSi
   const navigate = useNavigate();
   const { user } = useAuth();
   const pageTitle = getActiveLabel(pathname);
+  const referenceHeader = pathname !== "/home" && pathname !== "/analytics";
   const { data: walletData } = useWalletBalance();
 
   const initials = user?.name
@@ -118,7 +119,7 @@ export function DashboardHeader({ onMobileMenuOpen, sidebarCollapsed, onToggleSi
   };
 
   return (
-    <header className="sticky top-0 z-20 h-14 bg-background-elevated border-b border-border-light flex items-center justify-between px-4 sm:px-6 shrink-0">
+    <header className={`sticky top-0 z-20 h-14 bg-background-elevated border-b border-border-light flex items-center justify-between px-4 sm:px-6 shrink-0 ${referenceHeader ? "wow-seller-header" : ""}`}>
       {/* Left */}
       <div className={`flex items-center gap-1 min-w-0 shrink-0 ${searchOpen ? "hidden sm:flex" : ""}`}>
         <button
@@ -138,9 +139,9 @@ export function DashboardHeader({ onMobileMenuOpen, sidebarCollapsed, onToggleSi
       </div>
 
       {/* Right */}
-      <div className={`flex items-center gap-1.5 ${searchOpen ? "flex-1 sm:flex-initial justify-end" : ""}`}>
+      <div className={`wow-header-actions flex items-center gap-1.5 ${searchOpen ? "flex-1 sm:flex-initial justify-end" : ""}`}>
         {/* ── Animated search bar ── */}
-        <div ref={containerRef} className={`relative flex items-center ${searchOpen ? "flex-1 sm:flex-initial" : ""}`}>
+        <div ref={containerRef} className={`wow-header-search relative flex items-center ${searchOpen ? "flex-1 sm:flex-initial" : ""}`}>
           <AnimatePresence mode="wait">
             {!searchOpen ? (
               <motion.button
@@ -153,7 +154,7 @@ export function DashboardHeader({ onMobileMenuOpen, sidebarCollapsed, onToggleSi
                 className="p-2 rounded-lg hover:bg-background text-muted hover:text-foreground transition-colors"
                 title="Search orders (⌘K)"
               >
-                <Search className="w-[18px] h-[18px]" />
+                <Search className="w-[18px] h-[18px]" />{referenceHeader && <><span className="wow-header-search-label">Search via AWB / Buyer Mobile No.</span><kbd className="wow-header-search-label">Ctrl+K</kbd></>}
               </motion.button>
             ) : (
               <motion.div

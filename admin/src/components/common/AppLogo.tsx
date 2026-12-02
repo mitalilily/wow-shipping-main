@@ -1,98 +1,63 @@
 import { Link } from "react-router-dom";
 import { brand } from "@/config";
-import logoLight from "@/assets/logo-light.png";
-import logoDark from "@/assets/logo-dark.png";
-import logoIcon from "@/assets/logo-icon.png";
-
-type LogoSize = "sm" | "md" | "lg";
-
 interface AppLogoProps {
-  size?: LogoSize;
-  /** Show the full WOW SHIPPING lockup + panel label. When false, only the compact
-   *  icon mark renders (used by the collapsed sidebar). */
+  size?: "sm" | "md" | "lg";
   showText?: boolean;
-  label?: string;
-  /** Forced-dark surfaces pass a white text colour (forces the white wordmark);
-   *  otherwise the wordmark follows the active light/dark theme. */
   textClassName?: string;
   to?: string;
   className?: string;
+  label?: string;
 }
-
-/**
- * Brand logo (admin) — the final WOW SHIPPING lockup (transparent background) plus
- * the panel label. `logo-light.png` shows on light surfaces, `logo-dark.png` on
- * dark ones; forced-dark surfaces pass `text-white`, the rest follow the theme.
- */
-const sizeMap: Record<LogoSize, { full: string; icon: string; text: string }> = {
-  sm: { full: "h-9", icon: "h-8 w-8 rounded-lg", text: "text-sm" },
-  md: { full: "h-10", icon: "h-9 w-9 rounded-lg", text: "text-base" },
-  lg: { full: "h-14", icon: "h-12 w-12 rounded-xl", text: "text-lg" },
-};
-
 export function AppLogo({
   size = "md",
   showText = true,
-  label = brand.panelLabel,
-  textClassName = "text-foreground",
+  textClassName = "",
   to = "/",
   className = "",
+  label,
 }: AppLogoProps) {
-  const s = sizeMap[size];
-  const forceDark = textClassName.includes("white");
-
-  const mark = !showText ? (
-    <img
-      src={logoIcon}
-      alt={brand.name}
-      className={`${s.icon} shrink-0 object-contain`}
-    />
-  ) : forceDark ? (
-    <img
-      src={logoDark}
-      alt={brand.name}
-      className={`${s.full} w-auto shrink-0 object-contain`}
-    />
-  ) : (
-    <>
-      <img
-        src={logoLight}
-        alt={brand.name}
-        className={`${s.full} w-auto shrink-0 object-contain dark:hidden`}
-      />
-      <img
-        src={logoDark}
-        alt={brand.name}
-        aria-hidden="true"
-        className={`${s.full} w-auto shrink-0 object-contain hidden dark:block`}
-      />
-    </>
-  );
-
+  const dim = size === "lg" ? 48 : size === "sm" ? 30 : 38;
   const content = (
     <>
-      {mark}
-      {showText && label && (
-        <span
-          className={`${s.text} font-semibold tracking-tight whitespace-nowrap opacity-80 ${textClassName}`}
-        >
-          {label}
+      <img
+        src="/brand/emblem.webp"
+        width={dim}
+        height={dim}
+        alt={showText ? "" : brand.name}
+        className="shrink-0 object-contain"
+      />
+      {showText && (
+        <span className={`flex flex-col leading-none ${textClassName}`}>
+          <span
+            style={{
+              fontFamily: "Manrope,Arial,sans-serif",
+              fontWeight: 800,
+              fontSize: size === "sm" ? 15 : 19,
+              letterSpacing: "-.8px",
+            }}
+          >
+            WOW<span style={{ fontWeight: 500 }}>SHIPPINGS</span>
+          </span>
+          {label && (
+            <small className="mt-1 text-[9px] tracking-[.18em] uppercase opacity-60">
+              {label}
+            </small>
+          )}
         </span>
       )}
     </>
   );
-
-  if (to) {
-    return (
-      <Link to={to} className={`flex items-center gap-2.5 no-underline ${className}`}>
-        {content}
-      </Link>
-    );
-  }
-
-  return (
-    <div className={`flex items-center gap-2.5 ${className}`}>
+  return to ? (
+    <Link
+      to={to}
+      aria-label={brand.name}
+      className={`inline-flex items-center gap-2 no-underline ${className}`}
+    >
       {content}
-    </div>
+    </Link>
+  ) : (
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      {content}
+    </span>
   );
 }

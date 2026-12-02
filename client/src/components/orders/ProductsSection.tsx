@@ -85,6 +85,7 @@ function ProductRow({
         </div>
         <FormInput
           label="Unit Price"
+          guidance="Enter the price for one unit, including applicable tax. The order total uses this price multiplied by quantity."
           required
           placeholder="0.00"
           type="number"
@@ -178,6 +179,7 @@ function ProductRow({
               />
               <FormInput
                 label="HSN Code"
+                guidance="The Harmonised System code identifies your product category for tax and customs processing."
                 placeholder="HSN"
                 registration={register(`products.${index}.hsn`)}
               />

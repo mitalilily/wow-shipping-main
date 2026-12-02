@@ -1,0 +1,102 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
+import { sql } from "drizzle-orm";
+import type { PgDatabase } from "drizzle-orm/pg-core";
+import { db } from "../config/db.js";
+import { AppError } from "../utils/AppError.js";
+import { INTERNATIONAL_CARRIERS } from "./internationalValidation.js";
+
+// Additive, separately versioned module. The original installation bootstrap
+// intentionally never diffs an existing application's tables.
+export async function ensureInternationalSchema(
+  database: PgDatabase<any, any, any> = db,
+) {
+  await database.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended('wowshipping-international-v1', 0))`,
+    );
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_profiles (
+      user_id uuid NOT NULL REFERENCES users(id), section text NOT NULL, encrypted_data text NOT NULL,
+      status text NOT NULL DEFAULT 'draft', review_note text NOT NULL DEFAULT '', revision integer NOT NULL DEFAULT 1,
+      updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (user_id, section))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_documents (
+      id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), kind text NOT NULL, name text NOT NULL,
+      mime text NOT NULL, size integer NOT NULL, encrypted_data text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(
+      sql`CREATE INDEX IF NOT EXISTS wowshipping_international_documents_user ON wowshipping_international_documents(user_id)`,
+    );
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_assignments (
+      user_id uuid PRIMARY KEY REFERENCES users(id), carriers jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_orders (
+      id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), reference text NOT NULL UNIQUE,
+      carrier text NOT NULL, status text NOT NULL DEFAULT 'draft', awb text, encrypted_data text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(
+      sql`CREATE INDEX IF NOT EXISTS wowshipping_international_orders_user ON wowshipping_international_orders(user_id, created_at)`,
+    );
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_rates (
+      id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), carrier text NOT NULL, country text NOT NULL,
+      service text NOT NULL, base_weight numeric NOT NULL, base_price numeric NOT NULL, step_weight numeric NOT NULL,
+      step_price numeric NOT NULL, max_weight numeric NOT NULL, transit_days text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(user_id, carrier, country, service))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_audit (
+      id bigserial PRIMARY KEY, actor_id uuid NOT NULL REFERENCES users(id), seller_id uuid NOT NULL REFERENCES users(id),
+      action text NOT NULL, resource text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);
+  });
+}
+
+function key() {
+  if (!process.env.STORE_CREDENTIALS_KEY)
+    throw new AppError(503, "Document encryption is not configured");
+  return createHash("sha256")
+    .update(`wowshipping:international:v1:${process.env.STORE_CREDENTIALS_KEY}`)
+    .digest();
+}
+export function sealInternational(data: string, context: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  cipher.setAAD(Buffer.from(context));
+  const encrypted = Buffer.concat([
+    cipher.update(data, "utf8"),
+    cipher.final(),
+  ]);
+  return [iv, cipher.getAuthTag(), encrypted]
+    .map((b) => b.toString("base64"))
+    .join(".");
+}
+export function openInternational(value: string, context: string) {
+  const [iv, tag, data] = value.split(".").map((x) => Buffer.from(x, "base64"));
+  const decipher = createDecipheriv("aes-256-gcm", key(), iv);
+  decipher.setAAD(Buffer.from(context));
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(data), decipher.final()]).toString(
+    "utf8",
+  );
+}
+export async function rows<T = any>(
+  query: ReturnType<typeof sql>,
+): Promise<T[]> {
+  return ((await db.execute(query)) as any).rows;
+}
+export async function assignedInternationalCarriers(
+  userId: string,
+): Promise<string[]> {
+  const [assignment] = await rows(
+    sql`SELECT carriers FROM wowshipping_international_assignments WHERE user_id=${userId}::uuid`,
+  );
+  return assignment ? assignment.carriers : [...INTERNATIONAL_CARRIERS];
+}
+export async function internationalAudit(
+  actor: string,
+  seller: string,
+  action: string,
+  resource: string,
+) {
+  await db.execute(
+    sql`INSERT INTO wowshipping_international_audit(actor_id,seller_id,action,resource) VALUES(${actor}::uuid,${seller}::uuid,${action},${resource})`,
+  );
+}

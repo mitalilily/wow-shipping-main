@@ -1,3 +1,4 @@
+import { ShippingTabs } from "@/pages/international/common";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -1304,6 +1305,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
       >
+        <ShippingTabs orders />
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 sm:justify-between mb-5">
           <div>
             <h1 className="text-lg font-bold text-foreground">{title}</h1>
@@ -1359,6 +1361,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
       transition={{ duration: 0.35 }}
       className="space-y-4"
     >
+      <ShippingTabs orders />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 sm:justify-between">
         <div>

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Button, InputNumber, Input, Segmented, Tag, Tooltip, Switch } from "antd";
 import {
@@ -115,6 +116,7 @@ export function RateCalculatorPage() {
         subtitle="Calculate shipping rates across all available couriers"
       />
 
+      <nav className="wow-tabs" aria-label="Calculator type"><Link to="/tools/rate-calculator" aria-current="page">Domestic</Link><Link to="/tools/international-rate-calculator">International</Link></nav>
       {/* Order type switcher */}
       <div className="mb-4">
         <Segmented

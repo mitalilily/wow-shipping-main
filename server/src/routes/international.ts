@@ -1,0 +1,675 @@
+import { Router } from "express";
+import multer from "multer";
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { db } from "../config/db.js";
+import { users, pickupAddresses } from "../db/schema.js";
+import { requireAuth, requireSuperadminAuth } from "../middleware/auth.js";
+import { asyncHandler } from "../middleware/asyncHandler.js";
+import { AppError } from "../utils/AppError.js";
+import {
+  assignedInternationalCarriers,
+  internationalAudit,
+  openInternational,
+  rows,
+  sealInternational,
+} from "../services/international.js";
+import {
+  cleanProfile,
+  INTERNATIONAL_CARRIERS,
+  internationalWeight,
+  positiveNumber,
+  validateInternationalFile,
+  validateInternationalOrder,
+} from "../services/internationalValidation.js";
+
+const uuid = (id: string) => {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      id,
+    )
+  )
+    throw new AppError(400, "Invalid identifier");
+  return id;
+};
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 3 * 1024 * 1024, files: 1, fields: 2 },
+});
+const documentKinds = [
+  "iec",
+  "adCode",
+  "pan",
+  "identity",
+  "aadhaarFront",
+  "aadhaarBack",
+  "signature",
+  "lut",
+  "MSD LICENSE",
+  "FDA LICENSE",
+  "NON DG LICENSE",
+  "OTHER CARGOX LICENSE",
+];
+export const internationalRouter = Router();
+internationalRouter.use(requireAuth);
+// Sensitive international compliance data belongs to the account owner. Team
+// members can use order/tools routes only with the relevant seller permission.
+internationalRouter.use((req, res, next) => {
+  void (async () => {
+    const actor = await db.query.users.findFirst({
+      where: eq(users.id, req.actorId!),
+    });
+    if (!actor?.isActive) throw new AppError(403, "Account is inactive");
+    if (actor.parentUserId) {
+      const permission = req.path.startsWith("/order")
+        ? req.method === "GET"
+          ? "orders.view"
+          : "orders.create"
+        : req.path.startsWith("/rates") ||
+            req.path.startsWith("/tracking") ||
+            req.path.startsWith("/carriers")
+          ? "tools.view"
+          : null;
+      if (!permission || !actor.permissions?.includes(permission))
+        throw new AppError(
+          403,
+          "Ask your account owner to manage international compliance settings",
+        );
+    }
+  })()
+    .then(() => next())
+    .catch((err) => {
+      res
+        .status(err instanceof AppError ? err.status : 500)
+        .json({
+          error:
+            err instanceof AppError
+              ? err.message
+              : "Unable to check account access",
+        });
+    });
+});
+
+internationalRouter.get(
+  "/carriers",
+  asyncHandler(async (req, res) => {
+    res.json({
+      carriers: (await assignedInternationalCarriers(req.userId!)).map(
+        (id) => ({
+          id,
+          name:
+            id === "dhl" ? "DHL Express" : id === "fedex" ? "FedEx" : "Aramex",
+          bookingAvailable: false,
+        }),
+      ),
+    });
+  }),
+);
+internationalRouter.get(
+  "/order-defaults",
+  asyncHandler(async (req, res) => {
+    const [row] = await rows(
+      sql`SELECT encrypted_data FROM wowshipping_international_profiles WHERE user_id=${req.userId!}::uuid AND section='preferences'`,
+    );
+    const stored = row
+      ? JSON.parse(
+          openInternational(row.encrypted_data, `${req.userId}:preferences`),
+        )
+      : {};
+    const preferences = Object.fromEntries(
+      ["purpose", "currency", "igst", "incoterm", "commodity3c", "meis"]
+        .filter((key) => stored[key] !== undefined && stored[key] !== "")
+        .map((key) => [key, stored[key]]),
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ preferences });
+  }),
+);
+internationalRouter.get(
+  "/settings/:section",
+  asyncHandler(async (req, res) => {
+    cleanProfile(req.params.section, {});
+    const [row] = await rows(
+      sql`SELECT * FROM wowshipping_international_profiles WHERE user_id=${req.userId!}::uuid AND section=${req.params.section}`,
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.json(
+      row
+        ? {
+            data: JSON.parse(
+              openInternational(
+                row.encrypted_data,
+                `${req.userId}:${req.params.section}`,
+              ),
+            ),
+            status: row.status,
+            reviewNote: row.review_note,
+            revision: row.revision,
+          }
+        : { data: {}, status: "draft", revision: 0 },
+    );
+  }),
+);
+internationalRouter.put(
+  "/settings/:section",
+  asyncHandler(async (req, res) => {
+    const section = req.params.section;
+    const data = cleanProfile(section, req.body.data);
+    const submit = req.body.submit === true;
+    if (!Number.isInteger(req.body.revision) || req.body.revision < 0)
+      throw new AppError(400, "Reload these settings before saving");
+    if (section === "bank" && submit) {
+      for (const field of [
+        "accountNumber",
+        "accountType",
+        "beneficiary",
+        "ifsc",
+        "bankName",
+        "branchName",
+      ])
+        if (!data[field])
+          throw new AppError(400, "Complete all bank account details");
+      if (req.body.confirmAccountNumber !== data.accountNumber)
+        throw new AppError(400, "Account numbers do not match");
+    }
+    if (section === "kyc" && submit) {
+      if (
+        !data.organisationType ||
+        !data.companyName ||
+        !data.pan ||
+        !data.documentType ||
+        !data.documentNumber ||
+        !data.termsAccepted
+      )
+        throw new AppError(
+          400,
+          "Complete company and identity details and the submission declaration",
+        );
+      const docs = await rows(
+        sql`SELECT kind FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid`,
+      );
+      for (const kind of ["pan", "identity", "signature"])
+        if (!docs.some((d) => d.kind === kind))
+          throw new AppError(400, `Upload the ${kind} document`);
+      if (data.iec && !docs.some((d) => d.kind === "iec"))
+        throw new AppError(400, "Upload the IEC document");
+      if (data.adCode && !docs.some((d) => d.kind === "adCode"))
+        throw new AppError(400, "Upload the AD code document");
+      if (
+        data.aadhaar &&
+        !["aadhaarFront", "aadhaarBack"].every((kind) =>
+          docs.some((d) => d.kind === kind),
+        )
+      )
+        throw new AppError(400, "Upload both sides of the Aadhaar document");
+    }
+    const encrypted = sealInternational(
+      JSON.stringify(data),
+      `${req.userId}:${section}`,
+    );
+    const status =
+      submit && ["kyc", "bank"].includes(section) ? "pending" : "draft";
+    const saved =
+      await rows(sql`INSERT INTO wowshipping_international_profiles(user_id,section,encrypted_data,status)
+    SELECT ${req.userId!}::uuid,${section},${encrypted},${status} WHERE ${req.body.revision}::int=0
+    ON CONFLICT(user_id,section) DO UPDATE SET encrypted_data=excluded.encrypted_data,status=excluded.status,review_note='',revision=wowshipping_international_profiles.revision+1,updated_at=now()
+    WHERE wowshipping_international_profiles.revision=${req.body.revision}::int RETURNING revision`);
+    // INSERT...SELECT is intentionally only for initial saves; existing revisions
+    // use an explicit compare-and-swap UPDATE to avoid overwriting another tab.
+    if (!saved.length && req.body.revision > 0) {
+      const updated = await rows(
+        sql`UPDATE wowshipping_international_profiles SET encrypted_data=${encrypted},status=${status},review_note='',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section=${section} AND revision=${req.body.revision}::int RETURNING revision`,
+      );
+      if (!updated.length)
+        throw new AppError(
+          409,
+          "Settings changed in another session. Reload before saving.",
+        );
+      saved.push(updated[0]);
+    }
+    if (!saved.length)
+      throw new AppError(
+        409,
+        "Settings changed in another session. Reload before saving.",
+      );
+    await internationalAudit(
+      req.actorId!,
+      req.userId!,
+      `save-${section}-${status}`,
+      section,
+    );
+    res.json({ success: true, revision: saved[0].revision, status });
+  }),
+);
+
+internationalRouter.get(
+  "/documents",
+  asyncHandler(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      documents: await rows(
+        sql`SELECT id,kind,name,mime,size,created_at FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid ORDER BY created_at`,
+      ),
+    });
+  }),
+);
+internationalRouter.post(
+  "/documents",
+  (req, res, next) =>
+    upload.single("document")(req, res, (err) => {
+      if (err)
+        res
+          .status(400)
+          .json({ error: "Upload one JPG, PNG or PDF document, at most 3 MB" });
+      else next();
+    }),
+  asyncHandler(async (req, res) => {
+    if (!req.file || !documentKinds.includes(req.body.kind))
+      throw new AppError(400, "Select a document type and file");
+    validateInternationalFile(req.file.buffer, req.file.mimetype);
+    const id = randomUUID();
+    const name = req.file.originalname
+      .replace(/[^\p{L}\p{N} ._-]/gu, "_")
+      .slice(0, 150);
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${req.userId!}, 0))`,
+      );
+      const count = (
+        (await tx.execute(
+          sql`SELECT count(*)::int AS count FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid AND kind=${req.body.kind}`,
+        )) as any
+      ).rows[0].count;
+      if (count >= 5)
+        throw new AppError(
+          400,
+          "You can upload up to five files per document type",
+        );
+      await tx.execute(
+        sql`INSERT INTO wowshipping_international_documents(id,user_id,kind,name,mime,size,encrypted_data) VALUES(${id}::uuid,${req.userId!}::uuid,${req.body.kind},${name},${req.file!.mimetype},${req.file!.size},${sealInternational(req.file!.buffer.toString("base64"), `${req.userId}:document:${id}`)})`,
+      );
+      // Changing evidence revokes an existing approval until the next review.
+      await tx.execute(
+        sql`UPDATE wowshipping_international_profiles SET status='draft',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section='kyc' AND ${["pan", "identity", "aadhaarFront", "aadhaarBack", "signature", "iec", "adCode"].includes(req.body.kind)}`,
+      );
+    });
+    await internationalAudit(req.actorId!, req.userId!, "upload-document", id);
+    res
+      .status(201)
+      .json({
+        id,
+        kind: req.body.kind,
+        name,
+        mime: req.file.mimetype,
+        size: req.file.size,
+      });
+  }),
+);
+internationalRouter.get(
+  "/documents/:id",
+  asyncHandler(async (req, res) => {
+    const [doc] = await rows(
+      sql`SELECT * FROM wowshipping_international_documents WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
+    );
+    if (!doc) throw new AppError(404, "Document not found");
+    res.set({
+      "Content-Type": doc.mime,
+      "Content-Disposition": `attachment; filename="${doc.name.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.send(
+      Buffer.from(
+        openInternational(
+          doc.encrypted_data,
+          `${req.userId}:document:${doc.id}`,
+        ),
+        "base64",
+      ),
+    );
+  }),
+);
+
+function serializeOrder(row: any) {
+  return {
+    id: row.id,
+    reference: row.reference,
+    carrier: row.carrier,
+    status: row.status,
+    awb: row.awb,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    data: JSON.parse(
+      openInternational(row.encrypted_data, `${row.user_id}:order:${row.id}`),
+    ),
+  };
+}
+internationalRouter.get(
+  "/orders",
+  asyncHandler(async (req, res) => {
+    const data = await rows(
+      sql`SELECT * FROM wowshipping_international_orders WHERE user_id=${req.userId!}::uuid ORDER BY created_at DESC LIMIT 1000`,
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ orders: data.map(serializeOrder) });
+  }),
+);
+internationalRouter.get(
+  "/orders/:id",
+  asyncHandler(async (req, res) => {
+    const [row] = await rows(
+      sql`SELECT * FROM wowshipping_international_orders WHERE user_id=${req.userId!}::uuid AND id=${uuid(req.params.id)}::uuid`,
+    );
+    if (!row) throw new AppError(404, "Order not found");
+    res.setHeader("Cache-Control", "no-store");
+    res.json(serializeOrder(row));
+  }),
+);
+async function saveOrder(req: any, res: any) {
+  const data = validateInternationalOrder(
+    req.body.data,
+    req.body.submit === true,
+  );
+  if (!(await assignedInternationalCarriers(req.userId)).includes(data.carrier))
+    throw new AppError(403, "This courier is not assigned to your account");
+  if (data.pickupAddressId) {
+    const pickup = await db.query.pickupAddresses.findFirst({
+      where: eq(pickupAddresses.id, uuid(data.pickupAddressId)),
+    });
+    if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
+      throw new AppError(400, "Select one of your active pickup addresses");
+  }
+  const id = req.params.id ? uuid(req.params.id) : randomUUID();
+  const status = req.body.submit === true ? "ready" : "draft";
+  const encrypted = sealInternational(
+    JSON.stringify(data),
+    `${req.userId}:order:${id}`,
+  );
+  let saved;
+  if (req.params.id)
+    saved = await rows(
+      sql`UPDATE wowshipping_international_orders SET carrier=${data.carrier},status=${status},encrypted_data=${encrypted},updated_at=now() WHERE id=${id}::uuid AND user_id=${req.userId}::uuid AND status IN ('draft','ready') RETURNING *`,
+    );
+  else
+    saved = await rows(
+      sql`INSERT INTO wowshipping_international_orders(id,user_id,reference,carrier,status,encrypted_data) VALUES(${id}::uuid,${req.userId}::uuid,${`WOWI-${id.toUpperCase()}`},${data.carrier},${status},${encrypted}) RETURNING *`,
+    );
+  if (!saved.length) throw new AppError(409, "This order cannot be edited");
+  await internationalAudit(req.actorId, req.userId, `save-order-${status}`, id);
+  res.status(req.params.id ? 200 : 201).json(serializeOrder(saved[0]));
+}
+internationalRouter.post("/orders", asyncHandler(saveOrder));
+internationalRouter.put("/orders/:id", asyncHandler(saveOrder));
+internationalRouter.post(
+  "/orders/:id/cancel",
+  asyncHandler(async (req, res) => {
+    const cancelled = await rows(
+      sql`UPDATE wowshipping_international_orders SET status='cancelled',updated_at=now() WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid AND status IN ('draft','ready') RETURNING id`,
+    );
+    if (!cancelled.length)
+      throw new AppError(409, "This order cannot be cancelled here");
+    await internationalAudit(
+      req.actorId!,
+      req.userId!,
+      "cancel-order",
+      req.params.id,
+    );
+    res.json({ success: true });
+  }),
+);
+internationalRouter.post(
+  "/orders/:id/ship",
+  asyncHandler(async (req, _res) => {
+    const [order] = await rows(
+      sql`SELECT id FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
+    );
+    if (!order) throw new AppError(404, "Order not found");
+    throw new AppError(
+      503,
+      "Live international booking requires your carrier account integration. Your saved order has not been booked or charged.",
+    );
+  }),
+);
+internationalRouter.post(
+  "/rates",
+  asyncHandler(async (req, res) => {
+    const { country, pincode } = req.body;
+    if (
+      !/^[A-Z]{2}$/.test(country || "") ||
+      country === "IN" ||
+      !/^\d{6}$/.test(pincode || "")
+    )
+      throw new AppError(400, "Enter a pickup pincode and destination country");
+    const weight = positiveNumber(req.body.weight, "weight", 0.05, 1000);
+    const dims = ["length", "breadth", "height"].map((k) =>
+      positiveNumber(req.body[k], k, 0.51, 1000),
+    );
+    const assigned = await assignedInternationalCarriers(req.userId!);
+    const rates = await rows(
+      sql`SELECT * FROM wowshipping_international_rates WHERE user_id=${req.userId!}::uuid AND country=${country}`,
+    );
+    const quotes = rates
+      .filter((r) => assigned.includes(r.carrier))
+      .flatMap((rate) => {
+        const w = internationalWeight(
+          rate.carrier,
+          weight,
+          dims[0],
+          dims[1],
+          dims[2],
+        );
+        if (w.chargeable > Number(rate.max_weight)) return [];
+        const price =
+          Number(rate.base_price) +
+          Math.ceil(
+            Math.max(0, w.chargeable - Number(rate.base_weight)) /
+              Number(rate.step_weight),
+          ) *
+            Number(rate.step_price);
+        return [
+          {
+            carrier: rate.carrier,
+            service: rate.service,
+            currency: "INR",
+            price: Math.round(price * 100) / 100,
+            chargeableWeight: w.chargeable,
+            volumetricWeight: w.volumetric,
+            transitDays: rate.transit_days,
+            source: "assigned-rate-card",
+          },
+        ];
+      });
+    res.json({
+      quotes,
+      message: quotes.length
+        ? "Freight from your assigned rate card. Duties, taxes and destination surcharges are excluded unless agreed with your account manager."
+        : "No international rate card is assigned for this destination. Contact support to activate your rates.",
+    });
+  }),
+);
+internationalRouter.get(
+  "/tracking",
+  asyncHandler(async (req, res) => {
+    const awb = String(req.query.awb || "").trim();
+    if (!/^[\w-]{4,100}$/.test(awb))
+      throw new AppError(400, "Enter a valid AWB");
+    const [order] = await rows(
+      sql`SELECT id,reference,carrier,status,awb,updated_at FROM wowshipping_international_orders WHERE user_id=${req.userId!}::uuid AND awb=${awb}`,
+    );
+    if (!order)
+      throw new AppError(
+        404,
+        "No international shipment with this AWB was found in your account",
+      );
+    res.json({
+      order,
+      message:
+        "Shipment status recorded by your account manager. Live carrier tracking is not connected.",
+    });
+  }),
+);
+
+export const adminInternationalRouter = Router();
+adminInternationalRouter.use(requireSuperadminAuth);
+adminInternationalRouter.get(
+  "/",
+  asyncHandler(async (_req, res) => {
+    const sellers = await rows(
+      sql`SELECT id,name,email,seller_code FROM users WHERE role='user' AND parent_user_id IS NULL ORDER BY created_at DESC LIMIT 1000`,
+    );
+    const orders = await rows(
+      sql`SELECT id,user_id,reference,carrier,status,awb,created_at FROM wowshipping_international_orders ORDER BY created_at DESC LIMIT 1000`,
+    );
+    const profiles = await rows(
+      sql`SELECT user_id,section,status,review_note,revision,updated_at FROM wowshipping_international_profiles WHERE section IN ('kyc','bank') ORDER BY updated_at DESC`,
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ sellers, orders, profiles });
+  }),
+);
+adminInternationalRouter.get(
+  "/sellers/:id",
+  asyncHandler(async (req, res) => {
+    const id = uuid(req.params.id);
+    const profiles = await rows(
+      sql`SELECT * FROM wowshipping_international_profiles WHERE user_id=${id}::uuid`,
+    );
+    const documents = await rows(
+      sql`SELECT id,kind,name,mime,size FROM wowshipping_international_documents WHERE user_id=${id}::uuid`,
+    );
+    const rates = await rows(
+      sql`SELECT * FROM wowshipping_international_rates WHERE user_id=${id}::uuid`,
+    );
+    await internationalAudit(req.actorId!, id, "admin-view-compliance", id);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      carriers: await assignedInternationalCarriers(id),
+      profiles: profiles.map((p) => ({
+        section: p.section,
+        status: p.status,
+        revision: p.revision,
+        data: JSON.parse(
+          openInternational(p.encrypted_data, `${id}:${p.section}`),
+        ),
+      })),
+      documents,
+      rates,
+    });
+  }),
+);
+adminInternationalRouter.get(
+  "/documents/:id",
+  asyncHandler(async (req, res) => {
+    const [doc] = await rows(
+      sql`SELECT * FROM wowshipping_international_documents WHERE id=${uuid(req.params.id)}::uuid`,
+    );
+    if (!doc) throw new AppError(404, "Document not found");
+    await internationalAudit(
+      req.actorId!,
+      doc.user_id,
+      "admin-download-document",
+      doc.id,
+    );
+    res.set({
+      "Content-Type": doc.mime,
+      "Content-Disposition": `attachment; filename="${doc.name.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
+      "Cache-Control": "no-store",
+    });
+    res.send(
+      Buffer.from(
+        openInternational(
+          doc.encrypted_data,
+          `${doc.user_id}:document:${doc.id}`,
+        ),
+        "base64",
+      ),
+    );
+  }),
+);
+adminInternationalRouter.put(
+  "/sellers/:id/carriers",
+  asyncHandler(async (req, res) => {
+    const id = uuid(req.params.id);
+    const carriers = req.body.carriers;
+    if (
+      !Array.isArray(carriers) ||
+      carriers.some((c) => !INTERNATIONAL_CARRIERS.includes(c)) ||
+      new Set(carriers).size !== carriers.length
+    )
+      throw new AppError(400, "Invalid carrier assignment");
+    await db.execute(
+      sql`INSERT INTO wowshipping_international_assignments(user_id,carriers) VALUES(${id}::uuid,${JSON.stringify(carriers)}::jsonb) ON CONFLICT(user_id) DO UPDATE SET carriers=excluded.carriers,updated_at=now()`,
+    );
+    await internationalAudit(req.actorId!, id, "admin-assign-carriers", id);
+    res.json({ success: true });
+  }),
+);
+adminInternationalRouter.put(
+  "/sellers/:id/review/:section",
+  asyncHandler(async (req, res) => {
+    const id = uuid(req.params.id);
+    const section = req.params.section;
+    if (
+      !["kyc", "bank"].includes(section) ||
+      !["approved", "rejected"].includes(req.body.status) ||
+      !Number.isInteger(req.body.revision)
+    )
+      throw new AppError(400, "Invalid review");
+    const note = String(req.body.note || "")
+      .trim()
+      .slice(0, 1000);
+    if (req.body.status === "rejected" && !note)
+      throw new AppError(400, "Add a rejection reason");
+    const changed = await rows(
+      sql`UPDATE wowshipping_international_profiles SET status=${req.body.status},review_note=${note},revision=revision+1,updated_at=now() WHERE user_id=${id}::uuid AND section=${section} AND status='pending' AND revision=${req.body.revision}::int RETURNING revision`,
+    );
+    if (!changed.length)
+      throw new AppError(
+        409,
+        "This submission changed or is not awaiting review",
+      );
+    await internationalAudit(
+      req.actorId!,
+      id,
+      `admin-review-${section}-${req.body.status}`,
+      section,
+    );
+    res.json({ success: true });
+  }),
+);
+adminInternationalRouter.post(
+  "/sellers/:id/rates",
+  asyncHandler(async (req, res) => {
+    const seller = uuid(req.params.id);
+    const v = req.body;
+    if (
+      !INTERNATIONAL_CARRIERS.includes(v.carrier) ||
+      !/^[A-Z]{2}$/.test(v.country || "") ||
+      v.country === "IN" ||
+      typeof v.service !== "string" ||
+      !v.service.trim() ||
+      v.service.length > 100
+    )
+      throw new AppError(400, "Complete carrier, destination and service");
+    const baseWeight = positiveNumber(v.baseWeight, "base weight", 0.05, 1000),
+      basePrice = positiveNumber(v.basePrice, "base price", 0.01, 10000000),
+      stepWeight = positiveNumber(v.stepWeight, "weight increment", 0.01, 1000),
+      stepPrice = positiveNumber(v.stepPrice, "increment price", 0, 10000000),
+      maxWeight = positiveNumber(
+        v.maxWeight,
+        "maximum weight",
+        baseWeight,
+        1000,
+      );
+    await db.execute(
+      sql`INSERT INTO wowshipping_international_rates(id,user_id,carrier,country,service,base_weight,base_price,step_weight,step_price,max_weight,transit_days) VALUES(${randomUUID()}::uuid,${seller}::uuid,${v.carrier},${v.country},${v.service.trim()},${baseWeight},${basePrice},${stepWeight},${stepPrice},${maxWeight},${String(v.transitDays || "").slice(0, 100)}) ON CONFLICT(user_id,carrier,country,service) DO UPDATE SET base_weight=excluded.base_weight,base_price=excluded.base_price,step_weight=excluded.step_weight,step_price=excluded.step_price,max_weight=excluded.max_weight,transit_days=excluded.transit_days,updated_at=now()`,
+    );
+    await internationalAudit(
+      req.actorId!,
+      seller,
+      "admin-set-rate",
+      `${v.carrier}:${v.country}:${v.service}`,
+    );
+    res.json({ success: true });
+  }),
+);

@@ -1,5 +1,6 @@
+import { ShippingScene } from "@/components/common/ShippingScene";
 import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import { Sidebar } from "./Sidebar";
 import { DashboardHeader } from "./DashboardHeader";
@@ -8,13 +9,15 @@ import { getThemeVarsStyle, getAntdTheme } from "@/theme";
 
 export function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const { mode } = useTheme();
 
+  const { pathname } = useLocation();
+  const preserved = pathname === "/home" || pathname === "/analytics";
   return (
-    <ConfigProvider theme={getAntdTheme(mode)}>
+    <ConfigProvider theme={preserved ? getAntdTheme(mode) : {...getAntdTheme("light"), token: {...getAntdTheme("light").token, colorPrimary: "#0875c8", fontFamily: "Manrope, Arial, sans-serif"}}}>
       <div
-        className="min-h-screen bg-background flex"
+        className={`min-h-screen bg-background flex ${preserved ? "" : "wow-workspace"}`}
         style={getThemeVarsStyle(mode)}
         data-theme={mode}
       >
@@ -31,6 +34,7 @@ export function DashboardLayout() {
             onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           />
           <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+            {!preserved && <div className="wow-workspace-brand"><span>DOMESTIC & INTERNATIONAL SHIPPING</span><ShippingScene compact/></div>}
             <Outlet />
           </main>
         </div>

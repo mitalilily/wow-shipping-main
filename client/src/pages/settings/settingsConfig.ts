@@ -28,6 +28,14 @@ export interface SettingsSection {
 }
 
 export const settingsSections: SettingsSection[] = [
+  { title: "International Shipping", items: [
+    { title: "International KYC", description: "Company details and export compliance documents", icon: ShieldCheck, href: "/settings/international/kyc" },
+    { title: "Courier Partners", description: "Your assigned international couriers", icon: Building2, href: "/settings/international/carriers" },
+    { title: "Order Preferences", description: "Shipment purpose, currency and customs clauses", icon: ListOrdered, href: "/settings/international/preferences" },
+    { title: "International Taxes", description: "EORI, IOSS and destination tax identifiers", icon: CreditCard, href: "/settings/international/taxes" },
+    { title: "International Documents", description: "Licences and supporting export documents", icon: Tag, href: "/settings/international/documents" },
+    { title: "International Bank Account", description: "Bank details for international shipping", icon: Landmark, href: "/settings/international/bank" },
+  ] },
   {
     title: "Profile Management",
     items: [

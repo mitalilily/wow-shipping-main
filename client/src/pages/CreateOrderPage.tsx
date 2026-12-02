@@ -1,3 +1,4 @@
+import { Guide, Section, ShippingTabs } from "@/pages/international/common";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm, useFormContext, FormProvider, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +9,6 @@ import {
   Building2,
   Loader2,
   Save,
-  ShieldAlert,
   UserRound,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -43,13 +43,11 @@ import {
   ChargesSummarySection,
   PickupLocationSection,
   CourierSelectionSection,
-  StepIndicator,
   type Step,
 } from "@/components/orders";
 
 const STEPS: Step[] = [
-  { label: "Order & Delivery", shortLabel: "Order" },
-  { label: "Pickup Location", shortLabel: "Pickup" },
+  { label: "Order Details", shortLabel: "Order" },
   { label: "Courier Selection", shortLabel: "Courier" },
 ];
 
@@ -377,7 +375,7 @@ function MobileBottomBar({
 export function CreateOrderPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { data: kyc, isLoading: isKycLoading } = useKyc();
+  const { data: kyc } = useKyc();
   const createOrderMutation = useCreateOrder();
   const saveDraftMutation = useSaveDraft();
   const shipDraftMutation = useShipDraft();
@@ -668,9 +666,9 @@ export function CreateOrderPage() {
     "buyerName", "buyerPhone", "buyerEmail", "pincode", "city", "state", "address", "address2",
     "companyName", "gstin", "invoices", "packages",
     "products", "weight", "length", "breadth", "height",
-    "transactionFee", "discount", "prepaidAmount",
+    "transactionFee", "discount", "prepaidAmount", "pickupAddressId", "preferredPickupDate", "preferredPickupTime",
   ] as const;
-  const STEP2_FIELDS = ["pickupAddressId", "preferredPickupDate", "preferredPickupTime"] as const;
+  const STEP2_FIELDS = ["selectedCourierId"] as const;
   const STEP1_SET = new Set<string>(STEP1_FIELDS);
   const STEP2_SET = new Set<string>(STEP2_FIELDS);
 
@@ -796,67 +794,13 @@ export function CreateOrderPage() {
     void handleSubmit(onSubmit, onError)();
   };
 
-  const nextLabel =
-    currentStep === 1
-      ? "Next: Pickup Location"
-      : currentStep === 2
-        ? "Next: Courier Selection"
-        : undefined;
-
-  // ── KYC Gate ──
-  if (isKycLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-6 h-6 animate-spin text-muted" />
-      </div>
-    );
-  }
-
-  if (!kyc || kyc.status !== "approved") {
-    const isRejected = kyc?.status === "rejected";
-    const isPending = kyc?.status === "pending";
-
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="max-w-md w-full text-center space-y-4 px-4">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-error/10 flex items-center justify-center">
-            <ShieldAlert className="w-7 h-7 text-error" />
-          </div>
-          <h2 className="text-lg font-bold text-foreground">
-            KYC Verification Required
-          </h2>
-          <p className="text-sm text-muted">
-            {isRejected
-              ? "Your KYC was rejected. Please review the rejection reasons and re-upload your documents before creating orders."
-              : isPending
-                ? "Your KYC is currently under review. You'll be able to create orders once it's approved."
-                : "You need to complete KYC verification before you can create orders."}
-          </p>
-          <div className="flex items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => navigate(returnTo)}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium border border-border-light text-muted hover:text-foreground hover:border-foreground/20 transition-all"
-            >
-              Go Back
-            </button>
-            {!isPending && (
-              <Link
-                to="/settings/kyc"
-                className="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-hover transition-colors"
-              >
-                {isRejected ? "Fix KYC" : "Start KYC"}
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const nextLabel = currentStep === 1 ? "Select Courier & Ship" : undefined;
 
   return (
     <FormProvider {...methods}>
-      <div>
+      <div className="wow-domestic-order">
+        <ShippingTabs />
+        {kyc?.status !== "approved" && <div className="wow-notice" style={{marginBottom:20}}>KYC verification is required before booking. You can prepare and save an order now. <Link to="/settings/kyc">Complete KYC</Link></div>}
         {/* Page Header */}
         <div className="bg-background-elevated rounded-2xl border border-border-light mb-5 overflow-hidden">
           {/* Row 1: Title + Order Type */}
@@ -871,7 +815,7 @@ export function CreateOrderPage() {
               </button>
               <div>
                 <h1 className="text-sm font-bold text-foreground leading-tight">
-                  {draftId ? "Edit Draft Order" : "Create New Order"}
+                  {draftId ? "Edit Draft Order" : "Add Order"}
                 </h1>
                 <p className="text-[11px] text-muted mt-0.5 hidden sm:block">
                   {draftId
@@ -925,14 +869,6 @@ export function CreateOrderPage() {
           {/* Divider */}
           <div className="mx-4 sm:mx-5 border-t border-border-light" />
 
-          {/* Row 2: Step Indicator */}
-          <div className="px-4 py-2.5 sm:px-5 sm:py-3">
-            <StepIndicator
-              steps={STEPS}
-              currentStep={currentStep}
-              onStepClick={goToStep}
-            />
-          </div>
         </div>
 
         {/* Form — grid is OUTSIDE motion containers so sticky works */}
@@ -953,28 +889,16 @@ export function CreateOrderPage() {
                     transition={{ duration: 0.25 }}
                     className="space-y-4"
                   >
-                    <OrderDetailsSection />
+                    <PickupLocationSection />
                     <DeliveryDetailsSection />
+                    <DomesticPaymentSection />
                     <ProductsSection />
                     {currentOrderType === "B2B" ? <B2bPackagesSection /> : <PackageDetailsSection />}
-                    <InvoiceDetailsSection />
+                    <details className="wow-details"><summary>Other Details (Optional)</summary><OrderDetailsSection hidePayment /><InvoiceDetailsSection /></details>
                   </motion.div>
                 )}
 
                 {currentStep === 2 && (
-                  <motion.div
-                    key="step2"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ duration: 0.25 }}
-                    className="space-y-4"
-                  >
-                    <PickupLocationSection />
-                  </motion.div>
-                )}
-
-                {currentStep === 3 && (
                   <motion.div
                     key="step3"
                     initial={{ opacity: 0, x: 20 }}
@@ -1003,7 +927,7 @@ export function CreateOrderPage() {
                   onSubmit={handleCreateOrder}
                   onBack={currentStep > 1 ? handleBack : undefined}
                   nextLabel={nextLabel}
-                  submitLabel={draftId ? "Ship Order" : "Create Order"}
+                  submitLabel="Ship Now"
                   onSaveDraft={handleSaveDraft}
                   isSavingDraft={saveDraftMutation.isPending}
                 />
@@ -1020,7 +944,7 @@ export function CreateOrderPage() {
             onSubmit={handleCreateOrder}
             onBack={currentStep > 1 ? handleBack : undefined}
             nextLabel={nextLabel}
-            submitLabel={draftId ? "Ship Order" : "Create Order"}
+            submitLabel="Ship Now"
             onSaveDraft={handleSaveDraft}
             isSavingDraft={saveDraftMutation.isPending}
           />
@@ -1086,5 +1010,11 @@ export function CreateOrderPage() {
       </div>
     </FormProvider>
   );
+}
+
+function DomesticPaymentSection() {
+  const { watch, setValue } = useFormContext<OrderFormValues>();
+  const payment = watch("paymentType");
+  return <Section title="Payment Method" description="Select the payment mode chosen by the buyer for this order."><fieldset className="wow-radio-field"><legend className="sr-only">Payment Method</legend><label><input type="radio" name="domestic-payment" checked={payment === "cod"} onChange={() => setValue("paymentType", "cod", { shouldDirty: true })} />Cash on Delivery <Guide>The courier collects the outstanding COD amount from the buyer. Your agreed COD collection charges apply.</Guide></label><label><input type="radio" name="domestic-payment" checked={payment === "prepaid"} onChange={() => setValue("paymentType", "prepaid", { shouldDirty: true })} />Prepaid <Guide>The buyer has already paid. No payment is collected by the delivery courier.</Guide></label></fieldset></Section>;
 }
 

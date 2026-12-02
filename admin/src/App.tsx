@@ -38,6 +38,7 @@ import WeightFreezesPage from "@/features/weight-management/FreezesPage";
 import CreditBillingPage from "@/features/credit-billing";
 import WebhookDeliveriesPage from "@/features/webhooks";
 
+import InternationalManagementPage from "@/features/international";
 export default function App() {
   return (
     <Routes>
@@ -73,6 +74,7 @@ export default function App() {
         <Route path="webhooks" element={<SuperadminRoute><WebhookDeliveriesPage /></SuperadminRoute>} />
 
         {/* Shipping Management — superadmin only */}
+        <Route path="international" element={<SuperadminRoute><InternationalManagementPage /></SuperadminRoute>} />
         <Route path="couriers" element={<SuperadminRoute><CouriersPage /></SuperadminRoute>} />
         <Route path="courier-brands" element={<SuperadminRoute><CourierBrandsPage /></SuperadminRoute>} />
         <Route path="service-providers" element={<SuperadminRoute><ServiceProvidersPage /></SuperadminRoute>} />

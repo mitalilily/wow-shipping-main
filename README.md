@@ -58,3 +58,14 @@ local or production backend. API documentation uses the current API URL.
 The npm workspaces retain development, build and test commands. These commands
 do not publish or deploy the application. Integration tests require an explicitly
 configured disposable database; browser QA scripts require explicit target URLs.
+
+
+## International shipping
+
+The seller panel includes courier-first international orders for assigned Aramex, DHL and FedEx services, order drafts, customs fields, international preferences, KYC, tax identifiers, bank submission, encrypted document uploads, an assigned-rate calculator and account-scoped AWB lookup. The superadmin panel at `/international` manages courier assignments, compliance reviews and agreed INR rate cards. New sellers initially see all three couriers; an explicit empty assignment disables them.
+
+The backend adds the `wowshipping_international_*` tables through an idempotent additive initializer after the original schema bootstrap. Existing domestic tables and data are preserved. Profile data, order payloads and document bytes are encrypted with AES-256-GCM using `STORE_CREDENTIALS_KEY`, bound to the seller and resource. Keep that key stable and backed up; changing it makes existing international records unreadable. Documents are stored in PostgreSQL rather than the host's ephemeral filesystem. Uploads are limited to five documents per type, 3 MB each, with file-signature checks. KYC and bank details are restricted to account owners and superadmins. Document changes require a fresh compliance review.
+
+Live international carrier booking and carrier tracking adapters are not configured. Saving an order never creates an AWB or charges a wallet. `Ship Now` returns a clear integration-required response. Rate results use only actual seller rate cards entered by the superadmin; no example carrier prices are returned. Configure fresh carrier accounts and implement their booking/tracking adapters before enabling shipment purchasing. Email OTP also requires the new project's mail provider configuration.
+
+Home and Dashboard page content remains unchanged. The seller workspace and both login pages use the supplied WOW Shippings identity, with an optional lazy 3D scene that respects reduced motion and visibility.

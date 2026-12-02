@@ -4,26 +4,20 @@ import {
   LayoutDashboard,
   BarChart3,
   ReceiptIndianRupee,
-  ArrowLeftRight,
   Briefcase,
   Settings,
   HelpCircle,
   Plus,
   Building2,
-  UserRound,
   PackageX,
-  RotateCcw,
   Wallet,
   HandCoins,
-  FileText,
   Calculator,
   Search,
   CreditCard,
-  Store,
   Scale,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { DRAFT_ORDERS_ROUTE } from "@/lib/ordersConfig";
 
 export interface NavChildItem {
   label: string;
@@ -47,87 +41,36 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export const navGroups: NavGroup[] = [
-  {
-    label: "Main",
-    items: [
-      { label: "Home", href: "/home", icon: Home },
-      {
-        label: "Orders",
-        href: "/orders",
-        icon: ShoppingCart,
-        requiresPermission: "orders.view",
-        children: [
-          { label: "Create Order", href: "/orders/create", icon: Plus, isAction: true, requiresPermission: "orders.create" },
-          // Drafts, not "All Orders" — the full list is one click away on the
-          // parent "Orders" entry, and drafts are what a seller comes back to
-          // finish. Its own route, so switching between these is just navigation.
-          { label: "Draft Orders", href: DRAFT_ORDERS_ROUTE, icon: FileText, requiresPermission: "orders.view" },
-          { label: "B2B Orders", href: "/orders/b2b", icon: Building2, requiresPermission: "orders.b2b" },
-          { label: "B2C Orders", href: "/orders/b2c", icon: UserRound, requiresPermission: "orders.b2c" },
-        ],
-      },
-      // Connecting a store is the first thing a new seller does and the thing
-      // they come back to when sync breaks — it does not belong three clicks
-      // deep under Settings. /settings/integrations still resolves here for
-      // old links and the Shopify return trip.
-      { label: "Channels", href: "/channels", icon: Store, requiresPermission: "channels.view" },
-    ],
-  },
-  {
-    label: "Analytics",
-    items: [
-      { label: "Dashboard", href: "/analytics", icon: LayoutDashboard, requiresPermission: "analytics.view" },
-      { label: "Reports", href: "/reports", icon: BarChart3, requiresPermission: "reports.view" },
-    ],
-  },
-  {
-    label: "Finance",
-    items: [
-      { label: "Wallet", href: "/wallet", icon: Wallet, requiresPermission: "wallet.view" },
-      { label: "COD Remittance", href: "/cod-remittance", icon: HandCoins, requiresPermission: "cod.view" },
-      { label: "Billings", href: "/billings", icon: ReceiptIndianRupee, requiresPermission: "billing.view" },
-      // { label: "Reconciliation", href: "/reconciliation", icon: Scale },
-    ],
-  },
-  {
-    label: "Dispute Management",
-    items: [
-      { label: "Weight Discrepancies", href: "/weight-discrepancies", icon: Scale, requiresPermission: "orders.view" },
-      { label: "Weight Freeze", href: "/weight-freezes", icon: Scale, requiresPermission: "orders.view" },
-    ],
-  },
-  {
-    label: "Other",
-    items: [
-      {
-        label: "Operations",
-        href: "/operations",
-        icon: ArrowLeftRight,
-        children: [
-          { label: "NDR", href: "/operations/ndr", icon: PackageX, requiresPermission: "ndr.view" },
-          { label: "RTO", href: "/operations/rto", icon: RotateCcw, requiresPermission: "rto.view" },
-        ],
-      },
-      {
-        label: "Tools",
-        href: "/tools",
-        icon: Briefcase,
-        requiresPermission: "tools.view",
-        children: [
-          { label: "Rate Card", href: "/tools/rate-card", icon: CreditCard, requiresPermission: "tools.view" },
-          { label: "Rate Calculator", href: "/tools/rate-calculator", icon: Calculator, requiresPermission: "tools.view" },
-          { label: "Order Tracking", href: "/tools/order-tracking", icon: Search, requiresPermission: "tools.view" },
-        ],
-      },
-      { label: "Help & Support", href: "/support", icon: HelpCircle, requiresPermission: "support.view" },
-    ],
-  },
-];
-
-export const bottomNavItems: NavItem[] = [
+export const navGroups: NavGroup[] = [{ label: "", items: [
+  { label: "Home", href: "/home", icon: Home },
+  { label: "Dashboard", href: "/analytics", icon: LayoutDashboard, requiresPermission: "analytics.view" },
+  { label: "Orders", href: "/orders", icon: ShoppingCart, requiresPermission: "orders.view", children: [
+    { label: "Orders", href: "/orders", icon: ShoppingCart, requiresPermission: "orders.view" },
+    { label: "Add Order", href: "/orders/create", icon: Plus, requiresPermission: "orders.create" },
+    { label: "International Orders", href: "/international/orders", icon: Building2, requiresPermission: "orders.view" },
+  ] },
+  { label: "NDR", href: "/operations/ndr", icon: PackageX, requiresPermission: "ndr.view" },
+  { label: "Weight Management", href: "/weight-management", icon: Scale, requiresPermission: "orders.view", children: [
+    { label: "Weight Discrepancies", href: "/weight-discrepancies", icon: Scale, requiresPermission: "orders.view" },
+    { label: "Weight Freeze", href: "/weight-freezes", icon: Scale, requiresPermission: "orders.view" },
+  ] },
+  { label: "Tools", href: "/tools", icon: Briefcase, requiresPermission: "tools.view", children: [
+    { label: "Rate Calculator", href: "/tools/rate-calculator", icon: Calculator, requiresPermission: "tools.view" },
+    { label: "Rate Card", href: "/tools/rate-card", icon: CreditCard, requiresPermission: "tools.view" },
+    { label: "International Rate Calculator", href: "/tools/international-rate-calculator", icon: Calculator, requiresPermission: "tools.view" },
+    { label: "Order Tracking", href: "/tools/order-tracking", icon: Search, requiresPermission: "tools.view" },
+    { label: "International Tracking", href: "/tools/international-tracking", icon: Search, requiresPermission: "tools.view" },
+    { label: "Reports", href: "/reports", icon: BarChart3, requiresPermission: "reports.view" },
+  ] },
+  { label: "Finances", href: "/finances", icon: Wallet, children: [
+    { label: "Wallet", href: "/wallet", icon: Wallet, requiresPermission: "wallet.view" },
+    { label: "COD Remittance", href: "/cod-remittance", icon: HandCoins, requiresPermission: "cod.view" },
+    { label: "Billing", href: "/billings", icon: ReceiptIndianRupee, requiresPermission: "billing.view" },
+  ] },
   { label: "Settings", href: "/settings", icon: Settings, requiresPermission: "settings.view" },
-];
+  { label: "Help & Support", href: "/support", icon: HelpCircle, requiresPermission: "support.view" },
+] }];
+export const bottomNavItems: NavItem[] = [];
 
 export function filterSellerNavByPermissions(
   groups: NavGroup[],

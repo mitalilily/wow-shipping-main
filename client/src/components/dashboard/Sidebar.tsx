@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SidebarNavGroup } from "./SidebarNavGroup";
 import { AppLogo } from "@/components/common/AppLogo";
@@ -60,21 +61,28 @@ function SidebarContent({
 }
 
 export function Sidebar({ mobileOpen, onMobileClose, collapsed }: SidebarProps) {
+  const [hovered, setHovered] = useState(false);
+  const compact = collapsed && !hovered;
   return (
     <>
       {/* Desktop sidebar */}
+      <div aria-hidden="true" className={`hidden lg:block shrink-0 ${collapsed ? "w-[70px]" : "w-60"}`} />
       <aside
-        style={{ ...sidebarVars, background: "var(--sidebar-bg)" }}
-        className={`hidden lg:flex flex-col border-r border-[color:var(--sidebar-border)] h-screen sticky top-0 shrink-0 transition-[width] duration-200 ease-in-out ${
-          collapsed ? "w-[68px]" : "w-60"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setHovered(true)}
+        onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setHovered(false); }}
+        style={{ ...sidebarVars, background: "#101e32" }}
+        className={`hidden lg:flex flex-col border-r border-[color:var(--sidebar-border)] h-screen fixed left-0 top-0 z-40 shrink-0 transition-[width] duration-200 ease-in-out ${
+          compact ? "w-[70px]" : "w-60"
         }`}
       >
         {/* Header */}
-        <div className={`flex items-center h-14 px-3 border-b border-[color:var(--sidebar-border)] shrink-0 ${collapsed ? "justify-center" : ""}`}>
-          <AppLogo size="sm" showText={!collapsed} to="/home" textClassName="text-white" />
+        <div className={`flex items-center h-14 px-3 border-b border-[color:var(--sidebar-border)] shrink-0 ${compact ? "justify-center" : ""}`}>
+          <AppLogo size="sm" showText={!compact} to="/home" textClassName="text-white" />
         </div>
 
-        <SidebarContent collapsed={collapsed} />
+        <SidebarContent collapsed={compact} />
       </aside>
 
       {/* Mobile sidebar overlay */}

@@ -1,8 +1,11 @@
 import { motion } from "framer-motion";
 import { type UseFormRegisterReturn } from "react-hook-form";
+import { useId } from "react";
+import { Guide } from "@/pages/international/common";
 
 interface FormInputProps {
   label: string;
+  guidance?: string;
   placeholder?: string;
   icon?: React.ReactNode;
   type?: string;
@@ -22,6 +25,7 @@ interface FormInputProps {
 
 export function FormInput({
   label,
+  guidance,
   placeholder,
   icon,
   type = "text",
@@ -39,11 +43,13 @@ export function FormInput({
   pattern
 }: FormInputProps) {
   const isNumber = type === "number";
+  const inputId = useId();
   return (
     <div className="min-w-0">
-      <label className="block text-xs font-semibold text-foreground mb-1.5">
+      <label htmlFor={inputId} className="block text-xs font-semibold text-foreground mb-1.5">
         {label}
         {required && <span className="text-red-500 ml-0.5">*</span>}
+        {guidance && <Guide>{guidance}</Guide>}
       </label>
       <div
         className={`group relative flex items-center h-12 rounded-xl border-2 transition-all duration-200 overflow-hidden ${error
@@ -59,6 +65,7 @@ export function FormInput({
           </span>
         )}
         <input
+          id={inputId}
           type={type}
           placeholder={placeholder}
           disabled={disabled}
@@ -67,7 +74,7 @@ export function FormInput({
           min={isNumber ? (min ?? 0) : undefined}
           value={value}
           onChange={onChange}
-          pattern={pattern ? String(pattern) : undefined}
+          pattern={pattern?.source}
           onWheel={isNumber ? (e) => (e.target as HTMLInputElement).blur() : undefined}
           {...registration}
           className={`min-w-0 flex-1 h-full text-sm font-medium text-foreground bg-transparent border-none outline-none placeholder:text-tertiary ${!icon ? "pl-3" : ""

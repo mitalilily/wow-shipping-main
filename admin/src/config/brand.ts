@@ -10,7 +10,7 @@
  */
 
 export interface AdminBrand {
-  /** Display name / wordmark, e.g. "WOW Shipping" */
+  /** Display name / wordmark, e.g. "WOW Shippings" */
   name: string;
   /** Full legal entity name */
   legalName: string;
@@ -25,11 +25,11 @@ export interface AdminBrand {
 }
 
 export const brand: AdminBrand = {
-  name: "WOW Shipping",
-  legalName: "WOW Shipping",
+  name: "WOW Shippings",
+  legalName: "WOW Shippings",
   panelLabel: "",
   tagline: "Admin",
   seoDescription: "WOW Shipping — internal admin console.",
   // TODO(client): real admin support inbox
-  supportEmail: "",
+  supportEmail: "info@wowshippings.com",
 };
