@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AxiosInstance } from "axios";
 import { api } from "@/lib/api";
 
 const names: Record<string, string> = {
@@ -9,7 +10,13 @@ const names: Record<string, string> = {
 };
 const message = (e: any) =>
   e?.response?.data?.error || e?.message || "Unable to complete this action";
-export default function InternationalManagementPage() {
+export default function InternationalManagementPage({
+  basePath = "/international",
+  client = api,
+}: {
+  basePath?: string;
+  client?: AxiosInstance;
+}) {
   const qc = useQueryClient();
   const [seller, setSeller] = useState("");
   const [notice, setNotice] = useState("");
@@ -27,40 +34,46 @@ export default function InternationalManagementPage() {
     transitDays: "",
   });
   const overview = useQuery({
-    queryKey: ["admin-international"],
-    queryFn: async () => (await api.get("/admin/international")).data,
+    queryKey: [basePath],
+    queryFn: async () => (await client.get(basePath)).data,
   });
   const detail = useQuery({
-    queryKey: ["admin-international", seller],
+    queryKey: [basePath, seller],
     queryFn: async () =>
-      (await api.get(`/admin/international/sellers/${seller}`)).data,
+      (await client.get(`${basePath}/sellers/${seller}`)).data,
     enabled: !!seller,
+  });
+  useEffect(() => {
+    if (basePath.startsWith("/demo") && !seller && overview.data?.sellers[0])
+      setSeller(overview.data.sellers[0].id);
+  }, [basePath, overview.data, seller]);
+  const sample = useMutation({
+    mutationFn: () => client.post("/demo/sample-kyc"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [basePath] }),
   });
   useEffect(() => {
     if (detail.data) setCarriers(detail.data.carriers);
   }, [detail.data]);
   const mutation = useMutation({
     mutationFn: ({ url, data }: { url: string; data: any }) =>
-      api.put(url, data),
+      client.put(url, data),
     onSuccess: () => {
       setNotice("Changes saved.");
-      qc.invalidateQueries({ queryKey: ["admin-international"] });
+      qc.invalidateQueries({ queryKey: [basePath] });
     },
   });
   const saveRate = useMutation({
-    mutationFn: () =>
-      api.post(`/admin/international/sellers/${seller}/rates`, rate),
+    mutationFn: () => client.post(`${basePath}/sellers/${seller}/rates`, rate),
     onSuccess: () => {
       setNotice("Rate card saved.");
-      qc.invalidateQueries({ queryKey: ["admin-international", seller] });
+      qc.invalidateQueries({ queryKey: [basePath, seller] });
     },
   });
   const download = async (doc: any) => {
     try {
-      const { data } = await api.get(
-        `/admin/international/documents/${doc.id}`,
-        { responseType: "blob" },
-      );
+      const { data } = await client.get(`${basePath}/documents/${doc.id}`, {
+        responseType: "blob",
+      });
       const url = URL.createObjectURL(data);
       const a = document.createElement("a");
       a.href = url;
@@ -88,6 +101,23 @@ export default function InternationalManagementPage() {
       {notice && (
         <div role="status" className="wow-notice">
           {notice}
+        </div>
+      )}
+      {basePath.startsWith("/demo") && (
+        <div className="wow-notice wow-demo-banner">
+          <button
+            type="button"
+            className="wow-secondary"
+            disabled={sample.isPending}
+            onClick={() => sample.mutate()}
+          >
+            {sample.isPending ? "Preparing…" : "Prepare Sample KYC for Review"}
+          </button>
+          <p>
+            Use this sample submission to try approval and rejection without
+            uploading identity documents.
+          </p>
+          {sample.error && <p role="alert">{message(sample.error)}</p>}
         </div>
       )}
       <section className="wow-section">
@@ -145,7 +175,7 @@ export default function InternationalManagementPage() {
               disabled={mutation.isPending}
               onClick={() =>
                 mutation.mutate({
-                  url: `/admin/international/sellers/${seller}/carriers`,
+                  url: `${basePath}/sellers/${seller}/carriers`,
                   data: { carriers },
                 })
               }
@@ -212,7 +242,7 @@ export default function InternationalManagementPage() {
                               disabled={mutation.isPending}
                               onClick={() =>
                                 mutation.mutate({
-                                  url: `/admin/international/sellers/${seller}/review/${section}`,
+                                  url: `${basePath}/sellers/${seller}/review/${section}`,
                                   data: {
                                     status,
                                     note: notes[section] || "",

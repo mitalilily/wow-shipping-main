@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { ShippingScene } from "@/components/common/ShippingScene";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLogin } from "@/features/auth/queries";
@@ -180,6 +180,7 @@ export default function LoginPage() {
               )}
             </motion.button>
           </form>
+          <div className="wow-demo-entry"><p>Explore the international operations workflow</p><Link to="/demo" className="wow-secondary">Explore Admin Demo</Link><small>Isolated sample data. No live admin access.</small></div>
         </div>
         <footer>
           &copy; {new Date().getFullYear()} {brand.name}

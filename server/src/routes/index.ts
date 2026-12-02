@@ -46,7 +46,8 @@ import sellerCouriersRouter from "./sellerCouriers.js";
 import courierPrioritiesRouter from "./courierPriorities.js";
 
 import { brand } from "../config/brand.js";
-import { internationalRouter, adminInternationalRouter } from "./international.js";
+import { internationalRouter, adminInternationalRouter, demoInternationalAdminRouter } from "./international.js";
+import demoRouter from "./demo.js";
 
 const router = Router();
 
@@ -85,6 +86,8 @@ router.use("/couriers", sellerCouriersRouter);
 router.use("/courier-priorities", courierPrioritiesRouter);
 router.use("/orders", ordersRouter);
 router.use("/international", internationalRouter);
+router.use("/demo", demoRouter);
+router.use("/demo/admin/international", demoInternationalAdminRouter);
 router.use("/admin/international", adminInternationalRouter);
 router.use("/webhooks", webhooksRouter);
 router.use("/wallet", customerWalletRouter);

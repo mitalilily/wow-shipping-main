@@ -39,10 +39,12 @@ import CreditBillingPage from "@/features/credit-billing";
 import WebhookDeliveriesPage from "@/features/webhooks";
 
 import InternationalManagementPage from "@/features/international";
+import { AdminDemoPage } from "@/features/international/AdminDemoPage";
 export default function App() {
   return (
     <Routes>
       {/* Auth */}
+      <Route path="/demo" element={<AdminDemoPage />} />
       <Route path="/login" element={<LoginPage />} />
 
       {/* Protected admin routes */}

@@ -46,6 +46,14 @@ export async function ensureInternationalSchema(
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_audit (
       id bigserial PRIMARY KEY, actor_id uuid NOT NULL REFERENCES users(id), seller_id uuid NOT NULL REFERENCES users(id),
       action text NOT NULL, resource text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_demo_sessions (
+      session_hash text PRIMARY KEY, user_id uuid NOT NULL UNIQUE REFERENCES users(id), expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_tracking (
+      id bigserial PRIMARY KEY, order_id uuid NOT NULL REFERENCES wowshipping_international_orders(id),
+      user_id uuid NOT NULL REFERENCES users(id), stage integer NOT NULL, status text NOT NULL, title text NOT NULL,
+      description text NOT NULL, occurred_at timestamptz NOT NULL DEFAULT now(), UNIQUE(order_id,stage))`);
+    await tx.execute(sql`ALTER TABLE wowshipping_international_orders ADD COLUMN IF NOT EXISTS demo_booking jsonb`);
   });
 }
 
@@ -84,10 +92,13 @@ export async function rows<T = any>(
 }
 export async function assignedInternationalCarriers(
   userId: string,
+  database: Pick<PgDatabase<any, any, any>, "execute"> = db,
 ): Promise<string[]> {
-  const [assignment] = await rows(
-    sql`SELECT carriers FROM wowshipping_international_assignments WHERE user_id=${userId}::uuid`,
-  );
+  const [assignment] = (
+    (await database.execute(
+      sql`SELECT carriers FROM wowshipping_international_assignments WHERE user_id=${userId}::uuid`,
+    )) as any
+  ).rows;
   return assignment ? assignment.carriers : [...INTERNATIONAL_CARRIERS];
 }
 export async function internationalAudit(

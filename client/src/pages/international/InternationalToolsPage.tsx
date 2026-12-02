@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import {
@@ -34,6 +34,28 @@ export function InternationalRateCalculatorPage() {
           International
         </Link>
       </nav>
+      <div className="wow-row">
+        <p className="wow-description">
+          Compare illustrative demo estimates for Aramex, DHL and FedEx.
+        </p>
+        <button
+          type="button"
+          className="wow-secondary"
+          onClick={() => {
+            setForm({
+              ...initial,
+              pincode: "110001",
+              weight: "0.5",
+              length: "20",
+              breadth: "15",
+              height: "10",
+            });
+            quote.reset();
+          }}
+        >
+          Fill Sample Package
+        </button>
+      </div>
       <div className="wow-calculator-layout">
         <Section title="Shipping Rate Calculator">
           <form
@@ -186,10 +208,23 @@ export function InternationalRateCalculatorPage() {
   );
 }
 export function InternationalTrackingPage() {
-  const [awb, setAwb] = useState("");
+  const [params] = useSearchParams();
+  const [awb, setAwb] = useState(params.get("awb") || "");
+  const autoTracked = useRef(false);
   const tracking = useMutation({
     mutationFn: async () =>
       (await api.get("/international/tracking", { params: { awb } })).data,
+  });
+  useEffect(() => {
+    if (params.get("awb") && !autoTracked.current) {
+      autoTracked.current = true;
+      tracking.mutate();
+    }
+  }, [params, tracking]);
+  const advance = useMutation({
+    mutationFn: () =>
+      api.post(`/international/orders/${tracking.data.order.id}/demo-advance`),
+    onSuccess: () => tracking.mutate(),
   });
   return (
     <div className="wow-international">
@@ -235,6 +270,28 @@ export function InternationalTrackingPage() {
           <p>{tracking.data.order.reference}</p>
           <p>AWB: {tracking.data.order.awb}</p>
           <Notice>{tracking.data.message}</Notice>
+          <ol className="wow-demo-timeline">
+            {tracking.data.events?.map((event: any) => (
+              <li key={event.stage}>
+                <strong>{event.title}</strong>
+                <p>{event.description}</p>
+                <time>{new Date(event.occurred_at).toLocaleString()}</time>
+              </li>
+            ))}
+          </ol>
+          {tracking.data.canAdvance && (
+            <button
+              className="wow-secondary"
+              type="button"
+              disabled={advance.isPending}
+              onClick={() => advance.mutate()}
+            >
+              {advance.isPending ? "Simulating…" : "Simulate Next Update"}
+            </button>
+          )}
+          {advance.error && (
+            <Notice error>{errorMessage(advance.error)}</Notice>
+          )}
         </Section>
       )}
     </div>

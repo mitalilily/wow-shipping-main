@@ -19,7 +19,15 @@ export function InternationalOrdersPage() {
   const filtered =
     query.data?.filter(
       (o: any) =>
-        (status === "all" || o.status === status) &&
+        (status === "all" ||
+          (status === "in_transit"
+            ? [
+                "picked_up",
+                "in_transit",
+                "customs",
+                "out_for_delivery",
+              ].includes(o.status)
+            : o.status === status)) &&
         `${o.reference} ${o.awb || ""} ${o.data.name || ""} ${o.data.orderId || ""}`
           .toLowerCase()
           .includes(search.toLowerCase()),
@@ -35,26 +43,44 @@ export function InternationalOrdersPage() {
       <ShippingTabs international orders />
       <div className="wow-section">
         <div className="wow-tabs">
-          {["all", "draft", "ready", "shipped", "delivered", "cancelled"].map(
-            (s) => (
-              <button
-                type="button"
-                aria-current={status === s ? "page" : undefined}
-                key={s}
-                onClick={() => setStatus(s)}
-              >
-                {s === "all"
-                  ? "All Orders"
-                  : s === "ready"
-                    ? "Ready to Ship"
-                    : s[0].toUpperCase() + s.slice(1)}{" "}
-                <small>
-                  {query.data?.filter((o: any) => s === "all" || o.status === s)
-                    .length || 0}
-                </small>
-              </button>
-            ),
-          )}
+          {[
+            "all",
+            "draft",
+            "ready",
+            "booked",
+            "in_transit",
+            "delivered",
+            "cancelled",
+          ].map((s) => (
+            <button
+              type="button"
+              aria-current={status === s ? "page" : undefined}
+              key={s}
+              onClick={() => setStatus(s)}
+            >
+              {s === "all"
+                ? "All Orders"
+                : s === "ready"
+                  ? "Ready to Ship"
+                  : s
+                      .replace(/_/g, " ")
+                      .replace(/^./, (c: string) => c.toUpperCase())}{" "}
+              <small>
+                {query.data?.filter(
+                  (o: any) =>
+                    s === "all" ||
+                    (s === "in_transit"
+                      ? [
+                          "picked_up",
+                          "in_transit",
+                          "customs",
+                          "out_for_delivery",
+                        ].includes(o.status)
+                      : o.status === s),
+                ).length || 0}
+              </small>
+            </button>
+          ))}
         </div>
         <div className="wow-row">
           <input
@@ -131,11 +157,19 @@ export function InternationalOrdersPage() {
                     </td>
                     <td>
                       <span className="wow-status">{o.status}</span>
-                      {o.awb && <small>{o.awb}</small>}
+                      {o.awb && (
+                        <small>
+                          <Link
+                            to={`/tools/international-tracking?awb=${o.awb}`}
+                          >
+                            {o.awb}
+                          </Link>
+                        </small>
+                      )}
                     </td>
                     <td>
                       <Link to={`/international/orders/${o.id}`}>
-                        View / Edit
+                        {o.booking ? "View Shipment" : "View / Edit"}
                       </Link>
                       {["draft", "ready"].includes(o.status) && (
                         <details>

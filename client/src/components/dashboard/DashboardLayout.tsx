@@ -1,3 +1,5 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { Link } from "react-router-dom";
 import { ShippingScene } from "@/components/common/ShippingScene";
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
@@ -13,9 +15,23 @@ export function DashboardLayout() {
   const { mode } = useTheme();
 
   const { pathname } = useLocation();
+  const { user } = useAuth();
   const preserved = pathname === "/home" || pathname === "/analytics";
   return (
-    <ConfigProvider theme={preserved ? getAntdTheme(mode) : {...getAntdTheme("light"), token: {...getAntdTheme("light").token, colorPrimary: "#0875c8", fontFamily: "Manrope, Arial, sans-serif"}}}>
+    <ConfigProvider
+      theme={
+        preserved
+          ? getAntdTheme(mode)
+          : {
+              ...getAntdTheme("light"),
+              token: {
+                ...getAntdTheme("light").token,
+                colorPrimary: "#0875c8",
+                fontFamily: "Manrope, Arial, sans-serif",
+              },
+            }
+      }
+    >
       <div
         className={`min-h-screen bg-background flex ${preserved ? "" : "wow-workspace"}`}
         style={getThemeVarsStyle(mode)}
@@ -34,7 +50,26 @@ export function DashboardLayout() {
             onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           />
           <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-            {!preserved && <div className="wow-workspace-brand"><span>DOMESTIC & INTERNATIONAL SHIPPING</span><ShippingScene compact/></div>}
+            {!preserved && (
+              <div className="wow-workspace-brand">
+                <span>DOMESTIC & INTERNATIONAL SHIPPING</span>
+                <ShippingScene compact />
+              </div>
+            )}
+            {!preserved &&
+              (user?.isDemo ||
+                pathname.startsWith("/international") ||
+                pathname.startsWith("/settings/international") ||
+                pathname.includes("international-")) && (
+                <div className="wow-notice wow-demo-banner">
+                  <strong>DEMO WORKSPACE</strong> Preview the future courier
+                  flow. Rates and tracking are illustrative; no shipment or
+                  payment is made.{" "}
+                  {user?.isDemo && (
+                    <Link to="/settings/international/kyc">Try sample KYC</Link>
+                  )}
+                </div>
+              )}
             <Outlet />
           </main>
         </div>

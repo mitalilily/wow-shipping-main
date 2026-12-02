@@ -20,7 +20,9 @@ function requireRoles(...allowed: UserRole[]) {
     const token = extractBearerToken(req);
 
     if (!token) {
-      logger.warn(`[AuthMiddleware] No bearer token for ${req.method} ${req.path} (required role=${label}) ip=${req.ip}`);
+      logger.warn(
+        `[AuthMiddleware] No bearer token for ${req.method} ${req.path} (required role=${label}) ip=${req.ip}`,
+      );
       res.status(401).json({ error: "Authentication required" });
       return;
     }
@@ -29,9 +31,37 @@ function requireRoles(...allowed: UserRole[]) {
       const decoded = verifyAccessToken(token);
 
       if (!allowedSet.has(decoded.role)) {
-        logger.warn(`[AuthMiddleware] Role mismatch: required=${label} got=${decoded.role} userId=${decoded.userId} path=${req.path}`);
+        logger.warn(
+          `[AuthMiddleware] Role mismatch: required=${label} got=${decoded.role} userId=${decoded.userId} path=${req.path}`,
+        );
         res.status(403).json({ error: "Insufficient permissions" });
         return;
+      }
+
+      if (decoded.demo) {
+        if (process.env.DEMO_MODE_ENABLED === "false") {
+          res.status(403).json({ error: "Demo access is disabled" });
+          return;
+        }
+        // Demo tokens never gain a platform role or access live purchasing,
+        // payments, account changes, integrations, webhooks or staff controls.
+        const path = req.originalUrl.split("?")[0];
+        const permitted =
+          /^\/api\/(international(?:\/|$)|demo(?:\/|$))/.test(path) ||
+          (req.method === "GET" &&
+            /^\/api\/(auth\/me|pickup-addresses(?:\/|$)|wallet\/balance|notifications(?:\/|$)|dashboard(?:\/|$)|kyc(?:\/|$))/.test(
+              path,
+            ));
+        if (!permitted) {
+          res
+            .status(403)
+            .json({
+              error:
+                "This action is unavailable in the demo. No live account or payment was changed.",
+            });
+          return;
+        }
+        res.locals.isDemo = true;
       }
 
       req.userId = decoded.userId;
@@ -40,11 +70,16 @@ function requireRoles(...allowed: UserRole[]) {
       next();
     } catch (err) {
       if (err instanceof AuthError) {
-        logger.warn(`[AuthMiddleware] Token auth failed for ${req.method} ${req.path}: ${err.message}`);
+        logger.warn(
+          `[AuthMiddleware] Token auth failed for ${req.method} ${req.path}: ${err.message}`,
+        );
         res.status(err.status).json({ error: err.message });
         return;
       }
-      logger.error(`[AuthMiddleware] Unexpected error verifying token for ${req.path}`, err);
+      logger.error(
+        `[AuthMiddleware] Unexpected error verifying token for ${req.path}`,
+        err,
+      );
       res.status(401).json({ error: "Invalid or expired token" });
     }
   };
@@ -54,7 +89,10 @@ function requireRoles(...allowed: UserRole[]) {
 export const requireAuth = requireRoles(UserRole.USER);
 
 /** Protects admin routes — accepts both admin and superadmin */
-export const requireAdminAuth = requireRoles(UserRole.ADMIN, UserRole.SUPERADMIN);
+export const requireAdminAuth = requireRoles(
+  UserRole.ADMIN,
+  UserRole.SUPERADMIN,
+);
 
 /** Protects superadmin-only routes (staff management, role presets, global audit log) */
 export const requireSuperadminAuth = requireRoles(UserRole.SUPERADMIN);

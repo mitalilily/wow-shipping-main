@@ -28,6 +28,7 @@ export interface User {
   isVerified: boolean;
   onboardingComplete: boolean;
   hasPassword: boolean;
+  isDemo?: boolean;
 }
 
 interface AuthContextType {

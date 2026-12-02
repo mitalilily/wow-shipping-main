@@ -6,11 +6,18 @@ export const authApi = {
 
   getSession: async (): Promise<User | null> => {
     try {
+      if (sessionStorage.getItem("wowshipping:demo-mode") === "true") {
+        const { data } = await api.post("/demo/session");
+        setAccessToken(data.accessToken);
+        return data.user as User;
+      }
       // After page refresh the in-memory token is gone.
       // Proactively call /refresh to restore it before hitting /me,
       // avoiding a wasted 401 → refresh → retry cycle.
       if (!getAccessToken()) {
-        const { data } = await api.post<{ accessToken: string }>("/auth/refresh");
+        const { data } = await api.post<{ accessToken: string }>(
+          "/auth/refresh",
+        );
         setAccessToken(data.accessToken);
       }
 
@@ -36,7 +43,11 @@ export const authApi = {
     identifier: string;
     code: string;
   }): Promise<{ user: User; isNewUser: boolean }> => {
-    const { data } = await api.post("/auth/verify-otp", { email: params.identifier, code: params.code });
+    const { data } = await api.post("/auth/verify-otp", {
+      email: params.identifier,
+      code: params.code,
+    });
+    sessionStorage.removeItem("wowshipping:demo-mode");
     setAccessToken(data.accessToken);
     return { user: data.user as User, isNewUser: data.isNewUser };
   },
@@ -47,7 +58,11 @@ export const authApi = {
     identifier: string;
     password: string;
   }): Promise<{ user: User }> => {
-    const { data } = await api.post("/auth/login", { identifier: params.identifier, password: params.password });
+    const { data } = await api.post("/auth/login", {
+      identifier: params.identifier,
+      password: params.password,
+    });
+    sessionStorage.removeItem("wowshipping:demo-mode");
     setAccessToken(data.accessToken);
     return { user: data.user as User };
   },
@@ -58,13 +73,16 @@ export const authApi = {
     accessToken: string;
   }): Promise<{ user: User; isNewUser: boolean }> => {
     const { data } = await api.post("/auth/google", params);
+    sessionStorage.removeItem("wowshipping:demo-mode");
     setAccessToken(data.accessToken);
     return { user: data.user as User, isNewUser: data.isNewUser };
   },
 
   // ── Onboarding ──
 
-  onboarding: async (payload: Record<string, unknown>): Promise<{ user: User }> => {
+  onboarding: async (
+    payload: Record<string, unknown>,
+  ): Promise<{ user: User }> => {
     const { data } = await api.post("/auth/onboarding", payload);
     return data as { user: User };
   },
@@ -73,9 +91,14 @@ export const authApi = {
 
   logout: async (): Promise<void> => {
     try {
-      await api.post("/auth/logout");
+      await api.post(
+        sessionStorage.getItem("wowshipping:demo-mode") === "true"
+          ? "/demo/logout"
+          : "/auth/logout",
+      );
     } finally {
       setAccessToken(null);
+      sessionStorage.removeItem("wowshipping:demo-mode");
     }
   },
 };

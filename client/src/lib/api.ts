@@ -21,14 +21,18 @@ export function getAccessToken(): string | null {
 type SessionExpiredListener = () => void;
 let onSessionExpired: SessionExpiredListener | null = null;
 
-export function setOnSessionExpired(listener: SessionExpiredListener | null): void {
+export function setOnSessionExpired(
+  listener: SessionExpiredListener | null,
+): void {
   onSessionExpired = listener;
 }
 
 // ── Axios instance ──
 
 export const api = axios.create({
-  baseURL: import.meta.env.DEV ? "/api" : (import.meta.env.VITE_API_URL?.trim() || "/api"),
+  baseURL: import.meta.env.DEV
+    ? "/api"
+    : import.meta.env.VITE_API_URL?.trim() || "/api",
   timeout: 60_000,
   headers: { "Content-Type": "application/json" },
   withCredentials: true, // required for the httpOnly refresh cookie to be sent
@@ -49,7 +53,9 @@ export function apiAssetUrl(path?: string | null): string | undefined {
   if (!path) return undefined;
   if (/^(https?:|blob:|data:)/i.test(path)) return path;
 
-  const base = import.meta.env.DEV ? "" : (import.meta.env.VITE_API_URL?.trim() || "");
+  const base = import.meta.env.DEV
+    ? ""
+    : import.meta.env.VITE_API_URL?.trim() || "";
   if (!base) return path;
   try {
     // `path` is origin-absolute, so this keeps only the base's origin.
@@ -73,7 +79,10 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 // Tracks whether a refresh is already in-flight so concurrent 401s share one refresh call
 let isRefreshing = false;
-type RefreshSubscriber = { resolve: (token: string) => void; reject: (err: Error) => void };
+type RefreshSubscriber = {
+  resolve: (token: string) => void;
+  reject: (err: Error) => void;
+};
 let refreshQueue: RefreshSubscriber[] = [];
 
 function drainQueue(token: string): void {
@@ -89,10 +98,14 @@ function rejectQueue(err: Error): void {
 api.interceptors.response.use(
   (res) => res,
   async (err) => {
-    const originalRequest = err.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = err.config as InternalAxiosRequestConfig & {
+      _retry?: boolean;
+    };
 
     const is401 = err.response?.status === 401;
-    const isRefreshEndpoint = originalRequest.url?.includes("/auth/refresh");
+    const isRefreshEndpoint =
+      originalRequest.url?.includes("/auth/refresh") ||
+      originalRequest.url?.includes("/demo/session");
     const hadToken = !!originalRequest.headers.Authorization;
 
     /**
@@ -107,7 +120,13 @@ api.interceptors.response.use(
 
     // Only refresh if the request had a token (expired token scenario).
     // Skip for login/public endpoints where 401 means bad credentials.
-    if (is401 && hadToken && isOurAuthFailure && !originalRequest._retry && !isRefreshEndpoint) {
+    if (
+      is401 &&
+      hadToken &&
+      isOurAuthFailure &&
+      !originalRequest._retry &&
+      !isRefreshEndpoint
+    ) {
       originalRequest._retry = true;
 
       if (isRefreshing) {
@@ -123,7 +142,11 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const { data } = await api.post<{ accessToken: string }>("/auth/refresh");
+        const { data } = await api.post<{ accessToken: string }>(
+          sessionStorage.getItem("wowshipping:demo-mode") === "true"
+            ? "/demo/session"
+            : "/auth/refresh",
+        );
         setAccessToken(data.accessToken);
         drainQueue(data.accessToken);
         originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
@@ -143,7 +166,10 @@ api.interceptors.response.use(
     // Document downloads ask for responseType "blob", so a failed one arrives
     // as a Blob of JSON — unwrap it or every download error reads "Request
     // failed with status code 400".
-    if (err.response?.data instanceof Blob && err.response.data.type?.includes("json")) {
+    if (
+      err.response?.data instanceof Blob &&
+      err.response.data.type?.includes("json")
+    ) {
       try {
         err.response.data = JSON.parse(await err.response.data.text());
       } catch {
@@ -156,7 +182,10 @@ api.interceptors.response.use(
     const validationErrors = err.response?.data?.errors;
     const validationMessage =
       Array.isArray(validationErrors) && validationErrors.length > 0
-        ? validationErrors.map((e: { msg?: string }) => e?.msg).filter(Boolean).join(", ")
+        ? validationErrors
+            .map((e: { msg?: string }) => e?.msg)
+            .filter(Boolean)
+            .join(", ")
         : null;
 
     const message =

@@ -60,10 +60,12 @@ import { InternationalOrderPage } from "./pages/international/InternationalOrder
 import { InternationalOrdersPage } from "./pages/international/InternationalOrdersPage";
 import { InternationalSettingsPage } from "./pages/international/InternationalSettingsPage";
 import { InternationalRateCalculatorPage, InternationalTrackingPage } from "./pages/international/InternationalToolsPage";
+import { DemoPage } from "./pages/DemoPage";
 function App() {
   return (
     <Routes>
       {/* Auth */}
+      <Route path="/demo" element={<DemoPage />} />
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/api/docs" element={<ApiDocsPage />} />
       <Route

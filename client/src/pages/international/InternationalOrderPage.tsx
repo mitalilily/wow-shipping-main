@@ -74,6 +74,45 @@ export function InternationalOrderPage() {
   const [form, setForm] = useState<any>(initialOrder);
   const [selected, setSelected] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const reviewDialog = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!reviewId) return;
+    const previous = document.activeElement as HTMLElement | null;
+    reviewDialog.current?.focus();
+    return () => previous?.focus();
+  }, [reviewId]);
+  const [downloadError, setDownloadError] = useState("");
+  const quote = useMutation({
+    mutationFn: async (target: string) =>
+      (await api.get(`/international/orders/${target}/quote`)).data,
+  });
+  async function reviewShipment() {
+    try {
+      const target = (await save.mutateAsync(true)).id;
+      setReviewId(target);
+      quote.mutate(target);
+    } catch {
+      /* mutation shows the validation error */
+    }
+  }
+  async function downloadDocument(kind: string) {
+    try {
+      const { data } = await api.get(
+        `/international/orders/${id}/documents/${kind}`,
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `DEMO-${kind}.pdf`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setDownloadError(errorMessage(e));
+    }
+  }
+
   useEffect(() => {
     setForm(initialOrder());
     setSelected(false);
@@ -151,7 +190,17 @@ export function InternationalOrderPage() {
     },
   });
   const ship = useMutation({
-    mutationFn: () => api.post(`/international/orders/${id}/ship`),
+    mutationFn: () =>
+      api.post(`/international/orders/${reviewId || id}/ship`, {
+        confirmDemo: true,
+      }),
+    onSuccess: ({ data }) => {
+      qc.invalidateQueries({ queryKey: ["international-orders"] });
+      qc.invalidateQueries({ queryKey: ["international-order", data.id] });
+      setReviewId(null);
+      setNotice(`Demo shipment booked. AWB: ${data.awb}. No payment was made.`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
   });
   const update = (key: string, value: any) => {
     setNotice("");
@@ -198,6 +247,38 @@ export function InternationalOrderPage() {
       (Number(form.breadth) || 0) *
       (Number(form.height) || 0)) /
     divisor;
+  function fillSampleOrder() {
+    setForm((f: any) => ({
+      ...initialOrder(),
+      carrier: f.carrier,
+      pickupAddressId: f.pickupAddressId,
+      country: "US",
+      postalCode: "10001",
+      state: "NY",
+      city: "New York",
+      address1: "123 Sample Street",
+      phone: "+12025550147",
+      name: "Alex Demo",
+      email: "alex@example.invalid",
+      weight: 0.5,
+      length: 20,
+      breadth: 15,
+      height: 10,
+      products: [
+        {
+          name: "Cotton T-shirt",
+          sku: "DEMO-TSHIRT-01",
+          price: 25,
+          quantity: 2,
+          hsn: "610910",
+          description: "Cotton knitted T-shirt",
+        },
+      ],
+    }));
+    setNotice(
+      "Sample order details filled. You can edit any field before saving.",
+    );
+  }
   const readOnly =
     !!saved.data && !["draft", "ready"].includes(saved.data.status);
   return (
@@ -207,7 +288,9 @@ export function InternationalOrderPage() {
       {carriers.isLoading || saved.isLoading || (!id && defaults.isLoading) ? (
         <p role="status">Loading order…</p>
       ) : carriers.error || saved.error || (!id && defaults.error) ? (
-        <Notice error>{errorMessage(carriers.error || saved.error || defaults.error)}</Notice>
+        <Notice error>
+          {errorMessage(carriers.error || saved.error || defaults.error)}
+        </Notice>
       ) : !selected ? (
         <>
           <div className="wow-order-intro">
@@ -252,6 +335,20 @@ export function InternationalOrderPage() {
         </>
       ) : (
         <>
+          <div className="wow-row">
+            <p className="wow-description">
+              Try the complete flow using sample details.
+            </p>
+            {!readOnly && (
+              <button
+                type="button"
+                className="wow-secondary"
+                onClick={fillSampleOrder}
+              >
+                Fill Sample Order
+              </button>
+            )}
+          </div>
           <div className="wow-order-subnav">
             <strong>Single Order (E-Commerce)</strong>
             <div>
@@ -268,15 +365,47 @@ export function InternationalOrderPage() {
               {id && <span className="wow-status">{saved.data?.status}</span>}
             </div>
           </div>
+          {saved.data?.booking && (
+            <div className="wow-notice">
+              <strong>DEMO SHIPMENT BOOKED</strong>
+              <p>
+                AWB: {saved.data.awb} · Charge: ₹0. No physical shipment exists.
+              </p>
+              <div className="wow-demo-documents">
+                <button type="button" onClick={() => downloadDocument("label")}>
+                  Download Sample Label
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadDocument("invoice")}
+                >
+                  Commercial Invoice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadDocument("packing-list")}
+                >
+                  Packing List
+                </button>
+                <Link
+                  to={`/tools/international-tracking?awb=${saved.data.awb}`}
+                >
+                  Track Demo Shipment
+                </Link>
+              </div>
+            </div>
+          )}
+          {downloadError && <Notice error>{downloadError}</Notice>}
           {id && (
             <p className="wow-description">
               Reference: {saved.data?.reference}
             </p>
           )}
           <Notice>
-            International orders are prepaid. Complete{" "}
-            <Link to="/settings/international/kyc">International KYC</Link>{" "}
-            before booking commercial shipments.
+            International orders are prepaid. Preview{" "}
+            <Link to="/settings/international/kyc">International KYC</Link> to
+            see the compliance workflow. Do not upload real identity documents
+            for this demo.
           </Notice>
           {pickupError && <Notice error>{errorMessage(pickupError)}</Notice>}
           <form onSubmit={(e) => e.preventDefault()} className="wow-form-stack">
@@ -665,20 +794,132 @@ export function InternationalOrderPage() {
                   >
                     Add Order
                   </button>
-                  {id && (
-                    <button
-                      className="wow-secondary"
-                      type="button"
-                      disabled={ship.isPending}
-                      onClick={() => ship.mutate()}
-                    >
-                      Ship Now
-                    </button>
-                  )}
+                  <button
+                    className="wow-secondary"
+                    type="button"
+                    disabled={save.isPending || ship.isPending}
+                    onClick={reviewShipment}
+                  >
+                    Review & Book Demo
+                  </button>
                 </>
               )}
             </div>
           </form>
+          {reviewId && (
+            <div
+              className="wow-demo-modal-backdrop"
+              onClick={() => setReviewId(null)}
+            >
+              <section
+                ref={reviewDialog}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="demo-review-title"
+                className="wow-demo-modal"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setReviewId(null);
+                  if (e.key === "Tab") {
+                    const controls = Array.from(
+                      e.currentTarget.querySelectorAll<HTMLElement>(
+                        "button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']",
+                      ),
+                    );
+                    const first = controls[0],
+                      last = controls[controls.length - 1];
+                    if (
+                      e.shiftKey &&
+                      (document.activeElement === first ||
+                        document.activeElement === e.currentTarget)
+                    ) {
+                      e.preventDefault();
+                      last?.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                      e.preventDefault();
+                      first?.focus();
+                    }
+                  }
+                }}
+              >
+                <div className="wow-row">
+                  <h2 id="demo-review-title">Review Demo Shipment</h2>
+                  <button
+                    type="button"
+                    onClick={() => setReviewId(null)}
+                    aria-label="Close booking review"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <Notice>
+                  This is a simulation. No courier is contacted and no payment
+                  or wallet deduction will occur.
+                </Notice>
+                {quote.isPending ? (
+                  <p role="status">Preparing demo estimate…</p>
+                ) : quote.error ? (
+                  <Notice error>{errorMessage(quote.error)}</Notice>
+                ) : (
+                  quote.data && (
+                    <>
+                      <div className="wow-row" style={{ marginTop: 24 }}>
+                        <CarrierLogo carrier={form.carrier} />
+                        <span>{quote.data.quote.service}</span>
+                      </div>
+                      <div className="wow-totals">
+                        <span>
+                          Demo Freight Estimate{" "}
+                          <b>₹{quote.data.quote.price.toFixed(2)}</b>
+                        </span>
+                        <span>
+                          Chargeable Weight{" "}
+                          <b>
+                            {quote.data.quote.chargeableWeight.toFixed(3)} kg
+                          </b>
+                        </span>
+                        <span>
+                          Estimated Transit{" "}
+                          <b>{quote.data.quote.transitDays}</b>
+                        </span>
+                        <span>
+                          Amount Charged Today <b>₹0.00</b>
+                        </span>
+                      </div>
+                      <p className="wow-description">
+                        After confirmation, download sample shipping documents
+                        and advance the tracking timeline to preview future
+                        courier updates.
+                      </p>
+                    </>
+                  )
+                )}
+                {ship.error && (
+                  <Notice error>{errorMessage(ship.error)}</Notice>
+                )}
+                <div className="wow-form-actions">
+                  <button
+                    type="button"
+                    className="wow-secondary"
+                    onClick={() => setReviewId(null)}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    className="wow-primary"
+                    disabled={!quote.data || quote.isPending || ship.isPending}
+                    onClick={() => ship.mutate()}
+                  >
+                    {ship.isPending
+                      ? "Creating Demo Shipment…"
+                      : "Confirm Demo Booking"}
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
         </>
       )}
     </div>

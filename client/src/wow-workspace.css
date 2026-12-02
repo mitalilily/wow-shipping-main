@@ -1101,3 +1101,137 @@
     padding: 8px;
   }
 }
+
+.wow-demo-entry {
+  border-top: 1px solid #e8e9ed;
+  margin-top: 26px;
+  padding-top: 22px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+.wow-demo-entry p {
+  font-size: 13px;
+  color: #677485;
+}
+.wow-demo-entry small {
+  font-size: 11px;
+  color: #8a95a3;
+}
+.wow-demo-banner {
+  margin-bottom: 20px;
+}
+.wow-demo-banner > strong {
+  margin-right: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.wow-demo-banner a {
+  margin-left: 10px;
+}
+.wow-demo-banner .wow-secondary {
+  margin-top: 12px;
+}
+.wow-demo-documents {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.wow-demo-documents button,
+.wow-demo-documents a {
+  padding: 8px 12px;
+  border: 1px solid #b9d5eb;
+  background: #fff;
+  border-radius: 4px;
+  color: #0875c8;
+  font-weight: 700;
+  font-size: 12px;
+}
+.wow-demo-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #0d1b2d80;
+  backdrop-filter: blur(3px);
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+.wow-demo-modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 620px;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 28px;
+  box-shadow: 0 30px 90px #0003;
+}
+.wow-demo-modal .wow-totals {
+  margin: 25px 0;
+  min-width: 100%;
+}
+.wow-demo-timeline {
+  margin: 25px 0 25px 12px;
+  padding-left: 24px;
+  border-left: 2px solid #c8def0;
+  list-style: none;
+}
+.wow-demo-timeline li {
+  position: relative;
+  margin-bottom: 26px;
+}
+.wow-demo-timeline li:before {
+  position: absolute;
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: #0875c8;
+  border: 3px solid #e3f0fb;
+  border-radius: 50%;
+  top: 5px;
+  left: -31px;
+}
+.wow-demo-timeline strong {
+  font-size: 14px;
+}
+.wow-demo-timeline p {
+  font-size: 13px;
+  color: #6e7b8b;
+  margin: 5px 0;
+}
+.wow-demo-timeline time {
+  font-size: 11px;
+  color: #929ca8;
+}
+.wow-international .wow-notice p {
+  margin: 6px 0;
+}
+.wow-demo-modal h2 {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .wow-demo-modal {
+    padding: 20px;
+  }
+  .wow-demo-modal .wow-totals > span {
+    gap: 12px;
+    font-size: 12px;
+  }
+  .wow-demo-modal .wow-row {
+    flex-wrap: wrap;
+  }
+  .wow-demo-documents > * {
+    flex: 1;
+  }
+  .wow-demo-entry {
+    padding-top: 18px;
+  }
+  .wow-demo-banner .wow-text-button {
+    display: block;
+    margin: 12px 0 0;
+  }
+}
