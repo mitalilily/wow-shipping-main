@@ -18,7 +18,7 @@ export function DemoPage() {
           // Switching to the sample seller must not retain another account's data.
           queryClient.removeQueries();
           login(user);
-          navigate("/international/orders/create", { replace: true });
+          navigate("/home", { replace: true });
         }
       })
       .catch((e) => {

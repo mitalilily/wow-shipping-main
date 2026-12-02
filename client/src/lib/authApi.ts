@@ -62,7 +62,9 @@ export const authApi = {
       identifier: params.identifier,
       password: params.password,
     });
-    sessionStorage.removeItem("wowshipping:demo-mode");
+    if (data.user?.isDemo)
+      sessionStorage.setItem("wowshipping:demo-mode", "true");
+    else sessionStorage.removeItem("wowshipping:demo-mode");
     setAccessToken(data.accessToken);
     return { user: data.user as User };
   },

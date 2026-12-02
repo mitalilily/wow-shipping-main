@@ -133,6 +133,7 @@ function App() {
         <Route path="/tools/international-rate-calculator" element={<InternationalRateCalculatorPage />} />
         <Route path="/tools/international-tracking" element={<InternationalTrackingPage />} />
         <Route path="/orders/create" element={<CreateOrderPage />} />
+        <Route path="/orders/:id/edit" element={<Navigate to="/orders" replace />} />
         <Route path="/orders/ship-drafts" element={<ShipDraftsPage />} />
         <Route path="/orders/b2c/bulk-upload" element={<BulkB2CPage />} />
         <Route path="/orders/b2b/bulk-upload" element={<BulkB2BPage />} />

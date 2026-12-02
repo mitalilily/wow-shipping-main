@@ -10,6 +10,8 @@ import { asyncHandler } from "../middleware/asyncHandler.js";
 import { AppError } from "../utils/AppError.js";
 import {
   DEMO_COOKIE,
+  DEMO_PARTITIONED_COOKIE,
+  setDemoCookie,
   demoEnabled,
   demoSessionResponse,
   findDemoSession,
@@ -28,7 +30,9 @@ router.use((_req, res, next) => {
 router.post(
   "/session",
   (req, res, next) => {
-    void findDemoSession(req.cookies?.[DEMO_COOKIE])
+    void findDemoSession(
+      req.cookies?.[DEMO_COOKIE] || req.cookies?.[DEMO_PARTITIONED_COOKIE],
+    )
       .then((id) => {
         res.locals.demoId = id;
         next();
@@ -48,13 +52,7 @@ router.post(
     if (!id) {
       const created = await newDemoSession();
       id = created.userId;
-      res.cookie(DEMO_COOKIE, created.session, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        maxAge: 24 * 60 * 60 * 1000,
-        path: "/api/demo",
-      });
+      setDemoCookie(res, created.session);
     }
     if (!id) throw new AppError(500, "Unable to create demo session");
     res.json(await demoSessionResponse(id));
@@ -67,6 +65,14 @@ router.post("/logout", (_req, res) => {
     sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/api/demo",
   });
+  if (process.env.NODE_ENV === "production")
+    res.clearCookie(DEMO_PARTITIONED_COOKIE, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      partitioned: true,
+      path: "/api/demo",
+    });
   res.json({ success: true });
 });
 router.post(

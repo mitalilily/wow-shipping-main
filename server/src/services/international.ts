@@ -53,7 +53,20 @@ export async function ensureInternationalSchema(
       id bigserial PRIMARY KEY, order_id uuid NOT NULL REFERENCES wowshipping_international_orders(id),
       user_id uuid NOT NULL REFERENCES users(id), stage integer NOT NULL, status text NOT NULL, title text NOT NULL,
       description text NOT NULL, occurred_at timestamptz NOT NULL DEFAULT now(), UNIQUE(order_id,stage))`);
-    await tx.execute(sql`ALTER TABLE wowshipping_international_orders ADD COLUMN IF NOT EXISTS demo_booking jsonb`);
+    await tx.execute(
+      sql`ALTER TABLE wowshipping_international_orders ADD COLUMN IF NOT EXISTS demo_booking jsonb`,
+    );
+    await tx.execute(
+      sql`ALTER TABLE wowshipping_demo_sessions DROP CONSTRAINT IF EXISTS wowshipping_demo_sessions_user_id_key`,
+    );
+    await tx.execute(
+      sql`CREATE INDEX IF NOT EXISTS wowshipping_demo_sessions_user ON wowshipping_demo_sessions(user_id)`,
+    );
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_demo_credentials (
+      identifier text PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), password_hash text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_demo_workspaces (
+      user_id uuid PRIMARY KEY REFERENCES users(id), data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`);
   });
 }
 

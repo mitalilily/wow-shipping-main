@@ -1,14 +1,107 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
+import type { Response } from "express";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { pickupAddresses, users, wallets } from "../db/schema.js";
 import { AppError } from "../utils/AppError.js";
 import { internationalWeight } from "./internationalValidation.js";
 import { rows, sealInternational } from "./international.js";
+import { seedDemoWorkspace } from "./demoWorkspace.js";
 
 export const DEMO_COOKIE = "wowshipping_demo_session";
+export const DEMO_PARTITIONED_COOKIE = "wowshipping_demo_partitioned";
 export const demoEnabled = () => process.env.DEMO_MODE_ENABLED !== "false";
+export function setDemoCookie(res: Response, session: string) {
+  res.cookie(DEMO_COOKIE, session, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    maxAge: 24 * 60 * 60 * 1000,
+    path: "/api/demo",
+  });
+  if (process.env.NODE_ENV === "production")
+    res.cookie(DEMO_PARTITIONED_COOKIE, session, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "none",
+      partitioned: true,
+      maxAge: 24 * 60 * 60 * 1000,
+      path: "/api/demo",
+    });
+}
+export async function createDemoSellerAccount(
+  identifier: string,
+  password: string,
+) {
+  identifier = String(identifier || "")
+    .trim()
+    .toLowerCase();
+  if (
+    !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(identifier) ||
+    identifier.length > 150 ||
+    typeof password !== "string" ||
+    password.length < 12 ||
+    password.length > 72
+  )
+    throw new AppError(
+      400,
+      "Provide a valid demo email and a 12–72 character password",
+    );
+  const [existing] = await rows(
+    sql`SELECT user_id FROM wowshipping_demo_credentials WHERE identifier=${identifier}`,
+  );
+  const [registered] = await rows(
+    sql`SELECT id FROM users WHERE lower(email)=${identifier} LIMIT 1`,
+  );
+  if (registered)
+    throw new AppError(
+      409,
+      "This email belongs to an existing account. Choose a separate demo login.",
+    );
+  const userId = existing?.user_id || (await newDemoSession()).userId;
+  await db
+    .update(users)
+    .set({
+      name: "Client Demo",
+      firstName: "Client",
+      lastName: "Demo",
+      businessName: "WOW Demo Studio",
+    })
+    .where(eq(users.id, userId));
+  const hash = await bcrypt.hash(password, 12);
+  await db.execute(
+    sql`INSERT INTO wowshipping_demo_credentials(identifier,user_id,password_hash) VALUES(${identifier},${userId}::uuid,${hash}) ON CONFLICT(identifier) DO UPDATE SET password_hash=excluded.password_hash`,
+  );
+  return { identifier, userId, mode: "demo" };
+}
+export async function loginDemoSeller(
+  identifier: string,
+  password: string,
+  res: Response,
+) {
+  const [account] = await rows(
+    sql`SELECT user_id,password_hash FROM wowshipping_demo_credentials WHERE identifier=${String(
+      identifier || "",
+    )
+      .trim()
+      .toLowerCase()}`,
+  );
+  if (!account) return null;
+  if (!demoEnabled()) throw new AppError(403, "Demo access is disabled");
+  if (
+    typeof password !== "string" ||
+    !(await bcrypt.compare(password, account.password_hash))
+  )
+    throw new AppError(401, "Invalid email or password");
+  const session = randomBytes(32).toString("hex");
+  await db.execute(
+    sql`INSERT INTO wowshipping_demo_sessions(session_hash,user_id,expires_at) VALUES(${createHash("sha256").update(session).digest("hex")},${account.user_id}::uuid,now()+interval '24 hours')`,
+  );
+  setDemoCookie(res, session);
+  return demoSessionResponse(account.user_id);
+}
 export const DEMO_STAGES = [
   {
     status: "booked",
@@ -122,41 +215,37 @@ export async function newDemoSession() {
     `${userId}:kyc`,
   );
   await db.transaction(async (tx) => {
-    await tx
-      .insert(users)
-      .values({
-        id: userId,
-        email: `demo-${userId}@example.invalid`,
-        name: "Demo Seller",
-        firstName: "Demo",
-        lastName: "Seller",
-        businessName: "WOW Demo Exports",
-        role: "user",
-        teamRole: "owner",
-        onboardingComplete: true,
-        isVerified: false,
-        sellerCode: `DEMO-${userId.slice(0, 8).toUpperCase()}`,
-      });
+    await tx.insert(users).values({
+      id: userId,
+      email: `demo-${userId}@example.invalid`,
+      name: "Demo Seller",
+      firstName: "Demo",
+      lastName: "Seller",
+      businessName: "WOW Demo Exports",
+      role: "user",
+      teamRole: "owner",
+      onboardingComplete: true,
+      isVerified: false,
+      sellerCode: `DEMO-${userId.slice(0, 8).toUpperCase()}`,
+    });
     await tx.insert(wallets).values({ userId });
-    await tx
-      .insert(pickupAddresses)
-      .values({
-        id: pickupId,
-        userId,
-        nickname: "Demo Warehouse",
-        contactName: "Demo Dispatch Team",
-        phone: "9999999999",
-        email: "dispatch@example.invalid",
-        role: "warehouse_manager",
-        addressLine1: "Sample Warehouse, Demo Industrial Area",
-        city: "New Delhi",
-        state: "Delhi",
-        country: "India",
-        pincode: "110001",
-        isPrimary: true,
-        addressType: "pickup",
-        isSameAsRto: true,
-      });
+    await tx.insert(pickupAddresses).values({
+      id: pickupId,
+      userId,
+      nickname: "Demo Warehouse",
+      contactName: "Demo Dispatch Team",
+      phone: "9999999999",
+      email: "dispatch@example.invalid",
+      role: "warehouse_manager",
+      addressLine1: "Sample Warehouse, Demo Industrial Area",
+      city: "New Delhi",
+      state: "Delhi",
+      country: "India",
+      pincode: "110001",
+      isPrimary: true,
+      addressType: "pickup",
+      isSameAsRto: true,
+    });
     await tx.execute(
       sql`INSERT INTO wowshipping_demo_sessions(session_hash,user_id,expires_at) VALUES(${createHash("sha256").update(session).digest("hex")},${userId}::uuid,now()+interval '24 hours')`,
     );
@@ -164,6 +253,7 @@ export async function newDemoSession() {
       sql`INSERT INTO wowshipping_international_profiles(user_id,section,encrypted_data,status) VALUES(${userId}::uuid,'kyc',${encrypted},'draft')`,
     );
   });
+  await seedDemoWorkspace(userId);
   return { session, userId };
 }
 export async function demoSessionResponse(id: string) {
@@ -171,6 +261,10 @@ export async function demoSessionResponse(id: string) {
     throw new AppError(503, "Demo authentication is not configured");
   const user = await db.query.users.findFirst({ where: eq(users.id, id) });
   if (!user?.isActive) throw new AppError(403, "Demo session is inactive");
+  await seedDemoWorkspace(id);
+  const [credential] = await rows(
+    sql`SELECT identifier FROM wowshipping_demo_credentials WHERE user_id=${id}::uuid LIMIT 1`,
+  );
   return {
     mode: "demo",
     accessToken: jwt.sign(
@@ -181,7 +275,7 @@ export async function demoSessionResponse(id: string) {
     user: {
       id,
       _id: id,
-      email: user.email,
+      email: credential?.identifier || user.email,
       name: user.name,
       firstName: user.firstName,
       lastName: user.lastName,
@@ -193,7 +287,7 @@ export async function demoSessionResponse(id: string) {
       sellerCode: user.sellerCode,
       isVerified: false,
       onboardingComplete: true,
-      hasPassword: false,
+      hasPassword: !!credential,
       isDemo: true,
     },
   };

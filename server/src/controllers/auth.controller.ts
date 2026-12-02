@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { loginDemoSeller } from "../services/internationalDemo.js";
 import type { Request, Response } from "express";
 import {
   sendOtp,
@@ -33,8 +34,10 @@ function buildDeviceLabel(req: Request): string {
   const ua = req.get("user-agent") ?? "";
   if (!ua) return "a new device";
   const m = ua.match(/(Chrome|Firefox|Safari|Edg|OPR)\/[\d.]+/);
-  const browser = m?.[1] === "Edg" ? "Edge" : m?.[1] ?? "browser";
-  const platformMatch = ua.match(/Mac OS X|Windows NT|Linux|Android|iPhone|iPad/);
+  const browser = m?.[1] === "Edg" ? "Edge" : (m?.[1] ?? "browser");
+  const platformMatch = ua.match(
+    /Mac OS X|Windows NT|Linux|Android|iPhone|iPad/,
+  );
   const os = platformMatch?.[0] ?? "unknown OS";
   return `${browser} on ${os}`;
 }
@@ -70,7 +73,8 @@ const CROSS_SITE_COOKIES = (() => {
 
 const IS_PROD = process.env.NODE_ENV === "production";
 const COOKIE_SECURE = IS_PROD || CROSS_SITE_COOKIES;
-const COOKIE_SAME_SITE = CROSS_SITE_COOKIES || IS_PROD ? ("none" as const) : ("lax" as const);
+const COOKIE_SAME_SITE =
+  CROSS_SITE_COOKIES || IS_PROD ? ("none" as const) : ("lax" as const);
 
 const ACCESS_COOKIE_OPTIONS = {
   httpOnly: true,
@@ -169,7 +173,9 @@ export async function handleVerifyOtp(req: Request, res: Response) {
     req.body.code,
   );
   res.cookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
-  logger.info(`[Auth] verify-otp success → setting cookie="${REFRESH_COOKIE}" secure=${REFRESH_COOKIE_OPTIONS.secure} sameSite=${REFRESH_COOKIE_OPTIONS.sameSite}`);
+  logger.info(
+    `[Auth] verify-otp success → setting cookie="${REFRESH_COOKIE}" secure=${REFRESH_COOKIE_OPTIONS.secure} sameSite=${REFRESH_COOKIE_OPTIONS.sameSite}`,
+  );
   const hasPassword = await userHasPassword(user.id);
   const device = buildDeviceLabel(req);
   if (isNewUser) {
@@ -181,19 +187,34 @@ export async function handleVerifyOtp(req: Request, res: Response) {
   } else {
     notifyAsync({ userId: user.id, event: "auth.login", data: { device } });
   }
-  res.json({ user: { ...formatUser(user), hasPassword }, accessToken, isNewUser });
+  res.json({
+    user: { ...formatUser(user), hasPassword },
+    accessToken,
+    isNewUser,
+  });
 }
 
 // ── Password login handler ──
 
 export async function handleLoginPassword(req: Request, res: Response) {
   logger.info(`[Auth] POST /login from ip=${req.ip}`);
+  const demo = await loginDemoSeller(
+    req.body.identifier,
+    req.body.password,
+    res,
+  );
+  if (demo) {
+    res.json(demo);
+    return;
+  }
   const { user, accessToken, refreshToken } = await loginWithPassword(
     req.body.identifier,
     req.body.password,
   );
   res.cookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
-  logger.info(`[Auth] login-password success → setting cookie="${REFRESH_COOKIE}" secure=${REFRESH_COOKIE_OPTIONS.secure} sameSite=${REFRESH_COOKIE_OPTIONS.sameSite}`);
+  logger.info(
+    `[Auth] login-password success → setting cookie="${REFRESH_COOKIE}" secure=${REFRESH_COOKIE_OPTIONS.secure} sameSite=${REFRESH_COOKIE_OPTIONS.sameSite}`,
+  );
   notifyAsync({
     userId: user.id,
     event: "auth.login",
@@ -210,7 +231,9 @@ export async function handleGoogleLogin(req: Request, res: Response) {
     req.body.accessToken,
   );
   res.cookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
-  logger.info(`[Auth] google-login success → setting cookie="${REFRESH_COOKIE}" secure=${REFRESH_COOKIE_OPTIONS.secure} sameSite=${REFRESH_COOKIE_OPTIONS.sameSite}`);
+  logger.info(
+    `[Auth] google-login success → setting cookie="${REFRESH_COOKIE}" secure=${REFRESH_COOKIE_OPTIONS.secure} sameSite=${REFRESH_COOKIE_OPTIONS.sameSite}`,
+  );
   const hasPassword = await userHasPassword(user.id);
   const device = buildDeviceLabel(req);
   if (isNewUser) {
@@ -222,7 +245,11 @@ export async function handleGoogleLogin(req: Request, res: Response) {
   } else {
     notifyAsync({ userId: user.id, event: "auth.login", data: { device } });
   }
-  res.json({ user: { ...formatUser(user), hasPassword }, accessToken, isNewUser });
+  res.json({
+    user: { ...formatUser(user), hasPassword },
+    accessToken,
+    isNewUser,
+  });
 }
 
 // ── Shopify OAuth handlers ──
@@ -254,10 +281,14 @@ function redirectToSignupError(res: Response, code: string) {
 }
 
 export async function handleShopifyInstall(req: Request, res: Response) {
-  logger.info(`[Auth] GET /shopify/install from ip=${req.ip} shop=${req.query.shop ?? ""}`);
+  logger.info(
+    `[Auth] GET /shopify/install from ip=${req.ip} shop=${req.query.shop ?? ""}`,
+  );
 
   if (!isShopifyConfigured()) {
-    logger.warn("[Auth] Shopify install hit but SHOPIFY_API_KEY/SECRET are not configured");
+    logger.warn(
+      "[Auth] Shopify install hit but SHOPIFY_API_KEY/SECRET are not configured",
+    );
     redirectToSignupError(res, "shopify_unavailable");
     return;
   }
@@ -284,7 +315,9 @@ export async function handleShopifyInstall(req: Request, res: Response) {
 }
 
 export async function handleShopifyCallback(req: Request, res: Response) {
-  logger.info(`[Auth] GET /shopify/callback from ip=${req.ip} shop=${req.query.shop ?? ""}`);
+  logger.info(
+    `[Auth] GET /shopify/callback from ip=${req.ip} shop=${req.query.shop ?? ""}`,
+  );
 
   if (!isShopifyConfigured()) {
     redirectToSignupError(res, "shopify_unavailable");
@@ -295,7 +328,11 @@ export async function handleShopifyCallback(req: Request, res: Response) {
   res.clearCookie(SHOPIFY_STATE_COOKIE, CLEAR_SHOPIFY_STATE_COOKIE_OPTIONS);
 
   try {
-    const { code, state, shop: shopParam } = req.query as Record<string, string | undefined>;
+    const {
+      code,
+      state,
+      shop: shopParam,
+    } = req.query as Record<string, string | undefined>;
 
     // 1. Validate the CSRF state against the cookie we set at install time.
     let cookieState: { state?: string; shop?: string } = {};
@@ -305,7 +342,9 @@ export async function handleShopifyCallback(req: Request, res: Response) {
       cookieState = {};
     }
     if (!state || !cookieState.state || state !== cookieState.state) {
-      logger.warn("[Auth] Shopify callback state mismatch (possible CSRF or expired flow)");
+      logger.warn(
+        "[Auth] Shopify callback state mismatch (possible CSRF or expired flow)",
+      );
       redirectToSignupError(res, "shopify_state");
       return;
     }
@@ -313,14 +352,18 @@ export async function handleShopifyCallback(req: Request, res: Response) {
     // 2. Validate the shop domain and that it matches the install request.
     const shop = normalizeShopDomain(shopParam);
     if (!shop || (cookieState.shop && cookieState.shop !== shop)) {
-      logger.warn(`[Auth] Shopify callback shop mismatch: param=${shopParam} cookie=${cookieState.shop}`);
+      logger.warn(
+        `[Auth] Shopify callback shop mismatch: param=${shopParam} cookie=${cookieState.shop}`,
+      );
       redirectToSignupError(res, "shopify_invalid_shop");
       return;
     }
 
     // 3. Verify Shopify's HMAC signature over the query params.
     if (!verifyOAuthHmac(req.query as Record<string, unknown>)) {
-      logger.warn(`[Auth] Shopify callback HMAC verification failed for shop=${shop}`);
+      logger.warn(
+        `[Auth] Shopify callback HMAC verification failed for shop=${shop}`,
+      );
       redirectToSignupError(res, "shopify_hmac");
       return;
     }
@@ -349,7 +392,9 @@ export async function handleShopifyCallback(req: Request, res: Response) {
     });
 
     res.cookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
-    logger.info(`[Auth] shopify-login success → setting cookie="${REFRESH_COOKIE}" userId=${user.id} isNew=${isNewUser}`);
+    logger.info(
+      `[Auth] shopify-login success → setting cookie="${REFRESH_COOKIE}" userId=${user.id} isNew=${isNewUser}`,
+    );
 
     const device = buildDeviceLabel(req);
     if (isNewUser) {
@@ -375,16 +420,23 @@ export async function handleShopifyCallback(req: Request, res: Response) {
 
 export async function handleRefresh(req: Request, res: Response) {
   const token = req.cookies?.[REFRESH_COOKIE];
-  logger.info(`[Auth] POST /refresh from ip=${req.ip} hasCookie=${!!token} cookies=${Object.keys(req.cookies ?? {}).join(",")}`);
+  logger.info(
+    `[Auth] POST /refresh from ip=${req.ip} hasCookie=${!!token} cookies=${Object.keys(req.cookies ?? {}).join(",")}`,
+  );
 
   if (!token) {
-    logger.warn(`[Auth] Refresh failed: no "${REFRESH_COOKIE}" cookie present. Origin=${req.headers.origin} Referer=${req.headers.referer}`);
+    logger.warn(
+      `[Auth] Refresh failed: no "${REFRESH_COOKIE}" cookie present. Origin=${req.headers.origin} Referer=${req.headers.referer}`,
+    );
     res.status(401).json({ error: "No refresh token provided" });
     return;
   }
 
   try {
-    const { accessToken, refreshToken, userId } = await rotateRefreshToken(token, UserRole.USER);
+    const { accessToken, refreshToken, userId } = await rotateRefreshToken(
+      token,
+      UserRole.USER,
+    );
     res.cookie(REFRESH_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
     logger.info(`[Auth] Refresh success for userId=${userId}`);
     res.json({ accessToken, userId });
@@ -431,7 +483,11 @@ export async function handleChangePassword(req: Request, res: Response) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
-  await changeOwnPassword(actorId, req.body.currentPassword, req.body.newPassword);
+  await changeOwnPassword(
+    actorId,
+    req.body.currentPassword,
+    req.body.newPassword,
+  );
   notifyAsync({ userId: actorId, event: "auth.password_reset" });
   res.json({ message: "Password updated successfully" });
 }

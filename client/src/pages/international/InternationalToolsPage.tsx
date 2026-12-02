@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import {
   CarrierLogo,
@@ -210,21 +210,28 @@ export function InternationalRateCalculatorPage() {
 export function InternationalTrackingPage() {
   const [params] = useSearchParams();
   const [awb, setAwb] = useState(params.get("awb") || "");
-  const autoTracked = useRef(false);
+  const autoTracked = useRef("");
+  const samples = useQuery({
+    queryKey: ["international-tracking-samples"],
+    queryFn: async () => (await api.get("/international/orders")).data.orders,
+  });
   const tracking = useMutation({
-    mutationFn: async () =>
-      (await api.get("/international/tracking", { params: { awb } })).data,
+    mutationFn: async (target: string) =>
+      (await api.get("/international/tracking", { params: { awb: target } }))
+        .data,
   });
   useEffect(() => {
-    if (params.get("awb") && !autoTracked.current) {
-      autoTracked.current = true;
-      tracking.mutate();
+    const target = params.get("awb");
+    if (target && autoTracked.current !== target) {
+      autoTracked.current = target;
+      setAwb(target);
+      tracking.mutate(target);
     }
   }, [params, tracking]);
   const advance = useMutation({
     mutationFn: () =>
       api.post(`/international/orders/${tracking.data.order.id}/demo-advance`),
-    onSuccess: () => tracking.mutate(),
+    onSuccess: () => tracking.mutate(tracking.data.order.awb),
   });
   return (
     <div className="wow-international">
@@ -243,7 +250,7 @@ export function InternationalTrackingPage() {
           className="wow-tracking-form"
           onSubmit={(e) => {
             e.preventDefault();
-            tracking.mutate();
+            tracking.mutate(awb);
           }}
         >
           <Field label="AWB Number">
@@ -258,6 +265,23 @@ export function InternationalTrackingPage() {
           <button className="wow-primary" disabled={tracking.isPending}>
             {tracking.isPending ? "Tracking…" : "Track"}
           </button>
+          {samples.data?.some((o: any) => o.awb) && (
+            <button
+              type="button"
+              className="wow-secondary"
+              disabled={tracking.isPending}
+              onClick={() => {
+                const sample =
+                  samples.data.find(
+                    (o: any) => o.awb && o.status !== "delivered",
+                  ) || samples.data.find((o: any) => o.awb);
+                setAwb(sample.awb);
+                tracking.mutate(sample.awb);
+              }}
+            >
+              Try Sample Shipment
+            </button>
+          )}
         </form>
       </Section>
       {tracking.error && <Notice error>{errorMessage(tracking.error)}</Notice>}

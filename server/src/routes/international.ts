@@ -11,6 +11,7 @@ import {
   demoEnabled,
   demoQuote,
   DEMO_STAGES,
+  createDemoSellerAccount,
 } from "../services/internationalDemo.js";
 import { generateInternationalDemoDocument } from "../services/internationalDocuments.js";
 import {
@@ -744,6 +745,15 @@ export function createInternationalAdminRouter(demo = false) {
       next();
     });
   } else adminInternationalRouter.use(requireSuperadminAuth);
+  if (!demo)
+    adminInternationalRouter.post(
+      "/demo-account",
+      asyncHandler(async (req, res) => {
+        res.json(
+          await createDemoSellerAccount(req.body.identifier, req.body.password),
+        );
+      }),
+    );
   adminInternationalRouter.get(
     "/",
     asyncHandler(async (_req, res) => {

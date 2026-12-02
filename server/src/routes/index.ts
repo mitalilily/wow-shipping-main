@@ -48,8 +48,10 @@ import courierPrioritiesRouter from "./courierPriorities.js";
 import { brand } from "../config/brand.js";
 import { internationalRouter, adminInternationalRouter, demoInternationalAdminRouter } from "./international.js";
 import demoRouter from "./demo.js";
+import { demoWorkspaceRouter } from "./demoWorkspace.js";
 
 const router = Router();
+router.use(demoWorkspaceRouter);
 
 router.get("/health", (_req, res) => {
   res.json({ ok: true, service: brand.apiServiceName });

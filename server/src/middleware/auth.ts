@@ -52,7 +52,7 @@ function requireRoles(...allowed: UserRole[]) {
             /^\/api\/(auth\/me|pickup-addresses(?:\/|$)|wallet\/balance|notifications(?:\/|$)|dashboard(?:\/|$)|kyc(?:\/|$))/.test(
               path,
             ));
-        if (!permitted) {
+        if (!permitted && !res.locals.demoSandbox) {
           res
             .status(403)
             .json({

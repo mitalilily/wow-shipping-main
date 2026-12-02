@@ -2,8 +2,39 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import jwt from "jsonwebtoken";
-import { demoQuote, DEMO_STAGES } from "../services/internationalDemo.js";
+import {
+  demoQuote,
+  DEMO_STAGES,
+  setDemoCookie,
+  DEMO_PARTITIONED_COOKIE,
+} from "../services/internationalDemo.js";
 import { requireAuth, requireSuperadminAuth } from "../middleware/auth.js";
+test("production demo sessions include a secure partitioned-cookie fallback", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    const cookies: any[] = [];
+    setDemoCookie(
+      {
+        cookie: (name: string, value: string, options: any) =>
+          cookies.push({ name, value, options }),
+      } as any,
+      "sample-session",
+    );
+    assert.equal(cookies.length, 2);
+    assert.equal(cookies[1].name, DEMO_PARTITIONED_COOKIE);
+    for (const cookie of cookies) {
+      assert.equal(cookie.options.httpOnly, true);
+      assert.equal(cookie.options.secure, true);
+      assert.equal(cookie.options.sameSite, "none");
+      assert.equal(cookie.options.path, "/api/demo");
+    }
+    assert.equal(cookies[1].options.partitioned, true);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
 
 test("demo estimates use courier divisors, half-kg increments and explicit demo metadata", () => {
   const aramex = demoQuote("aramex", {

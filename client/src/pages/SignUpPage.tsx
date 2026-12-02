@@ -56,7 +56,9 @@ export function SignUpPage() {
   const [resendTimer, setResendTimer] = useState(0);
 
   // Login method
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>("otp");
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>(
+    searchParams.get("method") === "password" ? "password" : "otp",
+  );
 
   const sendOtpMutation = useSendOtp();
   const verifyOtpMutation = useVerifyOtp();
@@ -239,7 +241,15 @@ export function SignUpPage() {
               />
             )}
           </AnimatePresence>
-          <div className="wow-demo-entry"><p>See how international shipping works</p><Link to="/demo" className="wow-secondary">Explore Seller Demo</Link><small>No account, courier credentials or payment required.</small></div>
+          <div className="wow-demo-entry">
+            <p>Explore a fully populated shipping workspace</p>
+            <Link to="/demo" className="wow-secondary">
+              Explore Seller Demo
+            </Link>
+            <small>
+              Sample orders, tracking, reports and finances. No payment.
+            </small>
+          </div>
         </div>
         <footer>
           &copy; {new Date().getFullYear()} {brand.name}
