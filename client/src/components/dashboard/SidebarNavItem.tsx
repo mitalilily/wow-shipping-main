@@ -41,7 +41,7 @@ interface SidebarNavItemProps {
 export function SidebarNavItem({
   label,
   href,
-  icon: FallbackIcon,
+  icon: Icon,
   collapsed,
   onClick,
   children,
@@ -63,31 +63,6 @@ export function SidebarNavItem({
       ) ||
       (label === "Orders" && pathname.startsWith("/international/orders")));
   const active = isExactActive || isParentActive;
-  const navAssets: Record<string, string> = {
-    Home: "homepage",
-    Dashboard: "dashboard",
-    Orders: "orders",
-    NDR: "process_ndr",
-    "Weight Management": "weight",
-    Tools: "tools",
-    Finances: "finances",
-    Settings: "settings",
-    "Help & Support": "support",
-  };
-  const Icon = ({ className }: { className?: string }) =>
-    navAssets[label] ? (
-      <img
-        alt=""
-        aria-hidden="true"
-        className={className}
-        width={20}
-        height={20}
-        src={`/brand/navigation/${navAssets[label]}${active && label !== "Finances" ? "_active" : ""}.svg`}
-      />
-    ) : (
-      <FallbackIcon className={className} />
-    );
-
   // Auto-expand when a child route is active
   useEffect(() => {
     if (children && isParentActive && !collapsed) {

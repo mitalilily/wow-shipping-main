@@ -1,20 +1,9 @@
 .seller-shell {
-  --color-primary: #1e3a6e;
-  --color-primary-hover: #16294f;
-  --color-accent: #f97316;
-  --color-primary-bg: rgba(30, 58, 110, 0.07);
-  --color-primary-light: #dce4f2;
-  --color-primary-bg-solid: #edf1f7;
-  --color-text: #17191f;
-  --color-text-secondary: #626872;
-  --color-bg: #f7f8fa;
-  --color-border: #e3e5e9;
-  --color-border-light: #e9eaed;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.45;
-  color: #17191f;
+  color: var(--color-text);
   height: 100dvh;
   overflow: hidden;
 }
@@ -28,9 +17,9 @@
   overflow-y: auto;
   padding: 24px 28px;
   min-height: 0;
-  background: #f7f8fa;
+  background: var(--color-bg);
 }
-.seller-shell a {
+.seller-shell a:not(.seller-original-page *) {
   color: var(--color-primary);
 }
 .seller-shell button,
@@ -43,36 +32,36 @@
 .seller-shell .ant-table {
   font-family: var(--font-sans);
 }
-.seller-shell h1 {
+.seller-shell h1:not(.seller-original-page *) {
   font-size: 24px;
   font-weight: 650;
   letter-spacing: -0.4px;
   line-height: 1.3;
   margin: 0;
 }
-.seller-shell h2 {
+.seller-shell h2:not(.seller-original-page *) {
   font-size: 20px;
   font-weight: 650;
   line-height: 1.35;
   margin: 0;
 }
-.seller-shell h3 {
+.seller-shell h3:not(.seller-original-page *) {
   font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
   margin: 0;
 }
-.seller-shell p {
+.seller-shell p:not(.seller-original-page *) {
   margin: 5px 0 0;
-  color: #626872;
+  color: var(--color-text-secondary);
 }
-.seller-shell small {
+.seller-shell small:not(.seller-original-page *) {
   font-size: 12px;
 }
 .seller-shell aside.fixed {
-  background: #0b1a33 !important;
+  background: var(--sidebar-bg) !important;
   --sidebar-active-bg: #fff;
-  --sidebar-active-text: #1e3a6e;
+  --sidebar-active-text: var(--color-primary);
   --sidebar-item: #fff;
   --sidebar-item-icon: #a7b6d5;
   --sidebar-hover-text: #fff;
@@ -100,7 +89,7 @@
 }
 .seller-shell aside.fixed nav a[aria-current="page"] {
   background: white;
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-header {
   height: 56px;
@@ -144,7 +133,7 @@
   padding: 0 3px;
 }
 .seller-global-search > svg:last-child {
-  color: #1e3a6e;
+  color: var(--color-primary);
   flex: none;
 }
 .seller-header-right {
@@ -159,24 +148,9 @@
   border-radius: 20px;
   padding: 5px 20px;
   color: #fff !important;
-  background: linear-gradient(110deg, #1e3a6e, #14294d 65%, #f97316);
+  background: linear-gradient(110deg, var(--color-primary), var(--color-hero-gradient-end) 65%, var(--color-accent));
   font-size: 14px;
   font-weight: 600;
-}
-.seller-success-score {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-right: 1px solid #eee;
-  padding: 0 12px 0 6px;
-  font-size: 11px;
-}
-.seller-success-score > span {
-  border: 2px dashed #dce4f2;
-  border-radius: 50%;
-  padding: 6px 3px;
-  font-weight: 700;
-  color: #17191f;
 }
 .seller-header-wallet,
 .seller-header-help,
@@ -184,13 +158,13 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  background: #f0f3f9;
+  background: var(--color-primary-bg-solid);
   border-radius: 5px;
   padding: 6px 9px;
 }
 .seller-header-wallet small {
   font-size: 8px;
-  color: #626872;
+  color: var(--color-text-secondary);
 }
 .seller-header-help {
   border-radius: 20px;
@@ -198,7 +172,7 @@
 .seller-icon-button {
   border: 0;
   background: #f5f6fa;
-  color: #1e3a6e;
+  color: var(--color-primary);
   display: grid;
   place-items: center;
   padding: 6px;
@@ -217,7 +191,7 @@
 .seller-profile {
   border: 0;
   border-radius: 20px;
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-sidebar-toggle {
   display: none;
@@ -232,11 +206,11 @@
   width: 390px;
   max-width: 80vw;
   background: white;
-  border: 1px solid #e3e5e9;
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   box-shadow: 0 10px 35px #0b1a3320;
   overflow: hidden;
-  color: #17191f;
+  color: var(--color-text);
 }
 .seller-search-results p {
   padding: 18px;
@@ -254,7 +228,7 @@
 }
 .seller-search-results button:hover,
 .seller-search-results button.active {
-  background: #f0f3f9;
+  background: var(--color-primary-bg-solid);
 }
 .seller-search-results strong,
 .seller-search-results small {
@@ -265,7 +239,7 @@
 }
 .seller-search-results .seller-search-close {
   justify-content: center;
-  color: #626872;
+  color: var(--color-text-secondary);
   padding: 8px;
   font-size: 12px;
 }
@@ -286,7 +260,7 @@
 }
 .seller-card {
   background: white;
-  border: 1px solid #e9eaed;
+  border: 1px solid var(--color-border-light);
   border-radius: 7px;
   padding: 24px;
   box-shadow: 0 1px 3px #0b1a3303;
@@ -334,10 +308,10 @@
   border: 0;
 }
 .seller-progress progress::-webkit-progress-bar {
-  background: #f0f3f9;
+  background: var(--color-primary-bg-solid);
 }
 .seller-progress progress::-webkit-progress-value {
-  background: #f97316;
+  background: var(--color-accent);
   border-radius: 10px;
 }
 .seller-setup-step {
@@ -382,7 +356,7 @@
   min-height: 36px;
   padding: 7px 17px;
   background: white;
-  color: #1e3a6e !important;
+  color: var(--color-primary) !important;
   border: 1px solid #a8b6cf;
   border-radius: 5px;
   font-size: 13px;
@@ -393,15 +367,15 @@
   cursor: pointer;
 }
 .seller-button:hover {
-  background: #f0f3f9;
+  background: var(--color-primary-bg-solid);
 }
 .seller-button.primary {
-  background: #1e3a6e;
+  background: var(--color-primary);
   color: #fff !important;
-  border-color: #1e3a6e;
+  border-color: var(--color-primary);
 }
 .seller-button.primary:hover {
-  background: #16294f;
+  background: var(--color-primary-hover);
 }
 .seller-button:disabled {
   opacity: 0.45;
@@ -431,7 +405,7 @@
   gap: 7px;
 }
 .seller-action-grid svg {
-  color: #f97316;
+  color: var(--color-accent);
   background: #fff4e9;
   padding: 4px;
   border-radius: 6px;
@@ -477,7 +451,7 @@
   width: 100%;
   font-size: 13px;
   padding: 10px 14px;
-  outline-color: #1e3a6e;
+  outline-color: var(--color-primary);
 }
 .seller-learning {
   display: grid;
@@ -491,7 +465,7 @@
   justify-content: space-between;
   align-items: flex-start;
   border-radius: 10px;
-  background: linear-gradient(120deg, #1e3a6e, #14294d);
+  background: linear-gradient(120deg, var(--color-primary), var(--color-hero-gradient-end));
   color: white;
   padding: 16px;
   min-height: 125px;
@@ -499,7 +473,7 @@
   position: relative;
 }
 .seller-learning a:nth-child(2) {
-  background: linear-gradient(120deg, #1e3a6e, #d86928);
+  background: linear-gradient(120deg, var(--color-primary), #d86928);
 }
 .seller-learning a > svg:last-child {
   position: absolute;
@@ -530,7 +504,7 @@
   margin-top: 20px;
 }
 .seller-community > svg {
-  color: #f97316;
+  color: var(--color-accent);
 }
 .seller-tabs {
   display: flex;
@@ -550,11 +524,11 @@
   cursor: pointer;
 }
 .seller-tabs button[aria-selected="true"] {
-  color: #1e3a6e;
-  border-bottom-color: #f97316;
+  color: var(--color-primary);
+  border-bottom-color: var(--color-accent);
 }
 .seller-tabs button:hover {
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-empty {
   padding: 54px 24px;
@@ -586,7 +560,7 @@
   padding: 30px 0;
 }
 .seller-pending > svg {
-  color: #f97316;
+  color: var(--color-accent);
 }
 .seller-pending p {
   font-size: 13px;
@@ -685,7 +659,7 @@
 }
 .seller-metric-strip > div {
   border: 1px solid #e5e7ec;
-  border-left: 2px solid #1e3a6e;
+  border-left: 2px solid var(--color-primary);
   border-radius: 10px;
   padding: 16px 18px;
   min-width: 180px;
@@ -724,13 +698,13 @@
 .seller-bar-chart a > div {
   flex: 1;
   height: 9px;
-  background: #f0f3f9;
+  background: var(--color-primary-bg-solid);
   border-radius: 2px;
   overflow: hidden;
 }
 .seller-bar-chart i {
   height: 100%;
-  background: #1e3a6e;
+  background: var(--color-primary);
   display: block;
 }
 .seller-performance-detail {
@@ -740,7 +714,7 @@
   min-height: 170px;
 }
 .seller-performance-detail > svg {
-  color: #f97316;
+  color: var(--color-accent);
   width: 42px;
   height: 42px;
 }
@@ -769,7 +743,7 @@
 .seller-shell .demo-workspace {
   display: block;
   font-size: 14px;
-  color: #17191f;
+  color: var(--color-text);
 }
 .seller-shell .demo-eyebrow,
 .seller-shell .wow-workspace-brand {
@@ -813,7 +787,7 @@
 .seller-shell .demo-table td {
   padding: 18px 16px;
   background: white;
-  border-bottom: 1px solid #e9eaed;
+  border-bottom: 1px solid var(--color-border-light);
 }
 .seller-shell .demo-table th:first-child,
 .seller-shell .demo-table td:first-child {
@@ -866,8 +840,8 @@
   font-weight: 500;
 }
 .seller-shell .wow-primary {
-  background: #1e3a6e;
-  border-color: #1e3a6e;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: white;
   border-radius: 4px;
   min-height: 36px;
@@ -876,7 +850,7 @@
   padding: 8px 18px;
 }
 .seller-shell .wow-secondary {
-  color: #1e3a6e;
+  color: var(--color-primary);
   border-color: #b6c2d8;
   border-radius: 4px;
   min-height: 36px;
@@ -892,24 +866,24 @@
 }
 .seller-shell .demo-row-actions > button:not(.wow-primary):not(.wow-secondary) {
   font-size: 12px;
-  color: #1e3a6e;
+  color: var(--color-primary);
   border-radius: 4px;
 }
 .seller-shell .demo-order-link {
-  color: #1e3a6e;
+  color: var(--color-primary);
   font-weight: 500;
 }
 .seller-shell .demo-wallet-card {
   border-radius: 7px;
   background: white;
-  color: #17191f;
-  border: 1px solid #e3e5e9;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
   padding: 24px;
   margin-top: 20px;
 }
 .seller-shell .demo-wallet-card strong {
   font-size: 28px;
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-shell .demo-description {
   font-size: 13px;
@@ -937,7 +911,7 @@
 }
 .seller-shell .demo-settings-layout {
   background: white;
-  border: 1px solid #e3e5e9;
+  border: 1px solid var(--color-border);
   border-radius: 5px;
 }
 .seller-shell .demo-settings-layout > nav {
@@ -946,12 +920,12 @@
 }
 .seller-shell .demo-settings-layout > nav a {
   font-size: 13px;
-  color: #626872;
+  color: var(--color-text-secondary);
 }
 .seller-shell .demo-settings-layout > nav a.active {
   background: white;
-  border-left: 3px solid #f97316;
-  color: #1e3a6e;
+  border-left: 3px solid var(--color-accent);
+  color: var(--color-primary);
 }
 .seller-shell .demo-stats > div {
   border-radius: 7px;
@@ -1005,7 +979,7 @@
   border: 1px solid #eee;
   border-radius: 8px;
   padding: 16px;
-  color: #17191f;
+  color: var(--color-text);
   box-shadow: 0 1px 5px #00000004;
   min-height: 85px;
 }
@@ -1043,8 +1017,8 @@
   border-radius: 2px;
 }
 .seller-subtabs button.active {
-  background: #edf1f7;
-  color: #1e3a6e;
+  background: var(--color-primary-bg-solid);
+  color: var(--color-primary);
 }
 .seller-page-overview {
   background: #eeeff1;
@@ -1136,7 +1110,7 @@
   border-left: 1px dashed #a8b6cf;
 }
 .seller-calculator-location svg {
-  color: #f97316;
+  color: var(--color-accent);
 }
 .seller-live-disabled {
   font-size: 12px !important;
@@ -1163,8 +1137,8 @@
   font-weight: 400;
 }
 .seller-shell .wow-tabs [aria-current="page"] {
-  border-color: #f97316;
-  color: #1e3a6e;
+  border-color: var(--color-accent);
+  color: var(--color-primary);
 }
 @media (min-width: 1200px) and (max-width: 1450px) {
   .seller-header-right {
@@ -1173,11 +1147,7 @@
   .seller-radar {
     padding: 5px 12px;
   }
-  .seller-success-score {
-    font-size: 10px;
-    padding-right: 8px;
-  }
-  .seller-global-search {
+    .seller-global-search {
     width: 260px;
   }
   .seller-header {
@@ -1188,9 +1158,6 @@
   }
 }
 @media (max-width: 1200px) {
-  .seller-success-score {
-    display: none;
-  }
   .seller-header-right {
     gap: 8px;
   }
@@ -1273,10 +1240,10 @@
   .seller-demo-indicator span {
     max-width: 230px;
   }
-  .seller-shell h1 {
+  .seller-shell h1:not(.seller-original-page *) {
     font-size: 22px;
   }
-  .seller-shell h2 {
+  .seller-shell h2:not(.seller-original-page *) {
     font-size: 18px;
   }
   .seller-card {
@@ -1408,7 +1375,7 @@
 
 .seller-shell aside.fixed {
   --sidebar-active-bg: #fff !important;
-  --sidebar-active-text: #1e3a6e !important;
+  --sidebar-active-text: var(--color-primary) !important;
   --sidebar-item: #fff !important;
   --sidebar-item-icon: #afc1e6 !important;
 }
@@ -1431,7 +1398,7 @@
   font-size: 14px;
 }
 .seller-radio-row input {
-  accent-color: #1e3a6e;
+  accent-color: var(--color-primary);
   width: 17px;
   height: 17px;
 }
@@ -1469,7 +1436,7 @@
 .seller-shell .demo-table input[type="checkbox"] {
   width: 15px;
   height: 15px;
-  accent-color: #1e3a6e;
+  accent-color: var(--color-primary);
 }
 
 .seller-bulk-upload {
@@ -1484,7 +1451,7 @@
   border-radius: 6px;
 }
 .seller-bulk-upload svg {
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-bulk-upload input {
   font-size: 13px;
@@ -1510,8 +1477,8 @@
   font-size: 16px;
 }
 .seller-report-modes button.active {
-  border-color: #1e3a6e;
-  color: #1e3a6e;
+  border-color: var(--color-primary);
+  color: var(--color-primary);
   box-shadow: 0 4px 12px #1e3a6e15;
 }
 .seller-report-modes svg {
@@ -1554,7 +1521,7 @@
   border: 0;
 }
 .seller-rate-options .seller-tabs button[aria-selected="true"] {
-  background: #edf1f7;
+  background: var(--color-primary-bg-solid);
 }
 .seller-rate-options > .demo-checkbox {
   background: white;
@@ -1700,10 +1667,10 @@
   border-bottom: 1px solid #eee;
 }
 .seller-shortcut-table kbd {
-  background: #edf1f7;
+  background: var(--color-primary-bg-solid);
   padding: 5px 10px;
   border-radius: 4px;
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 
 @media (min-width: 761px) {
@@ -1744,13 +1711,13 @@
   margin-top: 12px;
 }
 .seller-home-summary > a {
-  border: 1px solid #e9eaed;
+  border: 1px solid var(--color-border-light);
   border-radius: 7px;
   display: flex;
   align-items: flex-start;
   gap: 18px;
   padding: 20px 18px;
-  color: #17191f;
+  color: var(--color-text);
 }
 .seller-home-summary > a > svg {
   width: 40px;
@@ -1778,7 +1745,7 @@
 }
 .seller-home-summary strong {
   display: block;
-  color: #17191f;
+  color: var(--color-text);
   font-size: 20px;
   font-weight: 600;
   margin-top: 3px;
@@ -1826,7 +1793,7 @@
   justify-content: space-between;
   padding: 16px;
   background: #f8f9fb;
-  color: #17191f;
+  color: var(--color-text);
   min-height: 82px;
   border: 1px solid #f5f5f7;
   border-radius: 6px;
@@ -1886,7 +1853,7 @@
   margin: 24px 0;
 }
 .seller-shipment-selector button {
-  border: 1px solid #e3e5e9;
+  border: 1px solid var(--color-border);
   border-radius: 5px;
   padding: 14px;
   background: #f8f9fb;
@@ -1894,8 +1861,8 @@
   text-align: left;
 }
 .seller-shipment-selector button.active {
-  border-color: #1e3a6e;
-  background: #edf1f7;
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg-solid);
 }
 .seller-shipment-selector strong {
   display: block;
@@ -1926,9 +1893,9 @@
   font-size: 13px;
 }
 .seller-stress-tabs button.active {
-  color: #1e3a6e;
-  border-color: #1e3a6e;
-  background: #f0f3f9;
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg-solid);
 }
 .seller-stress-tabs > span {
   font-size: 12px;
@@ -2012,9 +1979,9 @@
   color: #666;
 }
 .seller-shell .demo-settings-layout > nav > button.active {
-  color: #1e3a6e;
+  color: var(--color-primary);
   background: white;
-  border-left: 3px solid #f97316;
+  border-left: 3px solid var(--color-accent);
 }
 .seller-shell .demo-settings-layout > nav > h3 {
   font-size: 12px;
@@ -2155,7 +2122,7 @@
   color: #fff;
 }
 .seller-shell aside.fixed nav a[aria-current="page"] {
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-shell aside.fixed nav .group > span {
   white-space: nowrap;
@@ -2189,11 +2156,7 @@
     padding-left: 12px;
     padding-right: 12px;
   }
-  .seller-success-score {
-    font-size: 12px;
-    padding-left: 12px;
-  }
-  .seller-header-wallet {
+    .seller-header-wallet {
     width: 122px;
   }
   .seller-products {
@@ -2300,7 +2263,7 @@
   border-radius: 4px;
 }
 .seller-check-filter footer button:last-child {
-  background: #1e3a6e;
+  background: var(--color-primary);
   color: white;
 }
 .seller-check-trigger {
@@ -2316,7 +2279,7 @@
 }
 .seller-ndr-notice p {
   color: #697383;
-  background: #edf1f7;
+  background: var(--color-primary-bg-solid);
   padding: 12px;
   flex: 1;
   font-size: 12px;
@@ -2411,8 +2374,8 @@
 }
 .seller-shell .demo-settings-layout > nav a.active {
   border: 0;
-  background: #edf1f7;
-  color: #1e3a6e;
+  background: var(--color-primary-bg-solid);
+  color: var(--color-primary);
 }
 .seller-shell .demo-settings-layout > .demo-pane-scroll {
   flex: 1;
@@ -2519,7 +2482,7 @@
   padding: 20px;
 }
 .seller-invoice-formats article.selected {
-  border-color: #1e3a6e;
+  border-color: var(--color-primary);
   background: #f8faff;
 }
 .seller-invoice-formats label {
@@ -2721,8 +2684,8 @@
 .seller-setting-toggle p span {
   font-size: 10px;
   border-radius: 3px;
-  background: #edf1f7;
-  color: #1e3a6e;
+  background: var(--color-primary-bg-solid);
+  color: var(--color-primary);
   padding: 4px 7px;
   margin-left: 8px;
 }
@@ -2752,11 +2715,11 @@
 }
 .seller-courier-modes > button span {
   font-size: 28px;
-  color: #1e3a6e;
+  color: var(--color-primary);
 }
 .seller-courier-modes > button.selected {
-  border-color: #1e3a6e;
-  background: #edf1f7;
+  border-color: var(--color-primary);
+  background: var(--color-primary-bg-solid);
 }
 .seller-courier-mode-note {
   margin-bottom: 25px !important;
@@ -2781,7 +2744,7 @@
 }
 .seller-courier-ranking > div > button {
   font-size: 18px;
-  color: #1e3a6e;
+  color: var(--color-primary);
   padding: 4px 10px;
 }
 .seller-pincode-chips {
@@ -2819,8 +2782,8 @@
   font-size: 13px;
 }
 .seller-rule-parameters > aside button.active {
-  background: #edf1f7;
-  color: #1e3a6e;
+  background: var(--color-primary-bg-solid);
+  color: var(--color-primary);
 }
 .seller-rule-couriers {
   display: grid;
@@ -2864,8 +2827,8 @@
   border-radius: 50%;
   width: 45px;
   height: 45px;
-  background: #edf1f7;
-  color: #1e3a6e;
+  background: var(--color-primary-bg-solid);
+  color: var(--color-primary);
   font-size: 22px;
 }
 .seller-pickup-steps p {
@@ -2890,9 +2853,9 @@
   background: white;
 }
 .seller-pickup-tag button.active {
-  background: #edf1f7;
-  border-color: #1e3a6e;
-  color: #1e3a6e;
+  background: var(--color-primary-bg-solid);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 .seller-pickup-location {
   background: #f7f8f9;
@@ -2945,4 +2908,18 @@
   .seller-pickup-tag {
     flex-wrap: wrap;
   }
+}
+
+/* Preserve WOW's original Home and Dashboard typography and utility styles. */
+.seller-shell main.seller-original-page {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  line-height: 1.5;
+}
+.seller-shell .seller-original-page button,
+.seller-shell .seller-original-page input,
+.seller-shell .seller-original-page select {
+  font-family: inherit;
+}
+.seller-nav-children svg {
+  display: block;
 }

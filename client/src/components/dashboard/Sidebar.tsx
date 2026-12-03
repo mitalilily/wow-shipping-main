@@ -97,7 +97,7 @@ export function Sidebar({
           if (!event.currentTarget.contains(event.relatedTarget as Node))
             setHovered(false);
         }}
-        style={{ ...sidebarVars, background: "#101e32" }}
+        style={{ ...sidebarVars, background: "var(--sidebar-bg)" }}
         className={`hidden lg:flex flex-col border-r border-[color:var(--sidebar-border)] h-screen fixed left-0 top-0 z-40 shrink-0 transition-[width] duration-200 ease-in-out ${
           compact ? "w-[70px]" : "w-[216px]"
         }`}

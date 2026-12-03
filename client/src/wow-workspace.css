@@ -12,19 +12,6 @@
 }
 .wow-workspace,
 .wow-auth {
-  --color-primary: #0875c8;
-  --color-primary-hover: #0664ac;
-  --color-primary-bg: rgba(8, 117, 200, 0.07);
-  --color-primary-light: #e7f3fc;
-  --color-primary-bg-solid: #e7f3fc;
-  --color-text: #17191f;
-  --color-text-secondary: #626872;
-  --color-border: #dde1e7;
-  --color-border-light: #e7e8eb;
-  --color-bg: #f7f8fa;
-  --color-bg-elevated: #fff;
-  --color-accent: #ef873c;
-  --color-surface-muted: #f5f7fa;
   --font-sans: Manrope, Arial, sans-serif;
   font-family: Manrope, Arial, sans-serif;
   color: var(--color-text);
@@ -44,7 +31,7 @@
   color: #627084;
 }
 .wow-workspace main {
-  background: #f7f8fa;
+  background: var(--color-bg);
 }
 .wow-workspace header {
   background: #fff;
@@ -53,7 +40,7 @@
   letter-spacing: -0.025em;
 }
 .wow-workspace .ant-table-thead > tr > th {
-  background: #f7f8fa !important;
+  background: var(--color-bg) !important;
 }
 .wow-workspace .ant-table {
   font-size: 13px;

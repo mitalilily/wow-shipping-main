@@ -4,8 +4,8 @@
  * To re-brand the whole app's palette, edit ONLY the values in this file.
  *
  * WOW Shipping brand palette (provisional — refine when the final logo lands):
- *   primary = Navy Blue (#1E3A6E)  — trust / dominant brand color
- *   accent  = Orange    (#F97316)  — energy / CTA highlights
+ *   primary = Landing Blue (#0875C8)  — trust / dominant brand color
+ *   accent  = Orange    (#E96C24)  — energy / CTA highlights
  * Font: Plus Jakarta Sans
  */
 
@@ -64,42 +64,42 @@ export interface ColorPalette {
 /* ── Light palette ── */
 
 export const lightColors: ColorPalette = {
-  primary: "#1E3A6E",
-  primaryHover: "#16294F",
-  primaryBg: "rgba(30, 58, 110, 0.08)",
-  primaryLight: "#DCE4F2",
+  primary: "#0875C8",
+  primaryHover: "#075FA4",
+  primaryBg: "rgba(8, 117, 200, 0.08)",
+  primaryLight: "#DCECF8",
 
-  accent: "#F97316",
-  accentHover: "#EA6A0C",
-  accentBg: "rgba(249, 115, 22, 0.10)",
+  accent: "#E96C24",
+  accentHover: "#CF5817",
+  accentBg: "rgba(233, 108, 36, 0.10)",
 
-  text: "#0F1B2D",
-  textSecondary: "#51607A",
-  textTertiary: "#8B97AC",
+  text: "#17191F",
+  textSecondary: "#48535B",
+  textTertiary: "#7C858C",
 
-  border: "#E2E8F2",
-  borderLight: "rgba(226, 232, 242, 0.6)",
+  border: "#E8DED5",
+  borderLight: "rgba(232, 222, 213, 0.6)",
 
-  bg: "#F9FBFD",
+  bg: "#FFF8F2",
   bgElevated: "#FFFFFF",
 
-  heroDark: "#0B1A33",
-  heroGradientEnd: "#14294D",
+  heroDark: "#092654",
+  heroGradientEnd: "#0B3472",
 
-  loadingOverlay: "rgba(249, 251, 253, 0.92)",
+  loadingOverlay: "rgba(255, 248, 242, 0.92)",
 
-  skeletonFrom: "#EEF2F8",
-  skeletonVia: "#E2E8F2",
+  skeletonFrom: "#F5EEE7",
+  skeletonVia: "#E8DED5",
 
-  heroLightStart: "#F4F8FE",
+  heroLightStart: "#FFF8F2",
   heroLightEnd: "#FFFFFF",
 
-  heroDotColor: "rgba(30, 58, 110, 0.15)",
-  heroLightDotColor: "rgba(30, 58, 110, 0.04)",
+  heroDotColor: "rgba(8, 117, 200, 0.15)",
+  heroLightDotColor: "rgba(8, 117, 200, 0.04)",
 
-  surfaceMuted: "#F4F7FB",
+  surfaceMuted: "#FFF3E8",
 
-  primaryBgSolid: "#E7EDF7",
+  primaryBgSolid: "#EAF3FB",
 
   success: "#16A34A",
   successBg: "#DCFCE7",
@@ -160,17 +160,17 @@ export const darkColors: ColorPalette = {
  * on the surrounding --color-* theme. To restyle the rail, edit ONLY these.
  */
 export const sidebarVars: Record<string, string> = {
-  "--sidebar-bg": "linear-gradient(190deg, #17223D 0%, #0F1728 100%)",
+  "--sidebar-bg": "linear-gradient(190deg, #0B3472 0%, #092654 100%)",
   "--sidebar-border": "rgba(255, 255, 255, 0.07)",
-  "--sidebar-surface": "#1B2740",
+  "--sidebar-surface": "#0B3472",
   "--sidebar-section": "#5E6C86",
   "--sidebar-item": "#A6B2C6",
   "--sidebar-item-icon": "#7A8AA6",
   "--sidebar-hover-bg": "rgba(255, 255, 255, 0.06)",
   "--sidebar-hover-text": "#FFFFFF",
-  "--sidebar-active-bg": "#3457E0",
+  "--sidebar-active-bg": "#0875C8",
   "--sidebar-active-text": "#FFFFFF",
-  "--sidebar-active-glow": "rgba(52, 87, 224, 0.45)",
+  "--sidebar-active-glow": "rgba(8, 117, 200, 0.25)",
   "--sidebar-user-bg": "rgba(255, 255, 255, 0.04)",
 };
 

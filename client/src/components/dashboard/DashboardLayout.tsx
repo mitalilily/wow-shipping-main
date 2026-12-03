@@ -5,7 +5,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import { Sidebar } from "./Sidebar";
 import { DashboardHeader } from "./DashboardHeader";
-import { getThemeVarsStyle, getAntdTheme } from "@/theme";
+import { getThemeVarsStyle, getAntdTheme, lightColors, theme } from "@/theme";
 
 export function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -35,9 +35,11 @@ export function DashboardLayout() {
         ...getAntdTheme("light"),
         token: {
           ...getAntdTheme("light").token,
-          colorPrimary: "#1E3A6E",
+          colorPrimary: lightColors.primary,
           fontFamily:
-            "SellerDisplay, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
+            preserved
+              ? theme.fontFamily.sans
+              : "SellerDisplay, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
           fontSize: 13,
           borderRadius: 4,
           controlHeight: 36,
@@ -62,7 +64,7 @@ export function DashboardLayout() {
             onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           />
           <main
-            className={`flex-1 overflow-y-auto p-4 sm:p-6 ${user?.isDemo && !preserved ? "demo-fitted" : ""}`}
+            className={`flex-1 overflow-y-auto p-4 sm:p-6 ${preserved ? "seller-original-page" : ""} ${user?.isDemo && !preserved ? "demo-fitted" : ""}`}
           >
             {(!preserved || user?.isDemo) &&
               (user?.isDemo ||

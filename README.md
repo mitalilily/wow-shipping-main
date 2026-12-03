@@ -75,11 +75,11 @@ Sessions expire after 24 hours and API access tokens after 30 minutes; signing i
 
 `DEMO_MODE_ENABLED` defaults to `true` for this demonstration installation. Set it to `false` to disable public demo sessions, simulated booking and illustrative estimates. Sample records remain stored after session expiry; expiry removes access rather than deleting records. Do not upload real identity or bank documents into a public demonstration. Email OTP for regular accounts requires the new project's mail provider configuration.
 
-The seller workspace uses an expanding navigation rail, a shared utility header,
-and the inspected Shiprocket page structure with WOW's original navy and orange
-palette. Home switches between setup tasks and an active-seller summary, with
-attention categories, upcoming pickups and a pincode calculator entry. Dashboard has performance tabs, date ranges,
-comparison and payment controls, and an applied-filter drawer. Demo operational
+The seller workspace uses an expanding navigation rail with WOW's original line
+icons and a shared utility header. Home and Dashboard retain WOW's original,
+separate layouts. Seller colors follow the deployed landing page's blue, navy,
+orange accents and warm cream surfaces. The header omits Business Success Score.
+Demo operational
 pages retain persisted sample actions, order selection, exports and documents.
 Bulk order CSV/Excel import creates only sample orders. Sample courier preferences, rules, users, billing identity, labels and invoice configuration are stored in the isolated demo workspace. No invitations, API credentials or webhook deliveries are created.
 

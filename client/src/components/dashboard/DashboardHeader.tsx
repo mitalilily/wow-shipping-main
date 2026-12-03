@@ -207,9 +207,6 @@ export function DashboardHeader({
         )}
       </div>
       <div className="seller-header-right">
-        <Link className="seller-success-score" to="/home">
-          <span>{user?.isDemo ? "3/7" : "2/7"}</span>Business Success Score
-        </Link>
         <Link
           className="seller-header-wallet"
           to="/wallet"
