@@ -1,4 +1,10 @@
 import { useFormContext } from "react-hook-form";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Select } from "antd";
+import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { useDebounce } from "@/hooks/useDebounce";
 import {
   UserRound,
   Phone,
@@ -15,12 +21,17 @@ import type { OrderFormValues } from "@/schemas/orderSchema";
 export function DeliveryDetailsSection() {
   const {
     register,
+    setValue,
     watch,
     formState: { errors },
   } = useFormContext<OrderFormValues>();
 
   const orderType = watch("orderType");
   const isB2B = orderType === "B2B";
+  const {user}=useAuth();
+  const [search,setSearch]=useState('');
+  const debounced=useDebounce(search);
+  const recipients=useQuery({queryKey:['recipients',debounced],enabled:!user?.isDemo,queryFn:async()=>(await api.get('/operations/recipients',{params:{search:debounced}})).data});
 
   return (
     <FormSectionCard
@@ -31,6 +42,7 @@ export function DeliveryDetailsSection() {
       index={1}
     >
       <div className="space-y-4">
+        {!user?.isDemo&&<Select className="w-full" aria-label="Choose saved recipient" placeholder="Choose a saved recipient (optional)" showSearch filterOption={false} onSearch={setSearch} loading={recipients.isFetching} options={(recipients.data?.rows??[]).filter((r:any)=>r.is_active).flatMap((r:any)=>r.addresses.map((a:any,i:number)=>({value:`${r.id}:${i}`,label:`${r.first_name} ${r.last_name} · ${a.pincode} · ${a.addressLine1}`,recipient:r,address:a})))} onChange={(_,option)=>{const o=option as any,r=o.recipient,a=o.address;setValue('buyerName',`${r.first_name} ${r.last_name}`.trim());setValue('buyerPhone',r.phone);setValue('buyerEmail',r.email);setValue('address',a.addressLine1);setValue('address2',a.addressLine2);setValue('pincode',a.pincode);setValue('city',a.city);setValue('state',a.state);if(r.gst_number)setValue('gstin',r.gst_number);}}/>}
         {/* B2B: Company Name & GSTIN */}
         <AnimatePresence>
           {isB2B && (

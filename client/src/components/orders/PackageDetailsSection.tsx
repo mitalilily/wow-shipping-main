@@ -1,4 +1,8 @@
 import { useFormContext } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
+import { Select } from "antd";
+import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { Package, Weight, Info } from "lucide-react";
 import { FormInput, DimensionFields } from "@/components/forms";
 import { FormSectionCard } from "@/components/common";
@@ -44,10 +48,13 @@ export function PackageDetailsSection() {
   const {
     register,
     watch,
+    setValue,
     formState: { errors },
   } = useFormContext<OrderFormValues>();
 
   const weightG = Number(watch("weight")) || 0;
+  const {user}=useAuth();
+  const defaults=useQuery({queryKey:['package-defaults'],enabled:!user?.isDemo,queryFn:async()=>(await api.get('/package-defaults')).data});
   const length = Number(watch("length")) || 0;
   const breadth = Number(watch("breadth")) || 0;
   const height = Number(watch("height")) || 0;
@@ -72,6 +79,7 @@ export function PackageDetailsSection() {
       index={3}
     >
       <div className="space-y-5">
+        {!!defaults.data?.rows?.length&&<Select aria-label="Saved package size" placeholder="Use a saved package size" className="w-full" options={defaults.data.rows.map((r:any,i:number)=>({value:i,label:`${r.weight} g · ${r.length} × ${r.breadth} × ${r.height} cm`}))} onChange={i=>{const row=defaults.data.rows[i];for(const key of ['weight','length','breadth','height'] as const)setValue(key,row[key],{shouldDirty:true,shouldValidate:true})}}/>}
         {/* Input fields */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <FormInput

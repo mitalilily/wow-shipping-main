@@ -65,6 +65,7 @@ function providerScheduledPickupAt(metadata: Record<string, unknown>): string | 
 export async function manifestOrders(
   orderIds: string[],
   userId: string,
+  schedule?: { pickupDate: string; pickupTime: string },
 ): Promise<ManifestResult> {
   // Exactly the orders the seller selected — de-duplicated (a double-click or a
   // stale selection can repeat an id) and scoped to their own account. Nothing
@@ -92,7 +93,7 @@ export async function manifestOrders(
 
   for (const order of rows) {
     try {
-      await processOrderForManifest(order);
+      await processOrderForManifest(order, schedule);
       succeededIds.push(order.id);
     } catch (err) {
       errors.push({
@@ -137,7 +138,7 @@ export async function manifestOrders(
  * 3. Request pickup if supported and not yet requested
  * 4. Update status
  */
-async function processOrderForManifest(order: OrderRow): Promise<void> {
+async function processOrderForManifest(order: OrderRow, schedule?: { pickupDate: string; pickupTime: string }): Promise<void> {
   const awb = order.awb ?? "";
 
   // Refuse anything the seller could not have meant to manifest — a cancelled
@@ -203,8 +204,8 @@ async function processOrderForManifest(order: OrderRow): Promise<void> {
       const shipmentId = metadata.providerShipmentId as string | undefined;
 
       const result = await provider.requestPickup(awb, {
-        pickupDate: (metadata.preferredPickupDate as string) ?? "",
-        pickupTime: (metadata.preferredPickupTime as string) ?? "",
+        pickupDate: schedule?.pickupDate ?? (metadata.preferredPickupDate as string) ?? "",
+        pickupTime: schedule?.pickupTime ?? (metadata.preferredPickupTime as string) ?? "",
         pickupLocation,
         shipmentId,
       });

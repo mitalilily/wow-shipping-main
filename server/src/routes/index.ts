@@ -46,6 +46,8 @@ import sellerCouriersRouter from "./sellerCouriers.js";
 import courierPrioritiesRouter from "./courierPriorities.js";
 
 import { brand } from "../config/brand.js";
+import { adminOperationsRouter, sellerOperationsRouter, publicEnquiryRouter } from "./operations.js";
+import { adminOperationalSettingsRouter, sellerPackageDefaultsRouter } from "./operationalSettings.js";
 import { internationalRouter, adminInternationalRouter, demoInternationalAdminRouter } from "./international.js";
 import demoRouter from "./demo.js";
 import { demoWorkspaceRouter } from "./demoWorkspace.js";
@@ -74,6 +76,7 @@ router.use("/docs", apiDocsRouter);
 
 // Public marketing-site tools — rate calculator + AWB tracking (no auth, IP rate-limited)
 router.use("/public", publicToolsRouter);
+router.use("/public/contact-enquiries", publicEnquiryRouter);
 
 // Public blogs (no auth — marketing site reads these)
 router.use("/blogs", publicBlogsRouter);
@@ -84,6 +87,8 @@ router.use("/service-providers", publicServiceProvidersRouter);
 // Customer routes (authenticated)
 router.use("/dashboard", dashboardRouter);
 router.use("/pickup-addresses", pickupAddressesRouter);
+router.use("/operations", sellerOperationsRouter);
+router.use("/package-defaults",sellerPackageDefaultsRouter);
 router.use("/couriers", sellerCouriersRouter);
 router.use("/courier-priorities", courierPrioritiesRouter);
 router.use("/orders", ordersRouter);
@@ -105,6 +110,8 @@ router.use("/weight-management", sellerWeightManagementRouter);
 
 // Admin routes
 router.use("/admin/auth", adminAuthRouter);
+router.use("/admin/operations", adminOperationsRouter);
+router.use("/admin/operational-settings",adminOperationalSettingsRouter);
 router.use("/admin/dashboard", adminDashboardRouter);
 router.use("/admin/service-providers", serviceProvidersRouter);
 router.use("/admin/couriers", couriersRouter);

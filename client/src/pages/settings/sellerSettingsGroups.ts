@@ -19,6 +19,8 @@ export const sellerSettingsGroups = [
         href: "/settings/pickup-addresses",
         description: "Manage all your pickup addresses here",
       },
+      { title: "Recipients / Customers", href: "/settings/recipients", description: "Manage reusable delivery contacts and addresses." },
+      { title: "Weight Dimensions", href: "/settings/weight-dimensions", description: "Set package sizes for your common weight slabs." },
       {
         title: "Billing & GSTIN",
         href: "/settings/billing-preferences",

@@ -35,7 +35,16 @@ export function useReportPreview(
 
 export function useDownloadReport() {
   return useMutation({
-    mutationFn: ({ reportType, fields, filters }: { reportType: string; fields: string[]; filters: ReportFilters }) =>
-      reportsApi.downloadCsv(reportType, fields, filters),
+    mutationFn: ({
+      reportType,
+      fields,
+      filters,
+      format,
+    }: {
+      reportType: string;
+      fields: string[];
+      filters: ReportFilters;
+      format?: "csv" | "xlsx" | "pdf";
+    }) => reportsApi.downloadCsv(reportType, fields, filters, format),
   });
 }

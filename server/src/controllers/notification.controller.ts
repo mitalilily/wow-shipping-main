@@ -115,7 +115,7 @@ export async function handleGetPreferences(req: Request, res: Response): Promise
       label: evt.label,
       description: evt.description,
       // WhatsApp is temporarily unsupported.
-      channels: evt.channels.filter((c) => c !== "whatsapp"),
+      channels: evt.channels,
       mandatory: !!evt.mandatory,
       settings: {
         email: userPref?.email ?? evt.defaultEnabled.email,
@@ -147,7 +147,7 @@ export async function handleAdminGetPreferences(req: Request, res: Response): Pr
       category: evt.category,
       label: evt.label,
       description: evt.description,
-      channels: evt.channels.filter((c) => c !== "whatsapp"),
+      channels: evt.channels,
       mandatory: !!evt.mandatory,
       settings: {
         email: userPref?.email ?? evt.defaultEnabled.email,

@@ -63,7 +63,7 @@ export const generateReportValidation: ValidationChain[] = [
     .optional()
     .isString()
     .trim()
-    .matches(/^(orders|table:[a-z_][a-z0-9_]*)$/i)
+    .matches(/^(orders|user_wise|shipping_summary|shipping_charges|recharge_history|table:billing_invoices)$/)
     .withMessage("Invalid report type"),
 
   // Date range lives at body root (not under filters) for ergonomic validation
@@ -96,7 +96,7 @@ export const previewReportValidation: ValidationChain[] = [
     .optional()
     .isString()
     .trim()
-    .matches(/^(orders|table:[a-z_][a-z0-9_]*)$/i)
+    .matches(/^(orders|user_wise|shipping_summary|shipping_charges|recharge_history|table:billing_invoices)$/)
     .withMessage("Invalid report type"),
   ...dateRangeValidator("query"),
   query("status").optional().isString(),
@@ -109,6 +109,7 @@ export const previewReportValidation: ValidationChain[] = [
 // ── Admin variants — same as customer ones plus optional userId filter ──
 
 export const adminGenerateReportValidation: ValidationChain[] = [
+  body('format').optional().isIn(['csv','xlsx','pdf']),
   ...generateReportValidation,
   body("filters.userId").optional().isUUID().withMessage("Invalid userId"),
 ];

@@ -4,6 +4,7 @@ import { db } from "../config/db.js";
 import { labelSettings, orders } from "../db/schema.js";
 import { uploadDocument } from "../services/storage.js";
 import logger from "../config/logger.js";
+import { labelDefaults } from "../services/operationalSettings.js";
 
 // Updatable fields the seller is allowed to PUT. Schema names are used here.
 // Note: legacy code had `hideCustomerOrderBarcode` but the Drizzle schema only
@@ -33,7 +34,8 @@ async function getOrCreateSettings(userId: string) {
     where: eq(labelSettings.userId, userId),
   });
   if (existing) return existing;
-  const [created] = await db.insert(labelSettings).values({ userId }).returning();
+  const [created] = await db.insert(labelSettings).values({ ...await labelDefaults(),userId }).onConflictDoNothing().returning();
+  if(!created)return (await db.query.labelSettings.findFirst({where:eq(labelSettings.userId,userId)}))!;
   return created;
 }
 

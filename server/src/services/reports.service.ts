@@ -12,6 +12,7 @@ import { effectiveOrderCreatedAt } from "../utils/orderSort.js";
 import logger from "../config/logger.js";
 import { parseDateFilterBoundary } from "../utils/dateFilters.js";
 import { formatIstDateTime, istFileDate } from "../utils/istDate.js";
+import { businessReportDefinitions, businessReportRows, businessReportCount, isBusinessReport } from "./businessReports.js";
 
 // Order status / payment-type values (inlined from old model).
 // NOTE: schema's `orders.status` is a varchar (free-form) and there is no
@@ -561,6 +562,7 @@ export async function getAdminReportDefinitions(): Promise<AdminReportDefinition
     SELECT table_name, column_name, data_type, ordinal_position
     FROM information_schema.columns
     WHERE table_schema = 'public'
+      AND table_name = 'billing_invoices'
       AND table_name NOT LIKE 'drizzle%'
     ORDER BY table_name, ordinal_position
   `);
@@ -577,7 +579,7 @@ export async function getAdminReportDefinitions(): Promise<AdminReportDefinition
     .filter((definition): definition is AdminReportDefinition => Boolean(definition))
     .sort((a, b) => a.label.localeCompare(b.label));
 
-  return [orderSummaryReportDefinition(), ...tableReports];
+  return [orderSummaryReportDefinition(), ...businessReportDefinitions(), ...tableReports];
 }
 
 async function findAdminReportDefinition(reportType: string): Promise<AdminReportDefinition | undefined> {
@@ -608,6 +610,7 @@ export async function countAdminReportRows(
   reportType: string,
   filters: ReportFilters,
 ): Promise<number> {
+  if (isBusinessReport(reportType)) return businessReportCount(reportType, filters);
   if (reportType === "orders") return countMatchingOrders(null, filters);
 
   const definition = await findAdminReportDefinition(reportType);
@@ -624,6 +627,9 @@ export async function countAdminReportRows(
   }
   if (definition.merchantField && filters.userId) {
     conditions.push(sql`${sql.raw(quoteIdentifier(definition.merchantField))} = ${filters.userId}`);
+  }
+  if (definition.merchantField && filters.scopedSellerIds != null) {
+    conditions.push(filters.scopedSellerIds.length ? sql`${sql.raw(quoteIdentifier(definition.merchantField))} IN (${sql.join(filters.scopedSellerIds.map(id=>sql`${id}::uuid`),sql`,`)})` : sql`false`);
   }
   const whereClause = conditions.length ? sql`WHERE ${sql.join(conditions, sql` AND `)}` : sql``;
   const result = await db.execute(sql`
@@ -642,6 +648,18 @@ export async function streamAdminReportAsCsv(opts: {
   res: Response;
 }): Promise<void> {
   const { reportType, fieldKeys, filters, res } = opts;
+
+  if (isBusinessReport(reportType)) {
+    const definition = businessReportDefinitions().find(r=>r.id===reportType)!;
+    const fields = selectedTableFields(definition,fieldKeys);
+    if (!fields.length) throw new Error("At least one valid field is required");
+    const rows = await businessReportRows(reportType,filters);
+    res.setHeader("Content-Type","text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition",`attachment; filename="WOW_${reportType}_${istFileDate()}.csv"`);
+    await write(res,"\uFEFF"+fields.map(f=>escapeCsv(f.label)).join(',')+'\n');
+    for (const row of rows) await write(res,fields.map(f=>escapeCsv(dbValueToCsv(row[f.key]))).join(',')+'\n');
+    res.end();return;
+  }
 
   if (reportType === "orders") {
     await streamOrdersAsCsv({
@@ -674,6 +692,9 @@ export async function streamAdminReportAsCsv(opts: {
   }
   if (definition.merchantField && filters.userId) {
     conditions.push(sql`${sql.raw(quoteIdentifier(definition.merchantField))} = ${filters.userId}`);
+  }
+  if (definition.merchantField && filters.scopedSellerIds != null) {
+    conditions.push(filters.scopedSellerIds.length ? sql`${sql.raw(quoteIdentifier(definition.merchantField))} IN (${sql.join(filters.scopedSellerIds.map(id=>sql`${id}::uuid`),sql`,`)})` : sql`false`);
   }
   const whereClause = conditions.length ? sql`WHERE ${sql.join(conditions, sql` AND `)}` : sql``;
   const orderColumn = definition.dateField ?? selectedFields[0].key;
@@ -723,6 +744,8 @@ export async function streamAdminReportAsCsv(opts: {
 // ── Filter shape ──
 
 export interface ReportFilters {
+  /** Server-only: never accepted from the browser. Null means unrestricted. */
+  scopedSellerIds?: string[] | null;
   orderViewStatus?: string;
   sellerConfirmation?: "confirmed" | "new";
   labelDownload?: "pending";
@@ -757,6 +780,8 @@ function resolvePath(obj: Record<string, unknown>, path: string): unknown {
 }
 
 function escapeCsv(val: string): string {
+  // Values such as customer names must remain text when opened in a spreadsheet.
+  if (/^[\s]*[=+@-]/.test(val)) val = "'" + val;
   if (val.includes(",") || val.includes('"') || val.includes("\n")) {
     return `"${val.replace(/"/g, '""')}"`;
   }
@@ -771,6 +796,7 @@ export function buildOrderWhere(
   filters: ReportFilters,
 ): SQL | undefined {
   const conditions: SQL[] = [orderNotDeleted];
+  if (filters.scopedSellerIds != null) conditions.push(filters.scopedSellerIds.length ? inArray(orders.userId, filters.scopedSellerIds) : sql`false`);
   if (filters.labelDownload === "pending") conditions.push(pendingLabelDownload);
   if (filters.sellerConfirmation === "confirmed" || filters.sellerConfirmation === "new") {
     conditions.push(unbookedOrder, filters.sellerConfirmation === "confirmed" ? hasSellerConfirmation : sql`NOT (${hasSellerConfirmation})`);

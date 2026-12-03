@@ -1265,6 +1265,13 @@ export const NOTIFICATION_EVENTS: Record<string, EventDefinition> = {
 
 export type NotificationEventKey = keyof typeof NOTIFICATION_EVENTS;
 
+// Delivery remains disabled until a configured platform template and the
+// seller's own channel preference both enable it.
+for(const key of ['order.created','order.booked','order.shipped','order.in_transit','order.out_for_delivery','order.delivered','order.rto_initiated']){
+  const event=NOTIFICATION_EVENTS[key];
+  if(event&&!event.channels.includes('whatsapp'))event.channels.push('whatsapp');
+}
+
 export function getEvent(key: string): EventDefinition | undefined {
   return NOTIFICATION_EVENTS[key];
 }

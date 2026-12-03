@@ -191,7 +191,7 @@ export async function handleCreateOrder(req: Request, res: Response) {
 // ── Draft orders ──
 
 /** Map a raw request body into a DraftOrderInput (numbers coerced, blanks tolerated). */
-function toDraftOrderInput(body: Record<string, unknown>, userId: string): DraftOrderInput {
+export function toDraftOrderInput(body: Record<string, unknown>, userId: string): DraftOrderInput {
   const num = (v: unknown): number | undefined =>
     v === undefined || v === null || v === "" ? undefined : Number(v);
   return {

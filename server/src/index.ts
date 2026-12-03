@@ -7,6 +7,8 @@ import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import { connectDB } from "./config/db.js";
+import { ensureOperationsSchema } from "./services/operationsSchema.js";
+import { loadStatusOverrides } from "./services/operationalSettings.js";
 import { ensureLabelDownloadSchema } from "./services/labelDownloads.js";
 import logger from "./config/logger.js";
 import { getCorsOptions } from "./config/cors.js";
@@ -75,6 +77,8 @@ app.use("/api", routes);
 async function start() {
   assertRuntimeConfig();
   await connectDB();
+  await ensureOperationsSchema();
+  await loadStatusOverrides();
   await ensureInternationalSchema();
   await ensureLabelDownloadSchema();
   await ensureBookingProtectionSchema();

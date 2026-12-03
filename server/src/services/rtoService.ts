@@ -26,6 +26,7 @@ const ORDER_SORTABLE = {
  * List RTO orders for admin panel.
  */
 export async function listRtoOrders(params: {
+  sellerIds?:string[]|null;
   page?: number;
   limit?: number;
   search?: string;
@@ -43,6 +44,7 @@ export async function listRtoOrders(params: {
     inArray(orders.status, ["rto_initiated", "rto_in_transit", "rto_delivered"]),
   ];
   if (params.userId) conditions.push(eq(orders.userId, params.userId));
+  if(params.sellerIds!=null)conditions.push(params.sellerIds.length?inArray(orders.userId,params.sellerIds):sql`false`);
   // rtoStatus / rtoPhase isn't a top-level column on the new schema; it lives in metadata.
   if (params.rtoPhase) {
     conditions.push(sql`${orders.metadata}->>'rtoStatus' = ${params.rtoPhase}`);

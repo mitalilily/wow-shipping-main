@@ -63,6 +63,8 @@ import {
 } from "./pages/international/InternationalToolsPage";
 import { DemoPage } from "./pages/DemoPage";
 import { OperationsToolsPage } from "./pages/tools/OperationsToolsPage";
+import RecipientsPage from "./pages/settings/RecipientsPage";
+import PackageDefaultsPage from "./pages/settings/PackageDefaultsPage";
 function App() {
   return (
     <Routes>
@@ -131,6 +133,8 @@ function App() {
         }
       >
         <Route path="/home" element={<SellerHomePage />} />
+        <Route path="/settings/recipients" element={<RecipientsPage />} />
+        <Route path="/settings/weight-dimensions" element={<PackageDefaultsPage />} />
         <Route path="/analytics" element={<DashboardPage />} />
         {/*
           All four are the same component, so without a `key` React keeps one

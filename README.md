@@ -15,6 +15,10 @@ files, and are never committed to this repository.
 
 ## Application
 
+The [Shipieons workflow integration](docs/shipieons-workflows.md) documents the
+new operational pages, additive database initialization, preserved WOW flows,
+external-service configuration and verification limits.
+
 - `client/`: seller portal, authentication, shipment tracking and public resources.
 - `admin/`: administration console.
 - `server/`: API, database schema, shipping integrations and background jobs.

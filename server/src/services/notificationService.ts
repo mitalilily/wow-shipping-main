@@ -7,9 +7,7 @@ import { brand } from "../config/brand.js";
 import { UserRole } from "../models/User.js";
 import { renderTemplate } from "../utils/template.js";
 import { sendEmail } from "./mailer.js";
-// WhatsApp channel is not supported at the moment — keep the import commented
-// so it can be re-enabled once the Meta Cloud API integration is ready.
-// import { sendWhatsApp } from "./whatsapp.js";
+import { sendWhatsAppNotification } from "./whatsapp.js";
 import { emitToUser } from "./realtime.js";
 import { enqueueShipmentDigest, SHIPMENT_DIGEST_EVENTS } from "./shipmentDigest.js";
 
@@ -140,10 +138,10 @@ export async function notify(input: NotifyInput): Promise<EventChannel[]> {
 
   // Shipment updates are intentionally queued for the daily seller digest.
   // In-app notifications remain immediate above; only the email channel is consolidated.
-  // ── WhatsApp (disabled) ──
-  // WhatsApp delivery is currently unsupported. The preference UI hides the
-  // channel and the send call is commented out until the Meta Cloud API
-  // integration is finalised.
+  if(channels.whatsapp&&userId&&user?.phone){
+    try {if(await sendWhatsAppNotification(userId,input.event,user.phone,mergedData))delivered.push('whatsapp')}
+    catch {logger.error(`${TAG} WhatsApp delivery requires review (${input.event})`)}
+  }
 
   logger.info(`${TAG} ${eventDef.key} → user=${userId ?? "anon"} delivered=[${delivered.join(",")}]`);
   return delivered;

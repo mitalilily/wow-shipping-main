@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray,lte, or, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { orders, ndrEvents, trackingEvents } from "../db/schema.js";
 import { dispatchWebhookEvent } from "./webhook.js";
@@ -251,6 +251,7 @@ export async function takeNdrAction(params: {
  * List NDR orders for admin panel.
  */
 export async function listNdrOrders(params: {
+  sellerIds?:string[]|null;
   page?: number;
   limit?: number;
   search?: string;
@@ -264,6 +265,7 @@ export async function listNdrOrders(params: {
   const skip = (page - 1) * limit;
 
   const conditions = [eq(orders.status, "ndr")];
+  if(params.sellerIds!=null)conditions.push(params.sellerIds.length?inArray(orders.userId,params.sellerIds):sql`false`);
   if (params.userId) conditions.push(eq(orders.userId, params.userId));
   if (params.search) {
     const like = `%${params.search}%`;

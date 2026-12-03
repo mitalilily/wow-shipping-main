@@ -4,6 +4,7 @@ import path from "path";
 import { eq } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { orders, pickupAddresses, labelSettings, couriers } from "../../db/schema.js";
+import { labelDefaults } from "../operationalSettings.js";
 import { generateBarcodePng } from "./barcode.js";
 import { downloadDocument } from "../storage.js";
 import { drawBlock, drawStack, measureBlock, cityStateLine } from "./pdfText.js";
@@ -576,7 +577,7 @@ export async function generateLabel(order: OrderRow): Promise<Buffer> {
       ? (pickupAddr.rtoAddress as OrderAddress)
       : null;
 
-  const s: LabelDefaults = { ...DEFAULTS, ...(settings ?? {}) };
+  const s: LabelDefaults = { ...DEFAULTS, ...(settings ?? await labelDefaults()) };
 
   const deliveryAddress = (order.deliveryAddress as OrderAddress | null) ?? {};
   const products = (order.items as OrderProduct[] | null) ?? [];

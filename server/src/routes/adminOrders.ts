@@ -1,8 +1,14 @@
 import { Router, type Request, type Response } from "express";
 import { param, body } from "express-validator";
-import { desc, eq } from "drizzle-orm";
+import { and,desc, eq } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { orders, ndrEvents, rtoEvents } from "../db/schema.js";
+import { orders, ndrEvents, rtoEvents,pickupAddresses,kycDocuments } from "../db/schema.js";
+import { toDraftOrderInput } from "../controllers/order.controller.js";
+import { bulkDraftValidation,draftRatesValidation,shipDraftsValidation } from "../validators/order.validator.js";
+import { bulkCreateDraftOrders } from "../services/orderDraft.js";
+import { rateDrafts,shipDrafts } from "../services/draftShipping.js";
+import { assertSeller } from "../services/operations.js";
+import { AppError } from "../utils/AppError.js";
 import { listVisibleTrackingEvents } from "../services/trackingEvents.js";
 import { handleAdminListOrders, handleAdminGetOrderById } from "../controllers/adminOrder.controller.js";
 import { requireAdminAuth } from "../middleware/auth.js";
@@ -20,6 +26,30 @@ const router = Router();
 router.use(requireAdminAuth);
 // Seller scoping for staff admins (superadmin is unrestricted).
 router.use(attachAdminScope);
+
+// Reuse the seller's drafts, authoritative pricing and booking services.
+router.post('/drafts',requireAdminPermission('order.update_status'),bulkDraftValidation,validate,asyncHandler(async(req,res)=>{
+ const scope={actorId:req.userId!,sellerIds:req.adminScope!.scopeIds()};
+ const inputs=req.body.orders.map((row:Record<string,unknown>)=>toDraftOrderInput(row,String(row.userId??req.body.userId??'')));
+ for(const input of inputs){
+   await assertSeller(scope,input.userId);
+   if(input.pickupAddressId){
+     const address=await db.query.pickupAddresses.findFirst({where:and(eq(pickupAddresses.id,input.pickupAddressId),eq(pickupAddresses.userId,input.userId),eq(pickupAddresses.isActive,true))});
+     if(!address)throw new AppError(400,'Pickup address must belong to the selected seller');
+   }
+ }
+ res.status(201).json(await bulkCreateDraftOrders(inputs));
+}));
+router.post('/draft-rates',requireAdminPermission('order.update_status'),[body('userId').isUUID(),...draftRatesValidation],validate,asyncHandler(async(req,res)=>{
+ await assertSeller({actorId:req.userId!,sellerIds:req.adminScope!.scopeIds()},req.body.userId);
+ res.json({results:await rateDrafts(req.body.orderIds,req.body.userId,{pickupAddressId:req.body.pickupAddressId})});
+}));
+router.post('/ship-drafts',requireAdminPermission('order.update_status'),[body('userId').isUUID(),...shipDraftsValidation],validate,asyncHandler(async(req,res)=>{
+ await assertSeller({actorId:req.userId!,sellerIds:req.adminScope!.scopeIds()},req.body.userId);
+ const kyc=await db.query.kycDocuments.findFirst({where:eq(kycDocuments.userId,req.body.userId)});
+ if(kyc?.status!=='approved')throw new AppError(403,'Seller KYC must be approved before booking');
+ res.json(await shipDrafts(req.body.items,req.body.userId,{pickupAddressId:req.body.pickupAddressId}));
+}));
 
 // ── Orders CRUD ──
 router.get("/", asyncHandler(handleAdminListOrders));
@@ -76,6 +106,7 @@ router.get(
     const { page, limit, search, dateFrom, dateTo } = req.query;
     const sort = parseSortParams(req, ["createdAt", "ndrAttemptedAt", "orderAmount"], "ndrAttemptedAt");
     const result = await listNdrOrders({
+      sellerIds:req.adminScope!.scopeIds(),
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
       search: search as string,
@@ -175,6 +206,7 @@ router.get(
     const { page, limit, search, rtoPhase, dateFrom, dateTo } = req.query;
     const sort = parseSortParams(req, ["createdAt", "updatedAt", "orderAmount"], "updatedAt");
     const result = await listRtoOrders({
+      sellerIds:req.adminScope!.scopeIds(),
       page: page ? Number(page) : undefined,
       limit: limit ? Number(limit) : undefined,
       search: search as string,

@@ -1,6 +1,8 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { DatePicker, Select } from "antd";
+import { DatePicker, Select, Table, Alert } from "antd";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import dayjs from "dayjs";
 import {
   FileSpreadsheet,
@@ -19,7 +21,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/common/PageHeader";
-import { useReportCatalog, useReportPreview, useDownloadReport } from "./queries";
+import {
+  useReportCatalog,
+  useReportPreview,
+  useDownloadReport,
+} from "./queries";
 import { useUsers } from "@/features/users/queries";
 import { STATUS_CONFIG } from "@/features/orders/config";
 import type { ReportFilters, ReportPreset } from "./types";
@@ -34,14 +40,18 @@ import {
   daysBetween,
 } from "./config";
 
-const STATUS_OPTIONS = Object.entries(STATUS_CONFIG).map(([value, { label }]) => ({
-  value,
-  label,
-}));
+const STATUS_OPTIONS = Object.entries(STATUS_CONFIG).map(
+  ([value, { label }]) => ({
+    value,
+    label,
+  }),
+);
 
 export default function ReportsPage() {
   const { data: reportCatalog } = useReportCatalog();
   const [selectedReportId, setSelectedReportId] = useState("orders");
+  const [format, setFormat] = useState<"csv" | "xlsx" | "pdf">("csv");
+  const [previewPage, setPreviewPage] = useState(1);
 
   // Field selection
   const [selectedFields, setSelectedFields] = useState<Set<string>>(new Set());
@@ -52,7 +62,8 @@ export default function ReportsPage() {
 
   // Filters — default to All Dates. Presets/custom dates scope preview and CSV.
   const [dateDays, setDateDays] = useState<number | null>(null);
-  const [dateField, setDateField] = useState<ReportFilters["dateField"]>("createdAt");
+  const [dateField, setDateField] =
+    useState<ReportFilters["dateField"]>("createdAt");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [isCustomDate, setIsCustomDate] = useState(false);
@@ -82,17 +93,23 @@ export default function ReportsPage() {
   const fieldCategories = activeReport?.fieldCategories?.length
     ? activeReport.fieldCategories
     : FIELD_CATEGORIES;
-  const reportPresets = activeReport?.presets?.length ? activeReport.presets : REPORT_PRESETS;
+  const reportPresets = activeReport?.presets?.length
+    ? activeReport.presets
+    : REPORT_PRESETS;
   const allFieldKeys = useMemo(
-    () => fieldCategories.flatMap((cat) => cat.fields.map((field) => field.key)),
+    () =>
+      fieldCategories.flatMap((cat) => cat.fields.map((field) => field.key)),
     [fieldCategories],
   );
-  const isOrderSummaryReport = (activeReport?.id ?? selectedReportId) === "orders";
+  const isOrderSummaryReport =
+    (activeReport?.id ?? selectedReportId) === "orders";
 
   useEffect(() => {
     setSelectedFields(new Set());
     setActivePreset(null);
-    setExpandedCategories(new Set(fieldCategories.map((category) => category.id)));
+    setExpandedCategories(
+      new Set(fieldCategories.map((category) => category.id)),
+    );
   }, [activeReport?.id, fieldCategories]);
 
   // Build filters for preview/download
@@ -140,7 +157,8 @@ export default function ReportsPage() {
       return "Please select both from and to dates";
     }
     const days = daysBetween(reportFilters.from, reportFilters.to);
-    if (days === null) return "Invalid date range — `to` must be on or after `from`";
+    if (days === null)
+      return "Invalid date range — `to` must be on or after `from`";
     if (days > MAX_REPORT_RANGE_DAYS) {
       return `Date range cannot exceed ${MAX_REPORT_RANGE_DAYS} days (about 6 months)`;
     }
@@ -153,6 +171,31 @@ export default function ReportsPage() {
     { enabled: dateRangeError === null && Boolean(activeReport) },
   );
   const downloadReport = useDownloadReport();
+  useEffect(() => setPreviewPage(1), [selectedReportId, reportFilters]);
+  const previewRows = useQuery({
+    queryKey: ["report-rows", selectedReportId, reportFilters, previewPage],
+    enabled:
+      dateRangeError === null &&
+      [
+        "user_wise",
+        "shipping_summary",
+        "shipping_charges",
+        "recharge_history",
+      ].includes(selectedReportId),
+    queryFn: async () =>
+      (
+        await api.get("/reports/preview", {
+          params: {
+            ...reportFilters,
+            status: reportFilters.status?.join(","),
+            paymentType: reportFilters.paymentType?.join(","),
+            reportType: selectedReportId,
+            includeRows: "true",
+            page: previewPage,
+          },
+        })
+      ).data,
+  });
 
   // ── Field toggle handlers ──
 
@@ -197,7 +240,9 @@ export default function ReportsPage() {
         setSelectedFields(new Set(preset.keys));
       }
       setActivePreset(preset.id);
-      const keysSet = new Set(preset.id === "all_fields" ? allFieldKeys : preset.keys);
+      const keysSet = new Set(
+        preset.id === "all_fields" ? allFieldKeys : preset.keys,
+      );
       const toExpand = fieldCategories
         .filter((cat) => cat.fields.some((f) => keysSet.has(f.key)))
         .map((cat) => cat.id);
@@ -223,7 +268,9 @@ export default function ReportsPage() {
   const toggleArrayItem = useCallback(
     (setter: React.Dispatch<React.SetStateAction<string[]>>, value: string) => {
       setter((prev) =>
-        prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value],
+        prev.includes(value)
+          ? prev.filter((v) => v !== value)
+          : [...prev, value],
       );
     },
     [],
@@ -243,12 +290,21 @@ export default function ReportsPage() {
         reportType: activeReport?.id ?? selectedReportId,
         fields: Array.from(selectedFields),
         filters: reportFilters,
+        format,
       });
       toast.success("Report downloaded successfully");
-    } catch {
-      toast.error("Failed to generate report. Please try again.");
+    } catch (error: any) {
+      toast.error(error.message || "Failed to generate report. Please try again.");
     }
-  }, [activeReport?.id, selectedReportId, selectedFields, reportFilters, downloadReport, dateRangeError]);
+  }, [
+    activeReport?.id,
+    selectedReportId,
+    selectedFields,
+    reportFilters,
+    downloadReport,
+    dateRangeError,
+    format,
+  ]);
 
   const selectedCount = selectedFields.size;
   const canDownload =
@@ -292,13 +348,18 @@ export default function ReportsPage() {
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <FileSpreadsheet size={15} className="text-primary" />
-              <h2 className="text-sm font-semibold text-foreground">Report Dataset</h2>
+              <h2 className="text-sm font-semibold text-foreground">
+                Report Dataset
+              </h2>
             </div>
             <p className="text-xs text-muted leading-relaxed">
-              {activeReport?.description ?? "Choose the table or operational report to download."}
+              {activeReport?.description ??
+                "Choose the table or operational report to download."}
             </p>
             {activeReport?.sourceLabel && (
-              <p className="text-[11px] text-muted/80 mt-1">{activeReport.sourceLabel}</p>
+              <p className="text-[11px] text-muted/80 mt-1">
+                {activeReport.sourceLabel}
+              </p>
             )}
           </div>
           <Select
@@ -320,8 +381,12 @@ export default function ReportsPage() {
       <section className="bg-background-elevated rounded-2xl border border-border-light p-4 sm:p-5">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles size={15} className="text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Quick Presets</h2>
-          <span className="text-[11px] text-muted">— start with a template</span>
+          <h2 className="text-sm font-semibold text-foreground">
+            Quick Presets
+          </h2>
+          <span className="text-[11px] text-muted">
+            — start with a template
+          </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           {reportPresets.map((preset) => {
@@ -364,7 +429,9 @@ export default function ReportsPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Columns3 size={15} className="text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">Select Fields</h2>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Select Fields
+                </h2>
                 {selectedCount > 0 && (
                   <span className="inline-flex items-center justify-center h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[10px] font-bold text-white">
                     {selectedCount}
@@ -384,7 +451,9 @@ export default function ReportsPage() {
                   }}
                   className="text-[11px] font-medium text-primary hover:text-primary/80 transition-colors"
                 >
-                  {selectedCount === allFieldKeys.length ? "Deselect all" : "Select all"}
+                  {selectedCount === allFieldKeys.length
+                    ? "Deselect all"
+                    : "Select all"}
                 </button>
               </div>
             </div>
@@ -393,8 +462,11 @@ export default function ReportsPage() {
               {fieldCategories.map((cat) => {
                 const isExpanded = expandedCategories.has(cat.id);
                 const catKeys = cat.fields.map((f) => f.key);
-                const selectedInCat = catKeys.filter((k) => selectedFields.has(k)).length;
-                const allInCatSelected = catKeys.length > 0 && selectedInCat === catKeys.length;
+                const selectedInCat = catKeys.filter((k) =>
+                  selectedFields.has(k),
+                ).length;
+                const allInCatSelected =
+                  catKeys.length > 0 && selectedInCat === catKeys.length;
 
                 return (
                   <div
@@ -420,7 +492,11 @@ export default function ReportsPage() {
                           }`}
                         >
                           {allInCatSelected && (
-                            <Check size={10} className="text-white" strokeWidth={3} />
+                            <Check
+                              size={10}
+                              className="text-white"
+                              strokeWidth={3}
+                            />
                           )}
                           {!allInCatSelected && selectedInCat > 0 && (
                             <div className="w-1.5 h-1.5 rounded-sm bg-primary" />
@@ -443,7 +519,10 @@ export default function ReportsPage() {
                       {isExpanded ? (
                         <ChevronUp size={14} className="text-muted shrink-0" />
                       ) : (
-                        <ChevronDown size={14} className="text-muted shrink-0" />
+                        <ChevronDown
+                          size={14}
+                          className="text-muted shrink-0"
+                        />
                       )}
                     </button>
 
@@ -469,7 +548,9 @@ export default function ReportsPage() {
                                       : "bg-background text-muted border border-border-light hover:border-primary/20 hover:text-foreground"
                                   }`}
                                 >
-                                  {isSelected && <Check size={10} strokeWidth={3} />}
+                                  {isSelected && (
+                                    <Check size={10} strokeWidth={3} />
+                                  )}
                                   {field.label}
                                 </button>
                               );
@@ -498,7 +579,9 @@ export default function ReportsPage() {
               <label className="text-[11px] font-medium text-muted mb-1.5 block flex items-center gap-1">
                 <Users size={11} />
                 Merchant
-                <span className="text-muted/70 ml-1">— leave empty for all</span>
+                <span className="text-muted/70 ml-1">
+                  — leave empty for all
+                </span>
               </label>
               <Select
                 allowClear
@@ -557,12 +640,17 @@ export default function ReportsPage() {
                 </label>
                 <Select
                   value={dateField}
-                  onChange={(value) => setDateField(value as ReportFilters["dateField"])}
+                  onChange={(value) =>
+                    setDateField(value as ReportFilters["dateField"])
+                  }
                   className="w-full"
                   size="small"
                   options={[
                     { value: "createdAt", label: "Order Created At" },
-                    { value: "awbAssignedAt", label: "AWB Assigned At (Booking)" },
+                    {
+                      value: "awbAssignedAt",
+                      label: "AWB Assigned At (Booking)",
+                    },
                   ]}
                 />
               </div>
@@ -572,8 +660,12 @@ export default function ReportsPage() {
               <div className="flex items-center gap-2 mb-3">
                 <DatePicker
                   value={customFrom ? dayjs(customFrom) : null}
-                  onChange={(d) => setCustomFrom(d ? d.format("YYYY-MM-DD") : "")}
-                  disabledDate={(date) => Boolean(customTo && date.isAfter(dayjs(customTo), "day"))}
+                  onChange={(d) =>
+                    setCustomFrom(d ? d.format("YYYY-MM-DD") : "")
+                  }
+                  disabledDate={(date) =>
+                    Boolean(customTo && date.isAfter(dayjs(customTo), "day"))
+                  }
                   placeholder="From"
                   format="DD MMM YYYY"
                   allowClear
@@ -584,7 +676,11 @@ export default function ReportsPage() {
                 <DatePicker
                   value={customTo ? dayjs(customTo) : null}
                   onChange={(d) => setCustomTo(d ? d.format("YYYY-MM-DD") : "")}
-                  disabledDate={(date) => Boolean(customFrom && date.isBefore(dayjs(customFrom), "day"))}
+                  disabledDate={(date) =>
+                    Boolean(
+                      customFrom && date.isBefore(dayjs(customFrom), "day"),
+                    )
+                  }
                   placeholder="To"
                   format="DD MMM YYYY"
                   allowClear
@@ -623,7 +719,9 @@ export default function ReportsPage() {
                   <label className="text-[11px] font-medium text-muted mb-1.5 block">
                     Order Status
                     {selectedStatuses.length > 0 && (
-                      <span className="text-primary ml-1">({selectedStatuses.length})</span>
+                      <span className="text-primary ml-1">
+                        ({selectedStatuses.length})
+                      </span>
                     )}
                   </label>
                   <div className="flex flex-wrap gap-1.5">
@@ -632,7 +730,9 @@ export default function ReportsPage() {
                       return (
                         <button
                           key={opt.value}
-                          onClick={() => toggleArrayItem(setSelectedStatuses, opt.value)}
+                          onClick={() =>
+                            toggleArrayItem(setSelectedStatuses, opt.value)
+                          }
                           className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium transition-all ${
                             isActive
                               ? "bg-primary/10 text-primary border border-primary/30"
@@ -652,7 +752,9 @@ export default function ReportsPage() {
                   <label className="text-[11px] font-medium text-muted mb-1.5 block">
                     Payment Type
                     {selectedPayments.length > 0 && (
-                      <span className="text-primary ml-1">({selectedPayments.length})</span>
+                      <span className="text-primary ml-1">
+                        ({selectedPayments.length})
+                      </span>
                     )}
                   </label>
                   <div className="flex gap-1.5">
@@ -661,7 +763,9 @@ export default function ReportsPage() {
                       return (
                         <button
                           key={opt.value}
-                          onClick={() => toggleArrayItem(setSelectedPayments, opt.value)}
+                          onClick={() =>
+                            toggleArrayItem(setSelectedPayments, opt.value)
+                          }
                           className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-all flex-1 ${
                             isActive
                               ? "bg-primary/10 text-primary border border-primary/30"
@@ -683,7 +787,9 @@ export default function ReportsPage() {
           <section className="bg-background-elevated rounded-2xl border border-border-light p-4 sm:p-5 sticky top-4">
             <div className="flex items-center gap-2 mb-3">
               <FileSpreadsheet size={15} className="text-primary" />
-              <h2 className="text-sm font-semibold text-foreground">Generate Report</h2>
+              <h2 className="text-sm font-semibold text-foreground">
+                Generate Report
+              </h2>
             </div>
 
             <div className="bg-background rounded-xl border border-border-light p-3 mb-4 space-y-2">
@@ -715,10 +821,23 @@ export default function ReportsPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-muted">Format</span>
-                <span className="text-xs font-semibold text-foreground">CSV</span>
+                <Select
+                  aria-label="Report format"
+                  value={format}
+                  onChange={setFormat}
+                  options={["csv", "xlsx", "pdf"].map((value) => ({
+                    value,
+                    label: value.toUpperCase(),
+                  }))}
+                />
               </div>
             </div>
 
+            {format === "pdf" && (
+              <p className="text-xs text-muted mb-3">
+                PDF supports up to 8 fields and 1,000 rows. Use CSV or Excel for larger reports.
+              </p>
+            )}
             <button
               onClick={handleDownload}
               disabled={!canDownload || downloadReport.isPending}
@@ -736,7 +855,7 @@ export default function ReportsPage() {
               ) : (
                 <>
                   <Download size={16} />
-                  Download CSV
+                  Download {format.toUpperCase()}
                 </>
               )}
             </button>
@@ -753,12 +872,15 @@ export default function ReportsPage() {
                 {dateRangeError}
               </p>
             )}
-            {!dateRangeError && selectedCount > 0 && previewCount === 0 && !isPreviewLoading && (
-              <p className="text-[10px] text-error text-center mt-2 flex items-center justify-center gap-1">
-                <FileWarning size={11} />
-                No rows match the selected filters
-              </p>
-            )}
+            {!dateRangeError &&
+              selectedCount > 0 &&
+              previewCount === 0 &&
+              !isPreviewLoading && (
+                <p className="text-[10px] text-error text-center mt-2 flex items-center justify-center gap-1">
+                  <FileWarning size={11} />
+                  No rows match the selected filters
+                </p>
+              )}
             {downloadReport.isSuccess && (
               <p className="text-[10px] text-success text-center mt-2 flex items-center justify-center gap-1">
                 <CheckCircle2 size={11} />
@@ -768,6 +890,44 @@ export default function ReportsPage() {
           </section>
         </div>
       </div>
+      {previewRows.data && (
+        <section className="bg-background-elevated rounded-2xl border border-border-light p-4">
+          <h2 className="font-semibold mb-4">Report Preview</h2>
+          <Table
+            size="small"
+            rowKey={(_, i) => String(i)}
+            loading={previewRows.isFetching}
+            dataSource={previewRows.data.rows}
+            scroll={{ x: "max-content" }}
+            columns={fieldCategories
+              .flatMap((c) => c.fields)
+              .filter((f) => !selectedFields.size || selectedFields.has(f.key))
+              .map((f) => ({
+                title: f.label,
+                dataIndex: f.key,
+                render: (value: unknown) =>
+                  value == null
+                    ? "—"
+                    : typeof value === "object"
+                      ? JSON.stringify(value)
+                      : String(value),
+              }))}
+            pagination={{
+              current: previewPage,
+              pageSize: 25,
+              total: previewRows.data.count,
+              showSizeChanger: false,
+              onChange: setPreviewPage,
+            }}
+          />
+        </section>
+      )}
+      {previewRows.isError && (
+        <Alert
+          type="error"
+          message="Unable to load report rows. Please retry."
+        />
+      )}
     </motion.div>
   );
 }

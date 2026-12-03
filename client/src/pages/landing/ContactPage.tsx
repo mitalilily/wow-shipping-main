@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { Phone, HelpCircle, Users, MapPin, ArrowRight } from "lucide-react";
 import { brand } from "@/config";
+import { api } from "@/lib/api";
 import {
   CompanyHero,
   CtaBand,
@@ -58,18 +59,20 @@ const inputClass =
 export function ContactPage() {
   const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     setSubmitting(true);
-    // No public contact endpoint yet — acknowledge and reset.
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      const fields = new FormData(form);
+      await api.post('/public/contact-enquiries',Object.fromEntries(fields.entries()));
       form.reset();
       toast.success("Thanks for reaching out!", {
         description: "We'll get back to you within one business day.",
       });
-    }, 600);
+    } catch {
+      toast.error("Your message could not be sent. Please try again.");
+    } finally { setSubmitting(false); }
   }
 
   return (

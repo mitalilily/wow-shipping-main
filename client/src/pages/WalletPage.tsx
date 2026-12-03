@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from "react";
+import { OfflineRecharge } from "@/components/wallet/OfflineRecharge";
 import { motion } from "framer-motion";
 import { Select } from "antd";
 import { toast } from "sonner";
@@ -198,6 +199,7 @@ export function WalletPage() {
       </div>
 
       {/* Stats */}
+      <OfflineRecharge />
       <WalletStatCards
         balance={walletData?.balance}
         balanceLoading={balanceLoading}

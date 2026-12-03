@@ -53,8 +53,8 @@
     "backfill:collectable-cod": "tsx src/scripts/backfillCollectableCod.ts",
     "backfill:cod-remittance-batches": "tsx src/scripts/backfillCodRemittanceBatches.ts",
     "backfill:awb-assigned-at": "tsx src/scripts/backfillAwbAssignedAt.ts",
-    "backfill:delivery-correction": "tsx src/scripts/backfillDeliveryCorrection.ts"
-    ,"ensure:credit-billing": "tsx src/scripts/ensureCreditBilling.ts",
+    "backfill:delivery-correction": "tsx src/scripts/backfillDeliveryCorrection.ts",
+    "ensure:credit-billing": "tsx src/scripts/ensureCreditBilling.ts",
     "backfill:credit-limit-assignments": "tsx src/scripts/backfillCreditLimitAssignments.ts",
     "backfill:credit-overdraft": "tsx src/scripts/backfillCreditOverdraft.ts",
     "repair:lost-shipment-refunds": "tsx src/scripts/reverseLostShipmentRefunds.ts",
@@ -95,6 +95,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/bcrypt": "^6.0.0",
     "@types/bwip-js": "^3.2.3",
     "@types/cookie-parser": "^1.4.10",

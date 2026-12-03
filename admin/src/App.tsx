@@ -37,6 +37,9 @@ import WeightDiscrepanciesPage from "@/features/weight-management/DiscrepanciesP
 import WeightFreezesPage from "@/features/weight-management/FreezesPage";
 import CreditBillingPage from "@/features/credit-billing";
 import WebhookDeliveriesPage from "@/features/webhooks";
+import OperationsPage from "@/features/operations";
+import OperationalSettingsPage from "@/features/operations/SettingsPage";
+import OrderWorkflowPage from "@/features/operations/OrderWorkflowPage";
 
 import InternationalManagementPage from "@/features/international";
 import { AdminDemoPage } from "@/features/international/AdminDemoPage";
@@ -51,9 +54,16 @@ export default function App() {
       <Route element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
         {/* Dashboard */}
         <Route index element={<DashboardPage />} />
+        <Route path="recipients" element={<OperationsPage key="recipients" resource="recipients" />} />
+        <Route path="operational-settings" element={<SuperadminRoute><OperationalSettingsPage /></SuperadminRoute>} />
+        <Route path="warehouses" element={<OperationsPage key="warehouses" resource="warehouses" />} />
+        <Route path="pickup-requests" element={<OperationsPage key="pickups" resource="pickups" />} />
+        <Route path="contact-enquiries" element={<SuperadminRoute><OperationsPage key="enquiries" resource="enquiries" /></SuperadminRoute>} />
+        <Route path="recharge-requests" element={<PermissionRoute permission="wallet.view"><OperationsPage key="recharges" resource="recharges" /></PermissionRoute>} />
 
         {/* Orders & Reports */}
         <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/create" element={<PermissionRoute permission="order.update_status"><OrderWorkflowPage /></PermissionRoute>} />
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="reports" element={<PermissionRoute permission="report.preview"><ReportsPage /></PermissionRoute>} />
 

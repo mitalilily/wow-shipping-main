@@ -9,7 +9,7 @@ import {
   FileText,
   HelpCircle,
   LayoutDashboard,
-  MapPin,
+  MapPin, Mail,
   PackageOpen,
   PenSquare,
   PenTool,
@@ -86,6 +86,7 @@ export const sidebarConfig: SidebarEntry[] = [
     icon: PackageOpen,
     items: [
       { label: "Orders", path: "/orders", icon: PackageOpen },
+      { label: "Create / Bulk Orders", path: "/orders/create", icon: PackageOpen, requiresPermission:"order.update_status" },
       { label: "Failed Deliveries (NDR)", path: "/ops/ndr", icon: AlertTriangle },
       { label: "Returns (RTO)", path: "/ops/rto", icon: Undo2 },
       { label: "Order Tracking", path: "/order-tracking", icon: Search },
@@ -103,6 +104,10 @@ export const sidebarConfig: SidebarEntry[] = [
   },
 
   { label: "Support", path: "/support-tickets", icon: HelpCircle },
+  { label: "Recipients / Customers", path: "/recipients", icon: Users },
+  { label: "Warehouses", path: "/warehouses", icon: MapPin },
+  { label: "Pickup Requests", path: "/pickup-requests", icon: Truck },
+  { label: "Contact Enquiries", path: "/contact-enquiries", icon: Mail, requiresRole: "superadmin" },
   { label: "Webhook Deliveries", path: "/webhooks", icon: Webhook, requiresRole: "superadmin" },
   {
     label: "Finance",
@@ -112,6 +117,7 @@ export const sidebarConfig: SidebarEntry[] = [
       { label: "COD Remittance", path: "/cod-remittance", icon: Wallet, requiresPermission: "codremittance.view" },
       { label: "Prepaid Credit", path: "/credit-billing", icon: CreditCard, requiresPermission: "codremittance.view" },
       { label: "Wallet", path: "/wallet", icon: Coins, requiresPermission: "wallet.view" },
+      { label: "Recharge Requests", path: "/recharge-requests", icon: CreditCard, requiresPermission: "wallet.view" },
     ],
   },
   {
@@ -160,6 +166,7 @@ export const sidebarConfig: SidebarEntry[] = [
     icon: UserCircle2,
     items: [
       { label: "My Account", path: "/account", icon: UserCircle2 },
+      { label: "Operational Settings", path: "/operational-settings", icon: Wrench, requiresRole: "superadmin" },
       { label: "Notifications", path: "/notifications", icon: Bell },
       { label: "Notification Settings", path: "/notifications/settings", icon: Wrench },
     ],

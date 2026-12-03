@@ -3,6 +3,7 @@ import { db } from "../config/db.js";
 import { orders, orderNotDeleted, storeOrders } from "../db/schema.js";
 import { AppError } from "../utils/AppError.js";
 import logger from "../config/logger.js";
+import { packageDefaults } from "./operationalSettings.js";
 
 const TAG = "[OrderDraft]";
 
@@ -197,6 +198,10 @@ export function draftMetadataForUpdate(existing: Pick<OrderRow, "metadata" | "de
  * booked) with the same orderId — mirroring the per-seller uniqueness rule.
  */
 export async function createDraftOrder(input: DraftOrderInput): Promise<OrderRow> {
+  if(input.orderType==='B2C'&&input.weight&&!(input.length&&input.breadth&&input.height)){
+    const preset=(await packageDefaults(input.userId)).find(r=>r.weight>=input.weight!);
+    if(preset)input={...input,length:input.length||preset.length,breadth:input.breadth||preset.breadth,height:input.height||preset.height};
+  }
   const dupe = await db.query.orders.findFirst({
     // A deleted draft doesn't hold its order number hostage.
     where: and(eq(orders.orderId, input.orderId), eq(orders.userId, input.userId), orderNotDeleted),
@@ -443,10 +448,11 @@ export async function bulkCreateDraftOrders(
   for (const input of inputs) {
     try {
       // In-request duplicate guard (the DB unique index is the source of truth).
-      if (seen.has(input.orderId)) {
+      const uniqueKey = `${input.userId}:${input.orderId}`;
+      if (seen.has(uniqueKey)) {
         throw new OrderDraftError(400, `Duplicate order number "${input.orderId}" in this batch`);
       }
-      seen.add(input.orderId);
+      seen.add(uniqueKey);
       const created = await createDraftOrder(input);
       results.push({ orderId: input.orderId, success: true, id: created.id });
     } catch (err) {

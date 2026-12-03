@@ -8,6 +8,7 @@ import type { NormalizedOrder, StorePlatform } from "./types.js";
 import type { StoreIntegrationRow } from "./integration.js";
 import { toIstDateString } from "../../utils/normalizeDate.js";
 import { storedLabelDownloadAudit } from "../../utils/orderMetadata.js";
+import { packageDefaults,type PackageDefault } from '../operationalSettings.js';
 
 const TAG = "[StoreOrderImport]";
 
@@ -80,6 +81,7 @@ function buildOrderValues(
   integration: StoreIntegrationRow,
   normalized: NormalizedOrder,
   orderNumber: string,
+  defaults:PackageDefault[] = [],
 ) {
   const settings = (integration.settings ?? {}) as Record<string, unknown>;
   const addr = normalized.shippingAddress ?? normalized.billingAddress;
@@ -88,6 +90,7 @@ function buildOrderValues(
       ? normalized.weightGrams
       : Number(settings.defaultWeightGrams ?? DEFAULT_WEIGHT_GRAMS);
   const dim = Number(settings.defaultDimensionCm ?? DEFAULT_DIMENSION_CM);
+  const preset = settings.defaultDimensionCm==null ? defaults.find(row=>row.weight>=weight) : undefined;
 
   return {
     userId: integration.userId,
@@ -131,7 +134,7 @@ function buildOrderValues(
       quantity: li.quantity,
     })),
     weight,
-    dimensions: { length: dim, breadth: dim, height: dim },
+    dimensions: { length: preset?.length??dim, breadth: preset?.breadth??dim, height: preset?.height??dim },
     declaredValue: String(normalized.totalAmount),
     // Shopify partial payments remain COD, but only the outstanding balance is
     // collected/remitted. Keep declaredValue at the full order total for labels.
@@ -249,6 +252,7 @@ export async function importNormalizedOrder(
   normalized: NormalizedOrder,
 ): Promise<ImportResult> {
   const platform = integration.platform as StorePlatform;
+  const defaults = await packageDefaults(integration.userId);
   const existingLink = await db.query.storeOrders.findFirst({
     where: and(
       eq(storeOrders.integrationId, integration.id),
@@ -287,7 +291,7 @@ export async function importNormalizedOrder(
 
     if (!existingLink.orderId) {
       // A previous import failed before the order row existed — create it now.
-      const values = buildOrderValues(integration, normalized, sanitizeOrderNumber(normalized.orderNumber));
+      const values = buildOrderValues(integration, normalized, sanitizeOrderNumber(normalized.orderNumber),defaults);
       const created = await insertDraft(db, values, platform);
       await db
         .update(storeOrders)
@@ -328,7 +332,7 @@ export async function importNormalizedOrder(
       return { action: "updated", internalOrderId: internal.id, storeOrderId: existingLink.id };
     }
 
-    const values = buildOrderValues(integration, normalized, "");
+    const values = buildOrderValues(integration, normalized, "",defaults);
     const { orderId: _ignored, userId: _userId, ...patch } = values;
     await db
       .update(orders)
@@ -409,6 +413,7 @@ export async function importNormalizedOrder(
         integration,
         normalized,
         sanitizeOrderNumber(normalized.orderNumber),
+        defaults,
       );
       const created = await insertDraft(tx as unknown as typeof db, values, platform);
 

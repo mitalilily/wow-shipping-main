@@ -1,0 +1,765 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  message,
+} from "antd";
+import {
+  BookUser,
+  Building2,
+  Truck,
+  Mail,
+  Wallet,
+  Plus,
+  RefreshCw,
+  Pencil,
+} from "lucide-react";
+import dayjs from "dayjs";
+import { api } from "@/lib/api";
+import { useCan } from "@/contexts/AuthContext";
+import { useUsers } from "@/features/users/queries";
+import { useDebounce } from "@/hooks/useDebounce";
+import PageHeader from "@/components/common/PageHeader";
+import { formatCurrency, formatDate } from "@/lib/utils";
+
+type Resource =
+  "recipients" | "warehouses" | "pickups" | "enquiries" | "recharges";
+type Row = Record<string, any> & { id: string };
+const config = {
+  recipients: {
+    title: "Recipients / Customers",
+    icon: BookUser,
+    subtitle:
+      "Maintain delivery contacts and reusable addresses for each seller",
+    create: "Add Recipient",
+  },
+  warehouses: {
+    title: "Warehouses",
+    icon: Building2,
+    subtitle: "Manage the pickup locations used by your sellers and shipments",
+    create: "Create Warehouse",
+  },
+  pickups: {
+    title: "Pickup Requests",
+    icon: Truck,
+    subtitle:
+      "Schedule collections for booked shipments at a seller's warehouse",
+    create: "Create Pickup",
+  },
+  enquiries: {
+    title: "Contact Enquiries",
+    icon: Mail,
+    subtitle: "Review messages submitted through the WOW contact form",
+    create: "",
+  },
+  recharges: {
+    title: "Recharge Requests",
+    icon: Wallet,
+    subtitle: "Verify bank references and approve offline wallet credits",
+    create: "Add Request",
+  },
+};
+const states: Record<Resource, string[]> = {
+  recipients: ['active','inactive'],
+  warehouses: ['active','inactive'],
+  pickups: [
+    "open",
+    "processing",
+    "requested",
+    "partial",
+    "completed",
+    "cancelled",
+  ],
+  enquiries: ["pending", "accepted", "rejected"],
+  recharges: ["pending", "paid", "rejected"],
+};
+const errorMessage = (error: any) =>
+  error?.response?.data?.error ||
+  error?.response?.data?.message ||
+  error.message ||
+  "Unable to save changes";
+const label = (value: string) =>
+  value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+function Status({ value }: { value: string }) {
+  return (
+    <Tag
+      color={
+        ["paid", "accepted", "completed", "requested"].includes(value)
+          ? "green"
+          : ["rejected", "cancelled", "partial"].includes(value)
+            ? "orange"
+            : "blue"
+      }
+    >
+      {label(value)}
+    </Tag>
+  );
+}
+
+export default function OperationsPage({ resource }: { resource: Resource }) {
+  const c = config[resource],
+    cache = useQueryClient();
+  const [search, setSearch] = useState(""),
+    [status, setStatus] = useState<string>(),
+    [seller, setSeller] = useState<string>(),
+    [page, setPage] = useState(1);
+  const [dates, setDates] = useState<[string, string] | null>(null),
+    [editing, setEditing] = useState<Row | null | undefined>(),
+    [saving, setSaving] = useState(false);
+  const [form] = Form.useForm();
+  const selectedSeller = Form.useWatch("userId", form),
+    warehouse = Form.useWatch("warehouseId", form),
+    courier = Form.useWatch("courierId", form);
+  const debounced = useDebounce(search);
+  const canProfile = useCan("seller.update_profile"),
+    canPickup = useCan("order.update_status"),
+    canWallet = useCan("wallet.adjust");
+  const canEdit =
+    resource === "recharges"
+      ? canWallet
+      : resource === "pickups"
+        ? canPickup
+        : resource === "enquiries"
+          ? true
+          : canProfile;
+  const { data: users } = useUsers({ limit: 500 });
+  const { data, isFetching, error } = useQuery({
+    queryKey: ["operations", resource, debounced, status, seller, page, dates],
+    queryFn: async () =>
+      (
+        await api.get(`/operations/${resource}`, {
+          params: {
+            search: debounced,
+            status,
+            userId: seller,
+            page,
+            limit: 25,
+            from: dates?.[0],
+            to: dates?.[1],
+          },
+        })
+      ).data,
+  });
+  const options = useQuery({
+    queryKey: ["pickup-options", selectedSeller],
+    enabled:
+      resource === "pickups" && editing !== undefined && !!selectedSeller,
+    queryFn: async () =>
+      (
+        await api.get("/operations/pickups/options", {
+          params: { userId: selectedSeller },
+        })
+      ).data,
+  });
+  function open(row: Row | null) {
+    form.resetFields();
+    setEditing(row);
+    if (!row) {
+      form.setFieldsValue({
+        userId: seller,
+        isActive: true,
+        addresses: [{ country: "India" }],
+        country: "India",
+        pickupTime: "12:00",
+        packageCount: 1,
+      });
+      return;
+    }
+    form.setFieldsValue({
+      ...row,
+      userId: row.user_id,
+      firstName: row.first_name,
+      lastName: row.last_name,
+      alternatePhone: row.alternate_phone,
+      gstNumber: row.gst_number,
+      contactName: row.contact_name,
+      addressLine1: row.address_line_1,
+      addressLine2: row.address_line_2,
+      isActive: row.is_active,
+      reviewNote: row.review_note,
+    });
+  }
+  async function save() {
+    let values;
+    try {
+      values = await form.validateFields();
+    } catch {
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        ...values,
+        ...(values.pickupDate
+          ? { pickupDate: values.pickupDate.format("YYYY-MM-DD") }
+          : {}),
+      };
+      const response = editing
+        ? await api.put(`/operations/${resource}/${editing.id}`, payload)
+        : await api.post(`/operations/${resource}`, payload);
+      const failed = response.data.row?.providerSync?.filter(
+        (r: any) => !r.success,
+      );
+      if (failed?.length)
+        message.warning(
+          "Warehouse saved. A courier rejected registration; review the address before booking.",
+        );
+      else message.success("Changes saved");
+      setEditing(undefined);
+      void cache.invalidateQueries({ queryKey: ["operations"] });
+      void cache.invalidateQueries({ queryKey: ["pickup-options"] });
+    } catch (error) {
+      message.error(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function pickupAction(row: Row, status: string,reviewNote?:string) {
+    setSaving(true);
+    try {
+      if (status === "dispatch")
+        await api.post(`/operations/pickups/${row.id}/dispatch`);
+      else await api.put(`/operations/pickups/${row.id}`, { status,reviewNote });
+      message.success("Pickup updated");
+      void cache.invalidateQueries({ queryKey: ["operations"] });
+    } catch (error) {
+      message.error(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+  const columns: any[] = [
+    {
+      title: "Seller",
+      dataIndex: "seller_name",
+      render: (value: string) => value || "—",
+      hidden: resource === "enquiries",
+    },
+  ];
+  if (resource === "recipients")
+    columns.push(
+      {
+        title: "Recipient",
+        render: (_: unknown, r: Row) => `${r.first_name} ${r.last_name}`,
+      },
+      { title: "Mobile", dataIndex: "phone" },
+      { title: "Email", dataIndex: "email" },
+      {
+        title: "Addresses",
+        render: (_: unknown, r: Row) => (
+          <div className="max-w-xs text-xs">
+            {r.addresses?.map((a: any, i: number) => (
+              <p key={i}>
+                {[a.addressLine1, a.addressLine2, a.city, a.state, a.pincode]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            ))}
+          </div>
+        ),
+      },
+    );
+  if (resource === "warehouses")
+    columns.push(
+      { title: "Warehouse", dataIndex: "nickname" },
+      { title: "Contact", dataIndex: "contact_name" },
+      { title: "Mobile", dataIndex: "phone" },
+      {
+        title: "Address",
+        render: (_: unknown, r: Row) => (
+          <span className="text-xs">
+            {[r.address_line_1, r.city, r.state, r.pincode]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+        ),
+      },
+    );
+  if (resource === "pickups")
+    columns.push(
+      { title: "Request", dataIndex: "reference" },
+      { title: "Courier", dataIndex: "courier_name" },
+      { title: "Warehouse", dataIndex: "warehouse_name" },
+      { title: "Packages", dataIndex: "package_count" },
+      {
+        title: "Pickup",
+        render: (_: unknown, r: Row) =>
+          `${String(r.pickup_date).slice(0, 10)} ${r.pickup_time}`,
+      },
+    );
+  if (resource === "enquiries")
+    columns.push(
+      { title: "Name", dataIndex: "name" },
+      { title: "Email", dataIndex: "email" },
+      { title: "Mobile", dataIndex: "phone" },
+      { title: "Company", dataIndex: "company" },
+      { title: "Monthly Volume", dataIndex: "monthly_volume" },
+      { title: "Business Model", dataIndex: "business_model" },
+      { title: "Subject", dataIndex: "subject" },
+    );
+  if (resource === "recharges")
+    columns.push(
+      {
+        title: "Amount",
+        dataIndex: "amount",
+        render: (value: string) => formatCurrency(Number(value)),
+      },
+      { title: "UTR / Reference", dataIndex: "reference" },
+      { title: "Mode", render: () => "Bank transfer" },
+      { title: "Notes", dataIndex: "notes" },
+    );
+  columns.push(
+    {
+      title: "Status",
+      render: (_: unknown, r: Row) => (
+        <Status value={r.status ?? (r.is_active ? "active" : "inactive")} />
+      ),
+    },
+    { title: "Created", dataIndex: "created_at", render: formatDate },
+    {
+      title: "Action",
+      render: (_: unknown, r: Row) =>
+        resource === "pickups" ? (
+          <Space wrap>
+            {canEdit && r.status === "open" && (
+              <Button
+                size="small"
+                loading={saving}
+                onClick={() =>
+                  Modal.confirm({
+                    title: "Send this pickup to the courier?",
+                    content:
+                      "This submits the selected booked shipments to the configured carrier. Verify the warehouse, date and time first.",
+                    onOk: () => pickupAction(r, "dispatch"),
+                  })
+                }
+              >
+                Submit to courier
+              </Button>
+            )}
+            {canEdit && ["open", "failed", "requested"].includes(r.status) && (
+              <Button
+                size="small"
+                loading={saving}
+                onClick={() =>
+                  pickupAction(
+                    r,
+                    r.status === "requested" ? "completed" : "cancelled",
+                  )
+                }
+              >
+                {r.status === "requested" ? "Complete" : "Cancel"}
+              </Button>
+            )}
+            {canEdit&&r.status==='partial'&&<Button size="small" onClick={()=>{let note='';Modal.confirm({title:'Resolve carrier review',content:<><p>Confirm the carrier outcome before closing this request.</p><Input.TextArea aria-label="Carrier review note" placeholder="Record the verified carrier outcome" onChange={e=>note=e.target.value}/></>,okText:'Mark Complete',onOk:async()=>{if(!note.trim())throw new Error('A carrier review note is required');await pickupAction(r,'completed',note)}})}}>Resolve Review</Button>}
+            <Button
+              size="small"
+              onClick={() =>
+                Modal.info({
+                  title: r.reference,
+                  content: (
+                    <pre className="whitespace-pre-wrap text-xs">
+                      {JSON.stringify(r.result, null, 2)}
+                    </pre>
+                  ),
+                })
+              }
+            >
+              Details
+            </Button>
+          </Space>
+        ) : (
+          <Button
+            size="small"
+            icon={<Pencil size={12} />}
+            onClick={() => open(r)}
+          >
+            {canEdit && (resource !== "recharges" || r.status === "pending")
+              ? "Edit"
+              : "View"}
+          </Button>
+        ),
+    },
+  );
+  const sellerOptions = (users?.users ?? []).map((u) => ({
+    value: u.id,
+    label: `${u.sellerCode ?? ""} ${u.businessName || u.name || u.email || u.id}`,
+  }));
+  const required = [{ required: true, message: "This field is required" }];
+  const field = (
+    name: string,
+    title: string,
+    optional = false,
+    type = "text",
+  ) => (
+    <Form.Item name={name} label={title} rules={optional ? [] : required}>
+      <Input type={type} maxLength={type === "email" ? 254 : 500} />
+    </Form.Item>
+  );
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        icon={c.icon}
+        title={c.title}
+        subtitle={c.subtitle}
+        titleExtra={
+          c.create && canEdit ? (
+            <Button
+              type="primary"
+              icon={<Plus size={15} />}
+              onClick={() => open(null)}
+            >
+              {c.create}
+            </Button>
+          ) : undefined
+        }
+      />
+      {error && <Alert type="error" showIcon message={errorMessage(error)} />}
+      <div className="bg-background-elevated border border-border-light rounded-xl p-4 space-y-4">
+        <Space wrap>
+          <Input.Search
+            aria-label="Search records"
+            placeholder="Search records"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            allowClear
+          />
+          {resource !== "enquiries" && (
+            <Select
+              aria-label="Filter by seller"
+              placeholder="All Sellers"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              value={seller}
+              options={sellerOptions}
+              onChange={(value) => {
+                setSeller(value);
+                setPage(1);
+              }}
+              className="min-w-52"
+            />
+          )}
+          {states[resource].length > 0 && (
+            <Select
+              aria-label="Filter by status"
+              placeholder="All Statuses"
+              allowClear
+              value={status}
+              options={states[resource].map((s) => ({
+                value: s,
+                label: label(s),
+              }))}
+              onChange={(value) => {
+                setStatus(value);
+                setPage(1);
+              }}
+              className="min-w-36"
+            />
+          )}
+          <DatePicker.RangePicker
+            onChange={(_, values) => {
+              setDates(
+                values[0] && values[1] ? (values as [string, string]) : null,
+              );
+              setPage(1);
+            }}
+          />
+          <Button
+            aria-label="Refresh"
+            icon={<RefreshCw size={14} />}
+            onClick={() =>
+              void cache.invalidateQueries({ queryKey: ["operations"] })
+            }
+          />
+        </Space>
+        <Table
+          rowKey="id"
+          size="small"
+          loading={isFetching}
+          dataSource={data?.rows ?? []}
+          columns={columns.filter((c) => !c.hidden)}
+          scroll={{ x: "max-content" }}
+          pagination={{
+            current: page,
+            pageSize: 25,
+            total: data?.pagination.total ?? 0,
+            onChange: setPage,
+            showSizeChanger: false,
+            showTotal: (total) => `${total} records`,
+          }}
+        />
+      </div>
+      <Modal
+        title={editing ? `${canEdit ? "Edit" : "View"} ${c.title}` : c.create}
+        open={editing !== undefined}
+        onCancel={() => setEditing(undefined)}
+        onOk={save}
+        confirmLoading={saving}
+        width={760}
+        okButtonProps={{
+          disabled:
+            !canEdit ||
+            (resource === "recharges" &&
+              !!editing &&
+              editing.status !== "pending"),
+        }}
+        destroyOnClose
+      >
+        <Form form={form} layout="vertical" disabled={!canEdit}>
+          {!editing && resource !== "enquiries" && (
+            <Form.Item name="userId" label="Seller" rules={required}>
+              <Select
+                showSearch
+                optionFilterProp="label"
+                options={sellerOptions}
+              />
+            </Form.Item>
+          )}
+          {editing && (
+            <Form.Item name="userId" hidden>
+              <Input />
+            </Form.Item>
+          )}
+          {resource === "recipients" && (
+            <>
+              <div className="grid grid-cols-2 gap-x-4">
+                {field("firstName", "First Name")}
+                {field("lastName", "Last Name", true)}
+                {field("phone", "Mobile")}
+                {field("alternatePhone", "Alternate Mobile", true)}
+                {field("email", "Email", true, "email")}
+                {field("gstNumber", "GST Number", true)}
+              </div>
+              <Form.List name="addresses">
+                {(fields, { add, remove }) => (
+                  <>
+                    {fields.map(({ key, name, ...rest }) => (
+                      <div className="border rounded-lg p-3 mb-3" key={key}>
+                        <Form.Item
+                          {...rest}
+                          name={[name, "addressLine1"]}
+                          label="Address"
+                          rules={required}
+                        >
+                          <Input.TextArea maxLength={500} />
+                        </Form.Item>
+                        <div className="grid grid-cols-2 gap-x-4">
+                          {[
+                            "addressLine2",
+                            "pincode",
+                            "city",
+                            "state",
+                            "country",
+                          ].map((n) => (
+                            <Form.Item
+                              key={n}
+                              {...rest}
+                              name={[name, n]}
+                              label={
+                                n === "addressLine2"
+                                  ? "Address Line 2"
+                                  : label(n)
+                              }
+                              rules={n === "addressLine2" ? [] : required}
+                            >
+                              <Input />
+                            </Form.Item>
+                          ))}
+                        </div>
+                        {fields.length > 1 && (
+                          <Button onClick={() => remove(name)}>
+                            Remove address
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                    {fields.length < 10 && (
+                      <Button onClick={() => add({ country: "India" })}>
+                        Add Another Address
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Form.List>
+              <Form.Item name="isActive" label="Active" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </>
+          )}
+          {resource === "warehouses" && (
+            <>
+              <div className="grid grid-cols-2 gap-x-4">
+                {field("nickname", "Warehouse Name")}
+                {field("contactName", "Contact Name")}
+                {field("phone", "Mobile")}
+                {field("email", "Email", false, "email")}
+              </div>
+              {field(
+                "addressLine1",
+                "Address (include building / road number)",
+              )}
+              {field("addressLine2", "Address Line 2", true)}
+              <div className="grid grid-cols-2 gap-x-4">
+                {field("pincode", "Pincode")}
+                {field("city", "City")}
+                {field("state", "State")}
+                {field("country", "Country")}
+              </div>
+              <Form.Item name="isActive" label="Active" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </>
+          )}
+          {resource === "pickups" && !editing && (
+            <>
+              <Form.Item name="warehouseId" label="Warehouse" rules={required}>
+                <Select
+                  options={options.data?.warehouses?.map((w: Row) => ({
+                    value: w.id,
+                    label: w.nickname,
+                  }))}
+                  onChange={() =>
+                    form.setFieldsValue({ orderIds: [], courierId: undefined })
+                  }
+                />
+              </Form.Item>
+              <Form.Item name="courierId" label="Courier" rules={required}>
+                <Select
+                  options={
+                    Array.from(
+                      new Map(
+                        (options.data?.orders ?? [])
+                          .filter((o: Row) => o.pickup_address_id === warehouse)
+                          .map((o: Row) => [
+                            o.courier_id,
+                            { value: o.courier_id, label: o.courier_name },
+                          ]),
+                      ).values(),
+                    ) as any[]
+                  }
+                  onChange={() => form.setFieldValue("orderIds", [])}
+                />
+              </Form.Item>
+              <Form.Item name="orderIds" label="Booked Orders" rules={required}>
+                <Select
+                  mode="multiple"
+                  showSearch
+                  optionFilterProp="label"
+                  options={(options.data?.orders ?? [])
+                    .filter(
+                      (o: Row) =>
+                        o.pickup_address_id === warehouse &&
+                        o.courier_id === courier,
+                    )
+                    .map((o: Row) => ({
+                      value: o.id,
+                      label: `${o.order_id} · ${o.awb}`,
+                    }))}
+                />
+              </Form.Item>
+              <div className="grid grid-cols-3 gap-4">
+                <Form.Item
+                  name="packageCount"
+                  label="Expected Packages"
+                  rules={required}
+                >
+                  <InputNumber min={1} max={5000} />
+                </Form.Item>
+                <Form.Item
+                  name="pickupDate"
+                  label="Pickup Date"
+                  rules={required}
+                >
+                  <DatePicker
+                    disabledDate={(d) => d.isBefore(dayjs().startOf("day"))}
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="pickupTime"
+                  label="Pickup Time"
+                  rules={required}
+                >
+                  <Input type="time" />
+                </Form.Item>
+              </div>
+              <Alert
+                type="info"
+                message="Saving creates an open request. Submit it to the courier after reviewing the details."
+              />
+            </>
+          )}
+          {resource === "recharges" &&
+            (!editing ? (
+              <>
+                <Form.Item name="amount" label="Amount (INR)" rules={required}>
+                  <InputNumber min={1} max={500000} precision={2} />
+                </Form.Item>
+                {field("reference", "UTR / Bank Reference")}
+                <Form.Item name="notes" label="Notes">
+                  <Input.TextArea maxLength={1000} />
+                </Form.Item>
+              </>
+            ) : (
+              <>
+                <p className="mb-4">
+                  {editing.seller_name} ·{" "}
+                  {formatCurrency(Number(editing.amount))} · {editing.reference}
+                </p>
+                <Alert
+                  className="mb-4"
+                  type="warning"
+                  message="Verify the bank reference and received amount. Marking Paid credits the wallet once; reviewed requests cannot be changed."
+                />
+                <Form.Item name="status" label="Decision" rules={required}>
+                  <Select
+                    disabled={editing.status !== "pending"}
+                    options={[
+                      { value: "pending", label: "Pending" },
+                      { value: "paid", label: "Paid" },
+                      { value: "rejected", label: "Rejected" },
+                    ]}
+                  />
+                </Form.Item>
+                <Form.Item name="reviewNote" label="Review Note">
+                  <Input.TextArea maxLength={2000} />
+                </Form.Item>
+              </>
+            ))}
+          {resource === "enquiries" && editing && (
+            <>
+              <div className="whitespace-pre-wrap rounded-lg bg-surface-muted p-4 mb-4">
+                {editing.message}
+              </div>
+              <Form.Item name="status" label="Status" rules={required}>
+                <Select
+                  options={states.enquiries.map((s) => ({
+                    value: s,
+                    label: label(s),
+                  }))}
+                />
+              </Form.Item>
+              <Form.Item name="reviewNote" label="Review Note">
+                <Input.TextArea maxLength={2000} />
+              </Form.Item>
+            </>
+          )}
+        </Form>
+      </Modal>
+    </div>
+  );
+}
