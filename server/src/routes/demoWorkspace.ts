@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
 import { verifyAccessToken } from "../services/auth.js";
 import { requireAuth } from "../middleware/auth.js";
 import { AppError } from "../utils/AppError.js";
@@ -12,8 +11,17 @@ import {
   getDemoWorkspace,
   mutateDemoWorkspace,
 } from "../services/demoWorkspace.js";
-import { rows } from "../services/international.js";
+import {
+  dispatchDemoPickupAddresses,
+  samplePickupForOrder,
+} from "../services/demoPickupAddresses.js";
+import { cleanDemoSetting } from "../services/demoSettings.js";
+import { chooseDemoCourier } from "../services/demoCourierPolicy.js";
 import { generateInternationalDemoDocument } from "../services/internationalDocuments.js";
+import {
+  generateDemoBulkDocument,
+  type DemoBulkDocumentKind,
+} from "../services/demoBulkDocuments.js";
 
 export const demoWorkspaceRouter = Router();
 demoWorkspaceRouter.use((req, res, next) => {
@@ -56,6 +64,36 @@ async function dispatch(req: any, res: any) {
     m = req.method,
     userId = req.userId;
   const state = await getDemoWorkspace(userId);
+  if (
+    p.startsWith("/pickup-addresses") &&
+    (await dispatchDemoPickupAddresses(req, res, userId))
+  )
+    return;
+  if (m === "POST" && p === "/demo/workspace/documents") {
+    const { kind, orderIds } = req.body;
+    if (
+      !["label", "invoice", "manifest", "pod"].includes(kind) ||
+      !Array.isArray(orderIds) ||
+      !orderIds.length ||
+      orderIds.length > 500 ||
+      orderIds.some((id) => typeof id !== "string")
+    )
+      throw new AppError(400, "Choose a document type and 1–500 sample orders");
+    const ids = [...new Set(orderIds)],
+      orders = state.orders.filter((o) => ids.includes(o.id));
+    if (orders.length !== ids.length)
+      throw new AppError(
+        404,
+        "One or more sample orders were not found in this workspace",
+      );
+    const pdf = await generateDemoBulkDocument(
+      orders,
+      kind as DemoBulkDocumentKind,
+      state.preferences,
+    );
+    res.type("application/pdf").attachment(`WOW-DEMO-${kind}.pdf`).send(pdf);
+    return;
+  }
   if (m === "GET") {
     if (p === "/demo/workspace") {
       res.json({ mode: "demo", ...state });
@@ -99,14 +137,6 @@ async function dispatch(req: any, res: any) {
           entityType: "company",
           isDemo: true,
         },
-      });
-      return;
-    }
-    if (p === "/pickup-addresses") {
-      res.json({
-        addresses: await rows(
-          sql`SELECT id,nickname,contact_name AS "contactName",phone,email,address_line1 AS "addressLine1",address_line2 AS "addressLine2",city,state,country,pincode,is_primary AS "isPrimary",is_active AS "isActive",address_type AS "addressType" FROM pickup_addresses WHERE user_id=${userId}::uuid`,
-        ),
       });
       return;
     }
@@ -175,6 +205,8 @@ async function dispatch(req: any, res: any) {
           reference: order.orderId,
           data: {
             name: order.name,
+            labelSettings: state.preferences,
+            invoiceSettings: state.preferences.invoice,
             address1: order.address,
             city: order.city,
             state: "India",
@@ -199,7 +231,7 @@ async function dispatch(req: any, res: any) {
             ],
           },
         },
-        {
+        order.pickup || {
           contactName: "WOW Demo Studio",
           addressLine1: "Sample Business Park",
           city: "New Delhi",
@@ -219,6 +251,10 @@ async function dispatch(req: any, res: any) {
       data = req.body.data || {};
     if (JSON.stringify(req.body).length > 30000)
       throw new AppError(400, "Demo update is too large");
+    const pickup =
+      kind === "order.create" || kind === "order.edit"
+        ? await samplePickupForOrder(userId, data.pickupId || undefined)
+        : undefined;
     const result = await mutateDemoWorkspace(userId, (s) => {
       const now = new Date().toISOString();
       const order = () => {
@@ -227,6 +263,15 @@ async function dispatch(req: any, res: any) {
         return o;
       };
       switch (kind) {
+        case "settings.save": {
+          const { section, values } = cleanDemoSetting(
+            data.section,
+            data.values,
+          );
+          s.settings ||= {};
+          s.settings[section] = values;
+          return values;
+        }
         case "order.create":
         case "order.edit": {
           if (
@@ -256,11 +301,24 @@ async function dispatch(req: any, res: any) {
               throw new AppError(400, `Enter a valid ${key}`);
           if (s.orders.length >= 150 && kind === "order.create")
             throw new AppError(400, "Reset the demo to add more orders");
+          if (!Number.isInteger(Number(data.quantity)))
+            throw new AppError(400, "Quantity must be a whole number");
           const fields = {
             name: text(data.name),
             email: text(data.email),
             phone: text(data.phone),
             address: text(data.address),
+            landmark: text(data.landmark),
+            billingSame: data.billingSame !== false,
+            billingName: text(
+              data.billingSame === false ? data.billingName : data.name,
+            ),
+            billingAddress: text(
+              data.billingSame === false ? data.billingAddress : data.address,
+            ),
+            reference: text(data.reference),
+            pickupId: text(data.pickupId),
+            pickup,
             city: text(data.city),
             pincode: text(data.pincode),
             product: text(data.product),
@@ -292,6 +350,14 @@ async function dispatch(req: any, res: any) {
             createdAt: now,
             history: [{ title: "Order created", at: now }],
           };
+          const blocked = s.settings?.["pincode-block-list"];
+          if (blocked?.enabled && blocked.pincodes?.includes(created.pincode))
+            throw new AppError(
+              409,
+              "This delivery pincode is blocked in your sample settings",
+            );
+          if (s.settings?.["courier-auto-assignment"]?.enabled)
+            created.courier = chooseDemoCourier(s.settings, created);
           s.orders.unshift(created);
           return created;
         }
@@ -301,6 +367,7 @@ async function dispatch(req: any, res: any) {
             throw new AppError(409, "This sample order is already booked");
           if (s.balance < 85)
             throw new AppError(400, "Add sample credits before booking");
+          o.courier = chooseDemoCourier(s.settings, o);
           o.status = "picked_up";
           o.awb = `DEMO-DOM-${o.id.slice(0, 8).toUpperCase()}`;
           o.history.push({
@@ -422,6 +489,8 @@ async function dispatch(req: any, res: any) {
             id: randomUUID(),
             subject: text(data.subject),
             category: text(data.category) || "General",
+            subcategory: text(data.subcategory),
+            awbs: text(data.awbs, 2000),
             priority: "medium",
             status: "open",
             createdAt: now,
@@ -453,7 +522,9 @@ async function dispatch(req: any, res: any) {
           return ticket;
         }
         case "profile.save": {
-          for (const key of Object.keys(s.profile))
+          for (const key of [
+            ...new Set([...Object.keys(s.profile), "brandName"]),
+          ])
             if (typeof data[key] === "string")
               (s.profile as any)[key] = text(data[key]);
           return s.profile;
@@ -465,14 +536,34 @@ async function dispatch(req: any, res: any) {
             "accountNumber",
             "ifsc",
             "accountType",
+            "branchName",
           ])
             if (data[key] !== undefined) (s.bank as any)[key] = text(data[key]);
           s.bank.status = "pending";
           return s.bank;
         }
         case "preferences.save": {
-          for (const key of Object.keys(s.preferences))
-            if (typeof (s.preferences as any)[key] === typeof data[key])
+          for (const key of [
+            ...new Set([
+              ...Object.keys(s.preferences),
+              "showShipperPhone",
+              "showShipperAddress",
+              "hideProduct",
+              "hideSku",
+              "hideConsigneePhone",
+              "showSupport",
+              "invoice",
+            ]),
+          ])
+            if (
+              typeof data[key] ===
+                (key === "invoice"
+                  ? "object"
+                  : key === "format"
+                    ? "string"
+                    : "boolean") &&
+              data[key] !== null
+            )
               (s.preferences as any)[key] = data[key];
           return s.preferences;
         }

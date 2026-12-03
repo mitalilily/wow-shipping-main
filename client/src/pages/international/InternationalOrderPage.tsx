@@ -160,6 +160,13 @@ export function InternationalOrderPage() {
       setForm((f: any) => ({ ...f, carrier }));
       setSelected(true);
     }
+    if (!id && !carrier && carriers.data?.length) {
+      setForm((f: any) => ({
+        ...f,
+        carrier: f.carrier || carriers.data[0].id,
+      }));
+      setSelected(true);
+    }
   }, [search, carriers.data, id]);
   useEffect(() => {
     if (!id && addresses?.length)
@@ -285,6 +292,12 @@ export function InternationalOrderPage() {
     <div className="wow-international wow-order-page">
       <h1>Add Order</h1>
       <ShippingTabs international />
+      <div className="seller-subtabs">
+        <button className="active">Single Order (E-Commerce)</button>
+        <Link className="seller-button" to="/orders/bulk-upload">
+          Bulk Upload
+        </Link>
+      </div>
       {carriers.isLoading || saved.isLoading || (!id && defaults.isLoading) ? (
         <p role="status">Loading order…</p>
       ) : carriers.error || saved.error || (!id && defaults.error) ? (

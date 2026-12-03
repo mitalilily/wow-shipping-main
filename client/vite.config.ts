@@ -40,10 +40,23 @@ export default defineConfig(({ mode }) => {
     server: {
       port: devPort,
       strictPort: false,
-      proxy: apiOrigin ? {
-        "/api": { target: apiOrigin, changeOrigin: true },
-        "/socket.io": { target: apiOrigin, changeOrigin: true, ws: true },
-      } : undefined,
+      proxy: apiOrigin
+        ? {
+            "/api": {
+              target: apiOrigin,
+              changeOrigin: true,
+              // The Vite server is the local same-origin API gateway. Its upstream
+              // request is server-to-server; keep localhost's Origin out of the
+              // production API's browser-origin allowlist check.
+              configure(proxy) {
+                proxy.on("proxyReq", (request) =>
+                  request.removeHeader("origin"),
+                );
+              },
+            },
+            "/socket.io": { target: apiOrigin, changeOrigin: true, ws: true },
+          }
+        : undefined,
     },
   };
 });

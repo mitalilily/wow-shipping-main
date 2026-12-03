@@ -23,6 +23,7 @@ import {
   importNormalizedOrder,
 } from "./stores/index.js";
 import { providerDiscountForOrder } from "../utils/bookingAmounts.js";
+import { requireLiveCourierBooking } from "./liveBookingGate.js";
 import { debitWalletOrCredit } from "./creditBilling.js";
 import {
   claimBookingAttempt,
@@ -262,6 +263,7 @@ async function refreshShopifyDraft(draftId: string, userId: string) {
 // ── Main ──
 
 export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
+  requireLiveCourierBooking();
   validateBookingInput(input);
   const start = Date.now();
   logger.info(`${TAG} Starting order creation — ${input.orderId} (courier: ${input.courierId})`);

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { AppError } from "../utils/AppError.js";
 import { rows, sealInternational } from "./international.js";
+import type { pickupAddresses } from "../db/schema.js";
 
 export type DemoWorkspace = ReturnType<typeof freshDemoWorkspace>;
 const cities = [
@@ -22,6 +23,13 @@ export function freshDemoWorkspace() {
     email: "customer@example.invalid",
     phone: "9999999999",
     address: "24 Sample Avenue",
+    landmark: "",
+    billingSame: true,
+    billingName: "Alex Demo",
+    billingAddress: "24 Sample Avenue",
+    reference: "",
+    pickupId: "",
+    pickup: undefined as typeof pickupAddresses.$inferSelect | undefined,
     city: cities[i % 6],
     pincode: ["400001", "560001", "110001", "500001", "411001", "600001"][
       i % 6
@@ -100,6 +108,7 @@ export function freshDemoWorkspace() {
     ],
     profile: {
       businessName: "WOW Demo Studio",
+      brandName: "WOW Demo Studio",
       name: "Client Demo",
       firstName: "Client",
       lastName: "Demo",
@@ -126,12 +135,20 @@ export function freshDemoWorkspace() {
       status: "approved",
       accountType: "Current",
     },
+    settings: {} as Record<string, any>,
     preferences: {
       format: "4x6",
       showLogo: true,
       showPrice: true,
       showPhone: true,
       showSku: true,
+      showShipperPhone: false,
+      showShipperAddress: true,
+      hideProduct: false,
+      hideSku: false,
+      hideConsigneePhone: false,
+      showSupport: true,
+      invoice: {},
     },
     tickets: [
       {

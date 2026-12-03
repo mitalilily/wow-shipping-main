@@ -8,15 +8,20 @@ interface SidebarNavGroupProps {
   onItemClick?: () => void;
 }
 
-export function SidebarNavGroup({ label, items, collapsed, onItemClick }: SidebarNavGroupProps) {
+export function SidebarNavGroup({
+  label,
+  items,
+  collapsed,
+  onItemClick,
+}: SidebarNavGroupProps) {
   return (
-    <div className={collapsed ? "" : "py-2"}>
+    <div className="seller-nav-group">
       {!collapsed && label && (
         <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[color:var(--sidebar-section)] select-none">
           {label}
         </p>
       )}
-      <div className="space-y-0.5">
+      <div className="seller-nav-items">
         {items.map((item) => (
           <SidebarNavItem
             key={item.href}

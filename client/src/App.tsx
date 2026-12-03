@@ -42,11 +42,9 @@ import { WalletPage } from "./pages/WalletPage";
 import { NdrPage } from "./pages/NdrPage";
 import { RtoPage } from "./pages/RtoPage";
 import { CodRemittancePage } from "./pages/CodRemittancePage";
-import { BillingInvoicesPage } from "./pages/BillingInvoicesPage";
 import { RateCardPage } from "./pages/tools/RateCardPage";
 import { RateCalculatorPage as SellerRateCalculatorPage } from "./pages/tools/RateCalculatorPage";
 import { OrderTrackingPage } from "./pages/tools/OrderTrackingPage";
-import { ReportsPage } from "./pages/ReportsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import NotificationPreferencesPage from "./pages/settings/notifications";
 import { SupportListPage } from "./pages/support/SupportListPage";
@@ -59,8 +57,12 @@ import { ApiDocsPage } from "./pages/ApiDocsPage";
 import { InternationalOrderPage } from "./pages/international/InternationalOrderPage";
 import { InternationalOrdersPage } from "./pages/international/InternationalOrdersPage";
 import { InternationalSettingsPage } from "./pages/international/InternationalSettingsPage";
-import { InternationalRateCalculatorPage, InternationalTrackingPage } from "./pages/international/InternationalToolsPage";
+import {
+  InternationalRateCalculatorPage,
+  InternationalTrackingPage,
+} from "./pages/international/InternationalToolsPage";
 import { DemoPage } from "./pages/DemoPage";
+import { OperationsToolsPage } from "./pages/tools/OperationsToolsPage";
 function App() {
   return (
     <Routes>
@@ -83,14 +85,29 @@ function App() {
       {/* Public resources and company pages */}
       <Route path="/" element={<AppLayout />}>
         <Route path="platform" element={<PlatformPage />} />
-        <Route path="integrations/sales-channels" element={<SalesChannelsPage />} />
-        <Route path="integrations/courier-partners" element={<CourierPartnersPage />} />
-        <Route path="resources/rate-calculator" element={<RateCalculatorPage />} />
-        <Route path="resources/weight-estimator" element={<WeightEstimatorPage />} />
+        <Route
+          path="integrations/sales-channels"
+          element={<SalesChannelsPage />}
+        />
+        <Route
+          path="integrations/courier-partners"
+          element={<CourierPartnersPage />}
+        />
+        <Route
+          path="resources/rate-calculator"
+          element={<RateCalculatorPage />}
+        />
+        <Route
+          path="resources/weight-estimator"
+          element={<WeightEstimatorPage />}
+        />
         <Route path="track" element={<TrackShipmentPage />} />
         {/* Public on purpose — sellers read it with their store admin open, and
             support pastes the link into tickets. */}
-        <Route path="guides/connect-store" element={<ConnectStoreGuidePage />} />
+        <Route
+          path="guides/connect-store"
+          element={<ConnectStoreGuidePage />}
+        />
         <Route path="blogs" element={<BlogsPage />} />
         <Route path="blogs/:slug" element={<BlogDetailPage />} />
         {/* Company + Legal footer pages */}
@@ -122,60 +139,157 @@ function App() {
           none of it. Keyed, each is its own page and starts from its own URL.
         */}
         <Route path="/orders" element={<OrdersPage key="all" />} />
-        <Route path="/orders/draft" element={<OrdersPage key="draft" type="draft" />} />
-        <Route path="/orders/b2b" element={<OrdersPage key="b2b" type="b2b" />} />
-        <Route path="/orders/b2c" element={<OrdersPage key="b2c" type="b2c" />} />
-        <Route path="/international/orders" element={<InternationalOrdersPage />} />
-        <Route path="/international/orders/create" element={<InternationalOrderPage />} />
-        <Route path="/international/orders/:id" element={<InternationalOrderPage />} />
-        <Route path="/settings/international/:section" element={<InternationalSettingsPage />} />
-        <Route path="/settings/international" element={<Navigate to="/settings/international/kyc" replace />} />
-        <Route path="/tools/international-rate-calculator" element={<InternationalRateCalculatorPage />} />
-        <Route path="/tools/international-tracking" element={<InternationalTrackingPage />} />
+        <Route
+          path="/orders/draft"
+          element={<OrdersPage key="draft" type="draft" />}
+        />
+        <Route
+          path="/orders/b2b"
+          element={<OrdersPage key="b2b" type="b2b" />}
+        />
+        <Route
+          path="/orders/b2c"
+          element={<OrdersPage key="b2c" type="b2c" />}
+        />
+        <Route
+          path="/international/orders"
+          element={<InternationalOrdersPage />}
+        />
+        <Route
+          path="/international/orders/create"
+          element={<InternationalOrderPage />}
+        />
+        <Route
+          path="/international/orders/:id"
+          element={<InternationalOrderPage />}
+        />
+        <Route
+          path="/settings/international/:section"
+          element={<InternationalSettingsPage />}
+        />
+        <Route
+          path="/settings/international"
+          element={<Navigate to="/settings/international/kyc" replace />}
+        />
+        <Route
+          path="/tools/international-rate-calculator"
+          element={<InternationalRateCalculatorPage />}
+        />
+        <Route
+          path="/tools/international-tracking"
+          element={<InternationalTrackingPage />}
+        />
         <Route path="/orders/create" element={<CreateOrderPage />} />
-        <Route path="/orders/:id/edit" element={<Navigate to="/orders" replace />} />
+        <Route
+          path="/orders/:id/edit"
+          element={<Navigate to="/orders" replace />}
+        />
         <Route path="/orders/ship-drafts" element={<ShipDraftsPage />} />
         <Route path="/orders/b2c/bulk-upload" element={<BulkB2CPage />} />
         <Route path="/orders/b2b/bulk-upload" element={<BulkB2BPage />} />
-        <Route path="/orders/bulk-upload" element={<Navigate to="/orders/b2c/bulk-upload" replace />} />
+        <Route
+          path="/orders/bulk-upload"
+          element={<Navigate to="/orders/b2c/bulk-upload" replace />}
+        />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
         <Route path="/operations" element={<ComingSoon title="Operations" />} />
         <Route path="/operations/ndr" element={<NdrPage />} />
         <Route path="/operations/rto" element={<RtoPage />} />
         <Route path="/wallet" element={<WalletPage />} />
         <Route path="/cod-remittance" element={<CodRemittancePage />} />
-        <Route path="/weight-management" element={<Navigate to="/weight-discrepancies" replace />} />
-        <Route path="/weight-discrepancies" element={<WeightDiscrepanciesPage />} />
+        <Route
+          path="/weight-management"
+          element={<Navigate to="/weight-discrepancies" replace />}
+        />
+        <Route
+          path="/weight-discrepancies"
+          element={<WeightDiscrepanciesPage />}
+        />
         <Route path="/weight-freezes" element={<WeightFreezesPage />} />
-        <Route path="/billings" element={<BillingInvoicesPage />} />
-        <Route path="/reconciliation" element={<ComingSoon title="Reconciliation" />} />
-        <Route path="/tools" element={<Navigate to="/tools/rate-card" replace />} />
+        <Route path="/billings" element={<Navigate to="/home" replace />} />
+        <Route
+          path="/reconciliation"
+          element={<ComingSoon title="Reconciliation" />}
+        />
+        <Route
+          path="/tools"
+          element={<Navigate to="/tools/rate-card" replace />}
+        />
         <Route path="/tools/rate-card" element={<RateCardPage />} />
-        <Route path="/tools/rate-calculator" element={<SellerRateCalculatorPage />} />
+        <Route
+          path="/tools/rate-calculator"
+          element={<SellerRateCalculatorPage />}
+        />
         <Route path="/tools/order-tracking" element={<OrderTrackingPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/reports" element={<Navigate to="/home" replace />} />
+        <Route
+          path="/tools/pincode-zone-mapping"
+          element={<Navigate to="/home" replace />}
+        />
+        <Route
+          path="/tools/bulk-action"
+          element={<Navigate to="/home" replace />}
+        />
+        <Route path="/tools/activity-logs" element={<OperationsToolsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route
+          path="/settings/:section"
+          element={<Navigate to="/settings" replace />}
+        />
         {/* Channels — the canonical home for store connections. The two
             /settings/* paths below stay live: old links, the Shopify OAuth
             return trip and the app-launch URL all still point at them. */}
         <Route path="/channels" element={<IntegrationsPage />} />
-        <Route path="/settings/pickup-addresses" element={<PickupAddressesPage />} />
-        <Route path="/settings/label-configuration" element={<LabelConfigurationPage />} />
+        <Route
+          path="/settings/pickup-addresses"
+          element={<PickupAddressesPage />}
+        />
+        <Route
+          path="/settings/label-configuration"
+          element={<LabelConfigurationPage />}
+        />
         <Route path="/settings/kyc" element={<KycPage />} />
-        <Route path="/settings/company-profile" element={<CompanyProfilePage />} />
+        <Route
+          path="/settings/company-profile"
+          element={<CompanyProfilePage />}
+        />
         <Route path="/settings/bank-details" element={<BankDetailsPage />} />
-        <Route path="/settings/billing-preferences" element={<BillingPreferencesPage />} />
-        <Route path="/settings/change-password" element={<ChangePasswordPage />} />
-        <Route path="/settings/user-management" element={<UserManagementPage />} />
-        <Route path="/settings/invoice-preferences" element={<ComingSoon title="Invoice Preferences" />} />
+        <Route
+          path="/settings/billing-preferences"
+          element={<BillingPreferencesPage />}
+        />
+        <Route
+          path="/settings/change-password"
+          element={<ChangePasswordPage />}
+        />
+        <Route
+          path="/settings/user-management"
+          element={<UserManagementPage />}
+        />
+        <Route
+          path="/settings/invoice-preferences"
+          element={<ComingSoon title="Invoice Preferences" />}
+        />
         <Route path="/settings/integrations" element={<IntegrationsPage />} />
         <Route path="/settings/webhooks" element={<WebhooksPage />} />
         {/* Legacy label for the same thing — keep the old link working. */}
-        <Route path="/settings/manage-channels" element={<IntegrationsPage />} />
-        <Route path="/settings/courier-priority" element={<CourierPriorityPage />} />
-        <Route path="/settings/api-integration" element={<ComingSoon title="API Integration" />} />
+        <Route
+          path="/settings/manage-channels"
+          element={<IntegrationsPage />}
+        />
+        <Route
+          path="/settings/courier-priority"
+          element={<CourierPriorityPage />}
+        />
+        <Route
+          path="/settings/api-integration"
+          element={<ComingSoon title="API Integration" />}
+        />
         <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/settings/notifications" element={<NotificationPreferencesPage />} />
+        <Route
+          path="/settings/notifications"
+          element={<NotificationPreferencesPage />}
+        />
         <Route path="/support" element={<SupportListPage />} />
         <Route path="/support/:id" element={<SupportDetailPage />} />
       </Route>

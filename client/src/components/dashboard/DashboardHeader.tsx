@@ -1,366 +1,326 @@
-import { useState, useRef, useEffect, useCallback } from "react";
-import { useLocation, Link, useNavigate } from "react-router-dom";
+import { useState, useEffect, useRef } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Dropdown, Modal } from "antd";
 import {
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Wallet,
   Search,
+  Wallet,
+  PlusCircle,
+  RefreshCw,
+  HelpCircle,
+  Zap,
+  Grid3X3,
+  UserRound,
+  ChevronDown,
+  Menu,
+  Mic,
   X,
-  ArrowRight,
-  Loader2,
-  Headphones,
+  Package,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
-import { NotificationBell } from "@/components/common/NotificationBell";
-import { getActiveLabel } from "./sidebarConfig";
 import { useWalletBalance } from "@/queries/useWallet";
-import { formatCurrency, formatKeyword } from "@/lib/utils";
 import { api } from "@/lib/api";
-
-interface DashboardHeaderProps {
-  onMobileMenuOpen: () => void;
-  sidebarCollapsed: boolean;
-  onToggleSidebar: () => void;
-}
-
-interface SearchResult {
-  id: string;
-  orderId: string;
-  awb: string;
-  status: string;
-  courierName: string | null;
-  city?: string;
-}
-
-const STATUS_DOT: Record<string, string> = {
-  delivered: "#10B981",
-  in_transit: "#0EA5E9",
-  shipped: "#6366F1",
-  out_for_delivery: "#F59E0B",
-  ndr: "#EF4444",
-  rto_initiated: "#F97316",
-  rto_in_transit: "#F97316",
-  created: "#6B7280",
-  processing: "#3B82F6",
-  booked: "#8B5CF6",
-  pickup_initiated: "#8B5CF6",
-};
 
 export function DashboardHeader({
   onMobileMenuOpen,
   sidebarCollapsed,
   onToggleSidebar,
-}: DashboardHeaderProps) {
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const pageTitle = getActiveLabel(pathname);
-  const referenceHeader = pathname !== "/home" && pathname !== "/analytics";
-  const { data: walletData } = useWalletBalance();
-
-  const initials = user?.name
-    ? user.name
-        .split(" ")
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2)
-    : "U";
-
-  // ── Search state ──
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(-1);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
-
+}: {
+  onMobileMenuOpen: () => void;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
+}) {
+  const { user, logout } = useAuth(),
+    navigate = useNavigate(),
+    location = useLocation(),
+    wallet = useWalletBalance();
+  const [open, setOpen] = useState(false),
+    [query, setQuery] = useState(""),
+    [rows, setRows] = useState<any[]>([]),
+    [busy, setBusy] = useState(false),
+    [index, setIndex] = useState(-1);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const previousKey = useRef({ key: "", time: 0 });
+  const input = useRef<HTMLInputElement>(null),
+    box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (searchOpen) setTimeout(() => inputRef.current?.focus(), 100);
-    else {
-      setQuery("");
-      setResults([]);
-      setSelectedIdx(-1);
-    }
-  }, [searchOpen]);
-
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      )
-        setSearchOpen(false);
-    };
-    if (searchOpen) document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [searchOpen]);
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
-        setSearchOpen((p) => !p);
+        setOpen((v) => !v);
       }
-      if (e.key === "Escape") setSearchOpen(false);
+      if (e.key === "Escape") setOpen(false);
+      if (
+        !/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName) &&
+        !e.ctrlKey &&
+        !e.metaKey
+      ) {
+        const sequence = previousKey.current.key + e.key.toLowerCase();
+        if (Date.now() - previousKey.current.time < 800) {
+          const routes: Record<string, string> = {
+            gd: "/analytics",
+            go: "/orders",
+            ao: "/orders/create",
+            gc: "/tools/rate-calculator",
+          };
+          if (routes[sequence]) {
+            e.preventDefault();
+            navigate(routes[sequence]);
+          }
+        }
+        previousKey.current = { key: e.key.toLowerCase(), time: Date.now() };
+      }
     };
-    document.addEventListener("keydown", handleKey);
-    return () => document.removeEventListener("keydown", handleKey);
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [navigate]);
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname]);
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node))
+        setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
   }, []);
-
-  const doSearch = useCallback(async (q: string) => {
-    if (q.length < 2) {
-      setResults([]);
-      setSearching(false);
+  useEffect(() => {
+    let current = true;
+    setIndex(-1);
+    if (query.length < 2) {
+      setRows([]);
       return;
     }
-    setSearching(true);
-    try {
-      const { data } = await api.get("/orders", {
-        params: { search: q, limit: 5 },
-      });
-      setResults(
-        (data.orders ?? []).map((o: any) => ({
-          id: o.id,
-          orderId: o.orderId,
-          awb: o.awb,
-          status: o.status,
-          courierName: o.courierName,
-          city: o.deliveryAddress?.city,
-        })),
-      );
-    } catch {
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }, []);
-
-  // Drafts have no courier, AWB or rate yet, so they belong in the create-order
-  // wizard rather than the detail page — same routing the orders list uses.
-  const resultPath = (r: { id: string; status: string }) =>
-    r.status === "ready_to_ship"
-      ? `/orders/create?draft=${r.id}`
-      : `/orders/${r.id}`;
-
-  const onInput = (val: string) => {
-    setQuery(val);
-    setSelectedIdx(-1);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => doSearch(val), 300);
+    setBusy(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.get("/orders", {
+          params: { search: query, limit: 8 },
+        });
+        if (current) setRows(data.orders || []);
+      } catch {
+        if (current) setRows([]);
+      } finally {
+        if (current) setBusy(false);
+      }
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const go = (o: any) => {
+    navigate(
+      o.status === "ready_to_ship" && !user?.isDemo
+        ? `/orders/create?draft=${o.id}`
+        : `/orders/${o.id}`,
+    );
+    setOpen(false);
   };
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSelectedIdx((p) => Math.min(p + 1, results.length - 1));
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIdx((p) => Math.max(p - 1, -1));
-    } else if (e.key === "Enter" && selectedIdx >= 0 && results[selectedIdx]) {
-      e.preventDefault();
-      navigate(resultPath(results[selectedIdx]));
-      setSearchOpen(false);
-    }
-  };
-
+  const shortcuts = [
+    { key: "/orders/create", label: "Add an Order" },
+    { key: "/tools/rate-calculator", label: "Rate Calculator" },
+    { key: "/support", label: "Create a Ticket" },
+    { key: "/tools/order-tracking", label: "Track Shipments" },
+  ];
   return (
-    <header
-      className={`sticky top-0 z-20 h-14 bg-background-elevated border-b border-border-light flex items-center justify-between px-4 sm:px-6 shrink-0 ${referenceHeader ? "wow-seller-header" : ""}`}
-    >
-      {/* Left */}
-      <div
-        className={`flex items-center gap-1 min-w-0 shrink-0 ${searchOpen ? "hidden sm:flex" : ""}`}
+    <header className="seller-header">
+      <button
+        className="seller-mobile-menu"
+        onClick={onMobileMenuOpen}
+        aria-label="Open navigation"
       >
-        <button
-          onClick={onMobileMenuOpen}
-          className="lg:hidden p-2 -ml-2 rounded-lg hover:bg-background text-muted hover:text-foreground transition-colors"
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-        <button
-          onClick={onToggleSidebar}
-          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden lg:flex p-2 -ml-2 rounded-lg hover:bg-background text-muted hover:text-foreground transition-colors"
-        >
-          {sidebarCollapsed ? (
-            <PanelLeftOpen className="w-[18px] h-[18px]" />
-          ) : (
-            <PanelLeftClose className="w-[18px] h-[18px]" />
-          )}
-        </button>
-        <h1 className="text-sm font-semibold text-foreground ml-1 truncate">
-          {pageTitle}
-        </h1>
-      </div>
-
-      {/* Right */}
-      <div
-        className={`wow-header-actions flex items-center gap-1.5 ${searchOpen ? "flex-1 sm:flex-initial justify-end" : ""}`}
+        <Menu size={20} />
+      </button>
+      <button
+        className="seller-sidebar-toggle"
+        onClick={onToggleSidebar}
+        aria-label={
+          sidebarCollapsed ? "Pin navigation open" : "Collapse navigation"
+        }
       >
-        {/* ── Animated search bar ── */}
-        <div
-          ref={containerRef}
-          className={`wow-header-search relative flex items-center ${searchOpen ? "flex-1 sm:flex-initial" : ""}`}
-        >
-          <AnimatePresence mode="wait">
-            {!searchOpen ? (
-              <motion.button
-                key="search-icon"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                onClick={() => setSearchOpen(true)}
-                className="p-2 rounded-lg hover:bg-background text-muted hover:text-foreground transition-colors"
-                title="Search orders (⌘K)"
-              >
-                <Search className="w-[18px] h-[18px]" />
-                {referenceHeader && (
-                  <>
-                    <span className="wow-header-search-label">
-                      Search via AWB / Buyer Mobile No.
-                    </span>
-                    <kbd className="wow-header-search-label">Ctrl+K</kbd>
-                  </>
-                )}
-              </motion.button>
-            ) : (
-              <motion.div
-                key="search-bar"
-                initial={{ opacity: 0.5 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-primary/30 bg-background ring-1 ring-primary/10 overflow-hidden w-full sm:w-[280px]"
-              >
-                {searching ? (
-                  <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
-                ) : (
-                  <Search className="w-4 h-4 text-primary shrink-0" />
-                )}
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => onInput(e.target.value)}
-                  onKeyDown={onKeyDown}
-                  placeholder="Enter Pickup Address, AWB or order ID"
-                  className="flex-1 min-w-0 text-xs bg-transparent text-foreground outline-none placeholder:text-muted"
-                />
+        <Menu size={16} />
+      </button>
+      <div className="seller-global-search" ref={box}>
+        <Search size={15} />
+        <input
+          ref={input}
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
+          placeholder="Search via ‘Order ID’"
+          aria-label="Search orders"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setIndex((i) => Math.min(i + 1, rows.length - 1));
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setIndex((i) => Math.max(-1, i - 1));
+            }
+            if (e.key === "Enter" && rows[index]) go(rows[index]);
+          }}
+        />
+        <kbd>Ctrl+K</kbd>
+        <Mic size={15} />
+        {open && (
+          <div className="seller-search-results">
+            {query.length < 2 ? (
+              <p>Search by Order ID, AWB or buyer details</p>
+            ) : busy ? (
+              <p>Searching…</p>
+            ) : rows.length ? (
+              rows.map((o, i) => (
                 <button
-                  onClick={() => setSearchOpen(false)}
-                  className="p-0.5 text-muted hover:text-foreground shrink-0"
+                  key={o.id}
+                  className={index === i ? "active" : ""}
+                  onClick={() => go(o)}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <Package size={17} />
+                  <span>
+                    <strong>{o.orderId}</strong>
+                    <small>
+                      {o.awb || "Awaiting courier"} ·{" "}
+                      {o.status?.replaceAll("_", " ")}
+                    </small>
+                  </span>
                 </button>
-              </motion.div>
+              ))
+            ) : (
+              <p>No matching orders</p>
             )}
-          </AnimatePresence>
-
-          {/* Results dropdown */}
-          <AnimatePresence>
-            {searchOpen && query.length >= 2 && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.15 }}
-                className="fixed sm:absolute left-2 right-2 sm:left-auto sm:right-0 top-14 sm:top-full sm:mt-1.5 sm:w-[340px] bg-background-elevated border border-border-light rounded-xl shadow-lg z-30 overflow-hidden"
-              >
-                {results.length > 0 ? (
-                  <div className="py-1 max-h-[300px] overflow-y-auto">
-                    {results.map((r, idx) => (
-                      <Link
-                        key={r.id}
-                        to={resultPath(r)}
-                        onClick={() => setSearchOpen(false)}
-                        className={`flex items-center gap-3 px-3 py-2.5 no-underline transition-colors ${idx === selectedIdx ? "bg-primary/[0.06]" : "hover:bg-primary/[0.04]"}`}
-                      >
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: STATUS_DOT[r.status] ?? "#6B7280",
-                          }}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-medium text-foreground">
-                              {r.orderId}
-                            </span>
-                            <span className="text-[10px] text-muted">
-                              {r.awb}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-muted mt-0.5">
-                            {r.courierName || "—"} &middot; {r.city ?? "—"}{" "}
-                            &middot; {formatKeyword(r.status)}
-                          </p>
-                        </div>
-                        <ArrowRight className="w-3.5 h-3.5 text-muted shrink-0" />
-                      </Link>
-                    ))}
-                  </div>
-                ) : searching ? (
-                  <div className="flex items-center justify-center py-6">
-                    <Loader2 className="w-4 h-4 text-muted animate-spin" />
-                  </div>
-                ) : (
-                  <div className="py-6 text-center">
-                    <p className="text-xs text-muted">
-                      No results for &ldquo;{query}&rdquo;
-                    </p>
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        <div
-          className={`items-center gap-1.5 ${searchOpen ? "hidden sm:flex" : "flex"}`}
-        >
-          {/* Wallet */}
-          <Link
-            to="/wallet"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-background border border-border-light mr-0.5 hover:border-primary/30 hover:bg-primary/[0.03] transition-all no-underline"
-          >
-            <Wallet className="w-3.5 h-3.5 text-accent" />
-            {user?.isDemo && (
-              <span className="text-[9px] text-muted">Sample credits</span>
-            )}
-            <span className="text-xs font-semibold text-foreground">
-              {walletData ? formatCurrency(walletData.balance) : "—"}
-            </span>
-          </Link>
-
-          <Link
-            to="/support"
-            title="Help & Support"
-            className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-1.5 rounded-lg sm:bg-background sm:border sm:border-border-light hover:bg-background sm:hover:border-primary/40 sm:hover:bg-primary/[0.04] text-muted hover:text-foreground transition-all no-underline"
-          >
-            <Headphones className="w-[18px] h-[18px] sm:w-3.5 sm:h-3.5 sm:text-primary" />
-            <span className="hidden sm:inline text-xs font-semibold text-foreground">
-              Support
-            </span>
-          </Link>
-
-          <ThemeToggle />
-
-          <NotificationBell />
-
-          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-            <span className="text-xs font-semibold text-primary">
-              {initials}
-            </span>
+            <button
+              className="seller-search-close"
+              onClick={() => setOpen(false)}
+            >
+              <X size={13} />
+              Close search
+            </button>
           </div>
-        </div>
+        )}
       </div>
+      <div className="seller-header-right">
+        <Link className="seller-success-score" to="/home">
+          <span>{user?.isDemo ? "3/7" : "2/7"}</span>Business Success Score
+        </Link>
+        <Link
+          className="seller-header-wallet"
+          to="/wallet"
+          title={user?.isDemo ? "Virtual sample credits" : "Wallet"}
+        >
+          <Wallet size={17} />
+          <strong>
+            {wallet.data
+              ? `₹${Number(wallet.data.balance).toLocaleString("en-IN")}`
+              : "₹0"}
+          </strong>
+          <PlusCircle size={17} />
+          {user?.isDemo && <small>DEMO</small>}
+        </Link>
+        <button
+          className="seller-icon-button"
+          aria-label="Refresh wallet"
+          onClick={() => wallet.refetch()}
+        >
+          <RefreshCw size={17} />
+        </button>
+        <Link className="seller-header-help" to="/support">
+          <HelpCircle size={17} />
+          <span>Need Help</span>
+        </Link>
+        <Dropdown
+          trigger={["click"]}
+          menu={{ items: shortcuts, onClick: ({ key }) => navigate(key) }}
+        >
+          <button className="seller-icon-button" aria-label="Quick actions">
+            <Zap size={18} />
+          </button>
+        </Dropdown>
+        <Dropdown
+          trigger={["click"]}
+          menu={{
+            items: [
+              { key: "/orders", label: "Orders" },
+              { key: "/analytics", label: "Dashboard" },
+              {
+                key: "/tools/rate-calculator",
+                label: "Shipping Rate Calculator",
+              },
+            ],
+            onClick: ({ key }) => navigate(key),
+          }}
+        >
+          <button className="seller-products">
+            ALL PRODUCTS
+            <Grid3X3 size={13} />
+          </button>
+        </Dropdown>
+        <Dropdown
+          trigger={["click"]}
+          menu={{
+            items: [
+              {
+                key: "name",
+                label: user?.name || "WOW Seller",
+                disabled: true,
+              },
+              { key: "/settings/company-profile", label: "Company Details" },
+              { key: "/settings", label: "Settings" },
+              { key: "/notifications", label: "Notifications" },
+              { key: "/terms", label: "Terms & Conditions" },
+              { key: "shortcuts", label: "Keyboard Shortcuts" },
+              ...(user?.isDemo
+                ? [{ key: "/orders?resetSamples=true", label: "Reset Samples" }]
+                : []),
+              { key: "logout", label: "Logout" },
+            ],
+            onClick: async ({ key }) => {
+              if (key === "logout") {
+                await logout();
+                navigate("/signup");
+              } else if (key === "shortcuts") setShortcutsOpen(true);
+              else navigate(key);
+            },
+          }}
+        >
+          <button className="seller-profile" aria-label="User profile">
+            <UserRound size={19} />
+            <ChevronDown size={13} />
+          </button>
+        </Dropdown>
+      </div>
+      <Modal
+        title="Keyboard Shortcuts"
+        open={shortcutsOpen}
+        onCancel={() => setShortcutsOpen(false)}
+        footer={null}
+      >
+        <table className="seller-shortcut-table">
+          <tbody>
+            {[
+              ["Search Orders", "Ctrl + K"],
+              ["Dashboard", "G + D"],
+              ["Orders", "G + O"],
+              ["Add Order", "A + O"],
+              ["Rate Calculator", "G + C"],
+            ].map(([name, key]) => (
+              <tr key={name}>
+                <td>{name}</td>
+                <td>
+                  <kbd>{key}</kbd>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Modal>
     </header>
   );
 }

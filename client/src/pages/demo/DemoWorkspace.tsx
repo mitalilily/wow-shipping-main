@@ -15,7 +15,32 @@ import {
   MessageSquare,
 } from "lucide-react";
 import "./demo-workspace.css";
-
+import {
+  DemoPageControls,
+  initialView,
+  stageMatches,
+  type ViewFilters,
+} from "./DemoPageControls";
+import {
+  SellerSelect,
+  dateBounds,
+} from "@/components/dashboard/SellerControls";
+import { DemoOrderForm } from "./DemoOrderForm";
+import { DemoBulkOrder } from "./DemoBulkOrder";
+import { DemoRateCard } from "./DemoRateCard";
+import { DemoCalculator } from "./DemoCalculator";
+import { DemoCompanyProfile } from "./DemoCompanyProfile";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
+import { supportCategories } from "./supportCategories";
+import { settingsCategory } from "@/pages/settings/sellerSettingsGroups";
+import { DemoLabelPreferences } from "./DemoLabelPreferences";
+import { DemoInvoicePreferences } from "./DemoInvoicePreferences";
+import { DemoSettingsExtras, hasDemoSettings } from "./DemoSettingsExtras";
+import { OperationsToolsPage } from "@/pages/tools/OperationsToolsPage";
+import { DemoPickupAddresses } from "./DemoPickupAddresses";
+import { DemoManageUsers } from "./DemoManageUsers";
+import { DemoCourierSettings } from "./DemoCourierSettings";
+import { DemoAccountSettings } from "./DemoAccountSettings";
 const money = (n: number) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -67,39 +92,88 @@ function Table({
   columns,
   items,
   empty = "No results. Try another search or add a sample record.",
+  paginate = true,
 }: {
-  columns: { name: string; cell: (item: any) => ReactNode }[];
+  columns: { name: ReactNode; cell: (item: any) => ReactNode }[];
   items: any[];
   empty?: string;
+  paginate?: boolean;
 }) {
+  const [current, setCurrent] = useState(1),
+    [size, setSize] = useState(15);
+  useEffect(() => {
+    setCurrent(1);
+  }, [items.length]);
+  const pageItems = paginate
+    ? items.slice((current - 1) * size, current * size)
+    : items;
   return (
-    <div className="demo-table-wrap">
-      <table className="demo-table">
-        <thead>
-          <tr>
-            {columns.map((c) => (
-              <th key={c.name}>{c.name}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item, i) => (
-            <tr key={item.id || i}>
-              {columns.map((c) => (
-                <td key={c.name}>{c.cell(item)}</td>
+    <>
+      <div className="demo-table-wrap">
+        <table className="demo-table">
+          <thead>
+            <tr>
+              {columns.map((c, i) => (
+                <th key={i}>{c.name}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {!items.length && (
-        <div className="demo-empty">
-          <Package />
-          <h3>Nothing here yet</h3>
-          <p>{empty}</p>
+          </thead>
+          <tbody>
+            {pageItems.map((item, i) => (
+              <tr key={item.id || i}>
+                {columns.map((c, i) => (
+                  <td key={i}>{c.cell(item)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!items.length && (
+          <div className="demo-empty">
+            <Package />
+            <h3>Nothing here yet</h3>
+            <p>{empty}</p>
+          </div>
+        )}
+      </div>
+      {paginate && (
+        <div className="demo-pagination">
+          <span>
+            Items per page:{" "}
+            <select
+              aria-label="Items per page"
+              value={size}
+              onChange={(e) => {
+                setSize(Number(e.target.value));
+                setCurrent(1);
+              }}
+            >
+              {[15, 30, 50].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>{" "}
+            · {items.length} records
+          </span>
+          <button
+            className="seller-button"
+            disabled={current === 1}
+            onClick={() => setCurrent((p) => p - 1)}
+          >
+            Previous
+          </button>
+          <span>
+            {current} / {Math.max(1, Math.ceil(items.length / size))}
+          </span>
+          <button
+            className="seller-button"
+            disabled={current * size >= items.length}
+            onClick={() => setCurrent((p) => p + 1)}
+          >
+            Next
+          </button>
         </div>
       )}
-    </div>
+    </>
   );
 }
 function Modal({
@@ -177,16 +251,43 @@ const blankOrder = {
   paymentMode: "Prepaid",
   courier: "Delhivery",
 };
-
 export function DemoWorkspace() {
   const { pathname, search } = useLocation(),
     navigate = useNavigate(),
     qc = useQueryClient();
   const [term, setTerm] = useState(""),
+    [bulkNdr, setBulkNdr] = useState(""),
     [filter, setFilter] = useState("all"),
     [page, setPage] = useState(1),
     [notice, setNotice] = useState(""),
     [modal, setModal] = useState("");
+  const [view, setView] = useState<ViewFilters>({
+    ...initialView,
+    stage:
+      new URLSearchParams(search).get("stage") ||
+      (pathname.includes("/ndr")
+        ? "Unsuccessful Deliveries"
+        : pathname.includes("discrepanc")
+          ? "New Discrepancies"
+          : pathname.includes("freeze")
+            ? "Suggested Weight Freeze"
+            : pathname === "/wallet"
+              ? "Recharge History"
+              : pathname === "/billings"
+                ? "Invoices"
+                : pathname === "/cod-remittance"
+                  ? "COD Remitted"
+                  : pathname.startsWith("/support")
+                    ? "Open"
+                    : pathname === "/reports"
+                      ? "Download Reports"
+                      : pathname.startsWith("/orders")
+                        ? "New"
+                        : "All"),
+  });
+  const [pageSize, setPageSize] = useState(15),
+    [selected, setSelected] = useState<string[]>([]),
+    [subtab, setSubtab] = useState("New");
   const query = useQuery({
     queryKey: ["demo-workspace"],
     queryFn: async () => (await api.get("/demo/workspace")).data,
@@ -224,7 +325,9 @@ export function DemoWorkspace() {
     [credit, setCredit] = useState(5000),
     [ticket, setTicket] = useState({
       subject: "",
-      category: "Pickup",
+      category: "Select category",
+      subcategory: "Select subcategory",
+      awbs: "",
       message: "",
     }),
     [reply, setReply] = useState("");
@@ -232,16 +335,6 @@ export function DemoWorkspace() {
       new URLSearchParams(search).get("awb") || "",
     ),
     [trackingResult, setTrackingResult] = useState<any>(null);
-  const [calculator, setCalculator] = useState({
-      pickup: "110001",
-      destination: "400001",
-      weight: 0.5,
-      length: 20,
-      breadth: 15,
-      height: 10,
-      paymentMode: "Prepaid",
-    }),
-    [quotes, setQuotes] = useState<any[] | null>(null);
   const [profile, setProfile] = useState<any>({}),
     [bank, setBank] = useState<any>({}),
     [preferences, setPreferences] = useState<any>({}),
@@ -251,6 +344,10 @@ export function DemoWorkspace() {
       weight: 0.5,
     });
   useEffect(() => {
+    const stage = new URLSearchParams(search).get("stage");
+    if (new URLSearchParams(search).get("resetSamples") === "true")
+      setModal("reset");
+    if (stage) setView((v) => ({ ...v, stage }));
     setTerm("");
     setFilter("all");
     setPage(1);
@@ -286,9 +383,45 @@ export function DemoWorkspace() {
         <Btn onClick={() => query.refetch()}>Retry</Btn>
       </div>
     );
+  if (!initialized.current)
+    return (
+      <div className="demo-loading" role="status">
+        Loading your saved sample settings…
+      </div>
+    );
   const orders: any[] = state.orders;
+  const [dateFrom, dateTo] = dateBounds(view.period, view.custom);
+  const updateView = (v: ViewFilters) => {
+    setView(v);
+    setPage(1);
+    setSelected([]);
+  };
+  const visibleRecords = (list: any[]) =>
+    list.filter((item) => {
+      const d = String(item.createdAt || item.date || "").slice(0, 10);
+      return (
+        stageMatches(view.stage, item) &&
+        view.shipmentType !== "International" &&
+        (!d ||
+          view.stage === "Upcoming COD" ||
+          (d >= dateFrom && d <= dateTo)) &&
+        (view.courier === "All Couriers" ||
+          !item.courier ||
+          item.courier === view.courier) &&
+        (view.payment === "Payment Mode" ||
+          view.payment === "Sample Credits" ||
+          !item.paymentMode ||
+          item.paymentMode === view.payment) &&
+        (view.status === "All Statuses" ||
+          (view.status === "successful" && !!item.type) ||
+          item.status === view.status ||
+          item.type === view.status) &&
+        (!term ||
+          JSON.stringify(item).toLowerCase().includes(term.toLowerCase()))
+      );
+    });
   const filtered = (list: any[]) =>
-    list.filter(
+    visibleRecords(list).filter(
       (item) =>
         (filter === "all" || item.status === filter) &&
         (!term ||
@@ -297,17 +430,17 @@ export function DemoWorkspace() {
   const title = pathname.startsWith("/orders")
     ? "Orders"
     : pathname.includes("ndr")
-      ? "Non-Delivery Reports"
+      ? "NDR"
       : pathname.includes("discrepanc")
         ? "Weight Discrepancies"
         : pathname.includes("freeze")
           ? "Weight Freeze"
           : pathname === "/wallet"
-            ? "Wallet"
+            ? "Wallet Transactions"
             : pathname === "/cod-remittance"
               ? "COD Remittance"
               : pathname === "/billings"
-                ? "Billing"
+                ? "Bills"
                 : pathname === "/reports"
                   ? "Reports"
                   : pathname.startsWith("/support")
@@ -321,51 +454,6 @@ export function DemoWorkspace() {
                           : pathname.startsWith("/settings")
                             ? "Settings"
                             : "Shipping Tools";
-  const toolbar = (statuses: string[] = []) => (
-    <div className="demo-toolbar">
-      <label className="demo-search">
-        <Search size={16} />
-        <input
-          aria-label="Search sample records"
-          placeholder="Search orders, AWB, customer…"
-          value={term}
-          onChange={(e) => {
-            setTerm(e.target.value);
-            setPage(1);
-          }}
-        />
-      </label>
-      {statuses.length > 0 && (
-        <select
-          aria-label="Filter by status"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="all">All statuses</option>
-          {statuses.map((s) => (
-            <option key={s} value={s}>
-              {label(s)}
-            </option>
-          ))}
-        </select>
-      )}
-      <Btn
-        secondary
-        onClick={() =>
-          csv(
-            `wow-demo-${title.toLowerCase().replace(/\W/g, "-")}.csv`,
-            filtered(orders),
-          )
-        }
-      >
-        <Download size={14} />
-        Export Orders
-      </Btn>
-    </div>
-  );
   const downloadDoc = async (id: string, kind: string) => {
     try {
       const { data } = await api.get(
@@ -384,7 +472,38 @@ export function DemoWorkspace() {
   };
   const orderColumns = [
     {
-      name: "Order",
+      name: (
+        <input
+          type="checkbox"
+          aria-label="Select all filtered orders"
+          checked={
+            filtered(orders).length > 0 &&
+            filtered(orders).every((o) => selected.includes(o.id))
+          }
+          onChange={(e) =>
+            setSelected(
+              e.target.checked ? filtered(orders).map((o) => o.id) : [],
+            )
+          }
+        />
+      ),
+      cell: (o: any) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${o.orderId}`}
+          checked={selected.includes(o.id)}
+          onChange={(e) =>
+            setSelected((ids) =>
+              e.target.checked
+                ? [...ids, o.id]
+                : ids.filter((id) => id !== o.id),
+            )
+          }
+        />
+      ),
+    },
+    {
+      name: "Order Details",
       cell: (o: any) => (
         <Link className="demo-order-link" to={`/orders/${o.id}`}>
           {o.orderId}
@@ -393,7 +512,7 @@ export function DemoWorkspace() {
       ),
     },
     {
-      name: "Customer",
+      name: "Customer Details",
       cell: (o: any) => (
         <>
           {o.name}
@@ -404,7 +523,18 @@ export function DemoWorkspace() {
       ),
     },
     {
-      name: "Shipment",
+      name: "Product Details",
+      cell: (o: any) => (
+        <>
+          {o.product}
+          <small>
+            SKU: {o.sku} · Qty: {o.quantity}
+          </small>
+        </>
+      ),
+    },
+    {
+      name: "Package Details",
       cell: (o: any) => (
         <>
           {o.courier}
@@ -420,6 +550,17 @@ export function DemoWorkspace() {
         <>
           {money(o.amount)}
           <small>{o.paymentMode}</small>
+        </>
+      ),
+    },
+    {
+      name: "Pickup Address",
+      cell: (o: any) => (
+        <>
+          {o.pickup?.nickname || "Demo Warehouse"}
+          <small>
+            {o.pickup?.city || "New Delhi"} · {o.pickup?.pincode || "110001"}
+          </small>
         </>
       ),
     },
@@ -451,138 +592,41 @@ export function DemoWorkspace() {
   const isCreate =
     pathname === "/orders/create" || /\/orders\/[^/]+\/edit$/.test(pathname);
   const body = () => {
+    if (/pincode-zone|bulk-action|activity-logs/.test(pathname))
+      return <OperationsToolsPage />;
+    if (pathname.includes("rate-calculator")) return <DemoCalculator />;
+    if (pathname.includes("rate-card")) return <DemoRateCard />;
+    if (pathname.includes("bulk-upload"))
+      return (
+        <DemoBulkOrder
+          template={blankOrder}
+          create={(data) => perform("order.create", undefined, data)}
+        />
+      );
+    if (pathname === "/settings") return <SettingsPage />;
     if (isCreate)
       return (
-        <form
-          className="demo-order-form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const id = pathname.match(/^\/orders\/([^/]+)\/edit$/)?.[1];
-            const r = await perform(
-              id ? "order.edit" : "order.create",
-              id,
-              form,
+        <DemoOrderForm
+          form={form}
+          setForm={setForm}
+          pending={action.isPending}
+          save={async (draft, ship) => {
+            const editId = pathname.match(/^\/orders\/([^/]+)\/edit$/)?.[1];
+            const result = await perform(
+              editId ? "order.edit" : "order.create",
+              editId,
+              {
+                ...form,
+                draft,
+              },
             );
-            if (r) navigate(`/orders/${r.result.id}`);
+            if (!result) return;
+            if (ship) {
+              setForm(result.result);
+              setModal("book");
+            } else navigate(`/orders/${result.result.id}`);
           }}
-        >
-          <div className="demo-pane-scroll">
-            <section className="demo-card">
-              <div className="demo-section-title">
-                <span>01</span>
-                <h3>Pickup & Delivery Details</h3>
-              </div>
-              <div className="wow-field-grid">
-                <Field title="Pickup address">
-                  <select>
-                    <option>Demo Warehouse · New Delhi 110001</option>
-                  </select>
-                </Field>
-                <Field title="Customer name">
-                  <input
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  />
-                </Field>
-                {[
-                  ["email", "Email"],
-                  ["phone", "Phone"],
-                  ["address", "Delivery address"],
-                  ["city", "City"],
-                  ["pincode", "Pincode"],
-                ].map(([key, text]) => (
-                  <Field key={key} title={text}>
-                    <input
-                      required={key !== "email"}
-                      value={form[key]}
-                      onChange={(e) =>
-                        setForm({ ...form, [key]: e.target.value })
-                      }
-                    />
-                  </Field>
-                ))}
-              </div>
-            </section>
-            <section className="demo-card">
-              <div className="demo-section-title">
-                <span>02</span>
-                <h3>Product & Package</h3>
-              </div>
-              <div className="wow-field-grid">
-                {[
-                  ["product", "Product name"],
-                  ["sku", "SKU"],
-                  ["quantity", "Quantity"],
-                  ["amount", "Order value (₹)"],
-                  ["weight", "Actual weight (kg)"],
-                  ["length", "Length (cm)"],
-                  ["breadth", "Breadth (cm)"],
-                  ["height", "Height (cm)"],
-                ].map(([key, text]) => (
-                  <Field key={key} title={text}>
-                    <input
-                      required
-                      type={
-                        ["product", "sku"].includes(key) ? "text" : "number"
-                      }
-                      min="0.01"
-                      step="any"
-                      value={form[key]}
-                      onChange={(e) =>
-                        setForm({ ...form, [key]: e.target.value })
-                      }
-                    />
-                  </Field>
-                ))}
-                <Field title="Payment mode">
-                  <select
-                    value={form.paymentMode}
-                    onChange={(e) =>
-                      setForm({ ...form, paymentMode: e.target.value })
-                    }
-                  >
-                    <option>Prepaid</option>
-                    <option>COD</option>
-                  </select>
-                </Field>
-                <Field title="Courier">
-                  <select
-                    value={form.courier}
-                    onChange={(e) =>
-                      setForm({ ...form, courier: e.target.value })
-                    }
-                  >
-                    <option>Delhivery</option>
-                    <option>DTDC</option>
-                    <option>Blue Dart</option>
-                  </select>
-                </Field>
-              </div>
-            </section>
-          </div>
-          <div className="demo-form-footer">
-            <Link className="wow-secondary" to="/orders">
-              Cancel
-            </Link>
-            <Btn
-              secondary
-              disabled={action.isPending || pathname.endsWith("/edit")}
-              onClick={async () => {
-                const r = await perform("order.create", undefined, {
-                  ...form,
-                  draft: true,
-                });
-                if (r) navigate("/orders");
-              }}
-            >
-              Save Draft
-            </Btn>
-            <button className="wow-primary" disabled={action.isPending}>
-              Save Order
-            </button>
-          </div>
-        </form>
+        />
       );
     if (detail)
       return (
@@ -700,28 +744,123 @@ export function DemoWorkspace() {
         </div>
       );
     if (pathname.startsWith("/orders")) {
-      const list = filtered(orders).filter((o) =>
+      const list = filtered(orders)
+        .filter(() => view.stage !== "New" || subtab === "New")
+        .filter((o) =>
           pathname.includes("/draft") ? o.status === "draft" : true,
-        ),
-        items = list.slice((page - 1) * 8, page * 8);
+        );
+      const items = list.slice((page - 1) * pageSize, page * pageSize);
       return (
         <>
-          {toolbar([
-            "draft",
-            "ready",
-            "picked_up",
-            "in_transit",
-            "out_for_delivery",
-            "delivered",
-            "ndr",
-            "cancelled",
-          ])}
-          <Table columns={orderColumns} items={items} />
+          <DemoPageControls
+            path={pathname}
+            state={state}
+            view={view}
+            setView={updateView}
+            onReset={() => updateView({ ...initialView, stage: view.stage })}
+            onRange={(custom) => updateView({ ...view, custom })}
+            beforeFilters={
+              view.stage === "New" ? (
+                <div className="seller-subtabs">
+                  {["New", "Duplicate Orders", "On Hold"].map((t) => (
+                    <button
+                      key={t}
+                      className={subtab === t ? "active" : ""}
+                      onClick={() => {
+                        setSubtab(t);
+                        setPage(1);
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              ) : undefined
+            }
+            extra={
+              <div className="demo-row-actions">
+                <button
+                  className="seller-button"
+                  aria-label="Export Orders"
+                  onClick={() => csv("WOW-demo-orders.csv", list)}
+                >
+                  <Download size={16} />
+                </button>
+                <SellerSelect
+                  label="Bulk Action"
+                  disabled={!selected.length}
+                  value="Select Bulk Action"
+                  options={[
+                    "Select Bulk Action",
+                    "Ship Orders",
+                    "Download Labels",
+                    "Export Selected",
+                  ]}
+                  onChange={async (v) => {
+                    if (!selected.length) {
+                      setNotice("Select one or more orders first.");
+                      return;
+                    }
+                    if (v === "Ship Orders") setModal("bulkbook");
+                    if (v === "Export Selected")
+                      csv(
+                        "WOW-selected-orders.csv",
+                        orders.filter((o) => selected.includes(o.id)),
+                      );
+                    if (v === "Download Labels") {
+                      const booked = orders.filter(
+                        (o) => selected.includes(o.id) && o.awb,
+                      );
+                      if (!booked.length)
+                        setNotice(
+                          "Selected orders need a demo booking before labels can be downloaded.",
+                        );
+                      if (booked.length) {
+                        try {
+                          const { data } = await api.post(
+                            "/demo/workspace/documents",
+                            {
+                              kind: "label",
+                              orderIds: booked.map((o) => o.id),
+                            },
+                            { responseType: "blob" },
+                          );
+                          const url = URL.createObjectURL(data),
+                            a = document.createElement("a");
+                          a.href = url;
+                          a.download = "WOW-DEMO-labels.pdf";
+                          a.click();
+                          setTimeout(() => URL.revokeObjectURL(url), 1000);
+                        } catch (error) {
+                          setNotice((error as Error).message);
+                        }
+                      }
+                    }
+                  }}
+                />
+              </div>
+            }
+          />
+          <p className="seller-count">
+            {list.length} Orders for {view.period}
+          </p>
+          <Table columns={orderColumns} items={items} paginate={false} />
           <div className="demo-pagination">
             <span>
-              {list.length} sample orders ·{" "}
-              {Math.min((page - 1) * 8 + 1, list.length)}–
-              {Math.min(page * 8, list.length)}
+              Items per page:{" "}
+              <select
+                aria-label="Items per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+              >
+                {[15, 30, 50].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>{" "}
+              · {list.length} orders
             </span>
             <Btn
               secondary
@@ -731,11 +870,11 @@ export function DemoWorkspace() {
               Previous
             </Btn>
             <span>
-              {page} / {Math.max(1, Math.ceil(list.length / 8))}
+              {page} / {Math.max(1, Math.ceil(list.length / pageSize))}
             </span>
             <Btn
               secondary
-              disabled={page * 8 >= list.length}
+              disabled={page * pageSize >= list.length}
               onClick={() => setPage((p) => p + 1)}
             >
               Next
@@ -747,13 +886,66 @@ export function DemoWorkspace() {
     if (pathname.includes("/ndr"))
       return (
         <>
-          {toolbar(["ndr", "out_for_delivery"])}
+          <div className="seller-ndr-notice">
+            <p>
+              Action needed: orders require seller inputs, some might require
+              urgent action.
+            </p>
+            <Btn secondary onClick={() => setModal("bulkndr")}>
+              Upload Bulk NDR
+            </Btn>
+          </div>
           <Table
-            items={filtered(orders.filter((o) => o.status === "ndr"))}
+            items={filtered(
+              orders
+                .filter((o) =>
+                  view.stage === "Delivered"
+                    ? o.status === "delivered"
+                    : view.stage === "RTO"
+                      ? o.status.startsWith("rto")
+                      : o.status === "ndr",
+                )
+                .filter(
+                  () =>
+                    (!view.reasons?.length ||
+                      view.reasons.includes("Customer Not Available")) &&
+                    view.inputRequired !== "No" &&
+                    view.criticalRequired !== "Yes",
+                ),
+            )}
             columns={[
-              ...orderColumns.slice(0, 4),
               {
-                name: "Reason",
+                name: "Delivery Attempt Details",
+                cell: () => (
+                  <>
+                    1st Attempt<small>Customer unavailable</small>
+                  </>
+                ),
+              },
+              orderColumns[1],
+              orderColumns[2],
+              {
+                name: "Delivery Address",
+                cell: (o) => (
+                  <>
+                    {o.address}
+                    <small>
+                      {o.city} · {o.pincode}
+                    </small>
+                  </>
+                ),
+              },
+              {
+                name: "Shipment Details",
+                cell: (o) => (
+                  <>
+                    {o.courier}
+                    <small>{o.awb}</small>
+                  </>
+                ),
+              },
+              {
+                name: "Last Action By",
                 cell: () => (
                   <>
                     <Badge value="action_required" />
@@ -788,10 +980,10 @@ export function DemoWorkspace() {
             dispute.
           </p>
           <Table
-            items={state.discrepancies}
+            items={visibleRecords(state.discrepancies)}
             columns={[
               {
-                name: "Shipment",
+                name: "Discrepancy Details",
                 cell: (d) => (
                   <>
                     {d.awb}
@@ -799,9 +991,19 @@ export function DemoWorkspace() {
                   </>
                 ),
               },
-              { name: "Declared", cell: (d) => `${d.declaredWeight} kg` },
-              { name: "Charged", cell: (d) => `${d.chargedWeight} kg` },
-              { name: "Difference", cell: (d) => money(d.difference) },
+              { name: "Product Details", cell: (d) => d.product },
+              { name: "Applied Weight", cell: (d) => `${d.declaredWeight} kg` },
+              { name: "Courier Weight", cell: (d) => `${d.chargedWeight} kg` },
+              { name: "Charged Weight", cell: (d) => `${d.chargedWeight} kg` },
+              {
+                name: "Excess Weight & Charge",
+                cell: (d) => (
+                  <>
+                    {(d.chargedWeight - d.declaredWeight).toFixed(2)} kg
+                    <small>{money(d.difference)}</small>
+                  </>
+                ),
+              },
               { name: "Status", cell: (d) => <Badge value={d.status} /> },
               {
                 name: "Actions",
@@ -845,11 +1047,16 @@ export function DemoWorkspace() {
             </Btn>
           </div>
           <Table
-            items={state.freezes}
+            items={visibleRecords(state.freezes).sort(
+              (a, b) =>
+                (view.sort === "Newest First" ? -1 : 1) *
+                a.createdAt.localeCompare(b.createdAt),
+            )}
             columns={[
-              { name: "SKU", cell: (f) => f.sku },
-              { name: "Product", cell: (f) => f.product },
-              { name: "Weight", cell: (f) => `${f.weight} kg` },
+              { name: "Product ID", cell: (f) => f.sku },
+              { name: "Product Name", cell: (f) => f.product },
+              { name: "Channel", cell: () => "Custom" },
+              { name: "Suggested Weight", cell: (f) => `${f.weight} kg` },
               { name: "Status", cell: (f) => <Badge value={f.status} /> },
               { name: "Requested", cell: (f) => date(f.createdAt) },
             ]}
@@ -859,43 +1066,17 @@ export function DemoWorkspace() {
     if (pathname === "/wallet")
       return (
         <>
-          <div className="demo-wallet-card">
-            <div>
-              <span>SAMPLE WALLET BALANCE</span>
-              <strong>{money(state.balance)}</strong>
-              <p>Virtual demo credits. No real money or payment gateway.</p>
-            </div>
-            <Btn onClick={() => setModal("credit")}>
-              <Plus size={16} />
-              Add Sample Credits
-            </Btn>
-          </div>
-          <div className="demo-section-heading">
-            <h3>Transaction History</h3>
-            <Btn
-              secondary
-              onClick={() =>
-                csv("wow-demo-transactions.csv", state.transactions)
-              }
-            >
-              <Download size={14} />
-              Download
-            </Btn>
-          </div>
           <Table
-            items={state.transactions}
+            items={visibleRecords(state.transactions)}
             columns={[
               {
-                name: "Transaction",
-                cell: (t) => (
-                  <>
-                    {t.description}
-                    <small>{t.id.slice(0, 8)}</small>
-                  </>
-                ),
+                name: "Transaction ID",
+                cell: (t) => <>{t.id.slice(0, 8)}</>,
               },
-              { name: "Date", cell: (t) => date(t.createdAt) },
-              { name: "Type", cell: (t) => <Badge value={t.type} /> },
+              { name: "Transaction Date", cell: (t) => date(t.createdAt) },
+              { name: "Status", cell: () => <Badge value="success" /> },
+              { name: "Payment Mode", cell: () => "Sample Credits" },
+              { name: "Description", cell: (t) => t.description },
               {
                 name: "Amount",
                 cell: (t) => (
@@ -911,7 +1092,7 @@ export function DemoWorkspace() {
       );
     if (pathname === "/cod-remittance" || pathname === "/billings") {
       const cod = pathname === "/cod-remittance",
-        items = cod ? state.remittances : state.invoices;
+        items = visibleRecords(cod ? state.remittances : state.invoices);
       return (
         <>
           <p className="demo-description">
@@ -923,11 +1104,27 @@ export function DemoWorkspace() {
             items={items}
             columns={[
               {
-                name: cod ? "Batch" : "Invoice",
+                name: cod ? "CRF" : "Invoice ID",
                 cell: (i) => <strong>{i.number}</strong>,
               },
               { name: "Date", cell: (i) => date(i.date) },
-              { name: "Amount", cell: (i) => money(i.amount) },
+              ...(cod
+                ? [
+                    { name: "UTR", cell: () => "DEMO-UTR" },
+                    {
+                      name: "COD Available",
+                      cell: (i: any) => money(i.amount),
+                    },
+                    { name: "Deductions", cell: () => money(0) },
+                  ]
+                : [{ name: "Service Type", cell: () => "Shipping Charges" }]),
+              {
+                name: cod ? "Remitted Amount" : "Total Amount (₹)",
+                cell: (i) => money(i.amount),
+              },
+              ...(cod
+                ? [{ name: "Remittance Method", cell: () => "Sample Bank" }]
+                : []),
               { name: "Status", cell: (i) => <Badge value={i.status} /> },
               {
                 name: "Actions",
@@ -956,175 +1153,6 @@ export function DemoWorkspace() {
         </>
       );
     }
-    if (pathname.includes("rate-calculator"))
-      return (
-        <div className="demo-pane-scroll">
-          <div className="demo-detail-grid">
-            <section className="demo-card">
-              <nav className="wow-tabs">
-                <Link aria-current="page" to="/tools/rate-calculator">
-                  Domestic
-                </Link>
-                <Link to="/tools/international-rate-calculator">
-                  International
-                </Link>
-              </nav>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const weight = Math.max(
-                    Number(calculator.weight),
-                    (Number(calculator.length) *
-                      Number(calculator.breadth) *
-                      Number(calculator.height)) /
-                      5000,
-                  );
-                  setQuotes(
-                    ["Delhivery", "DTDC", "Blue Dart"].map((courier, i) => ({
-                      courier,
-                      weight: Math.ceil(weight * 2) / 2,
-                      price:
-                        Math.ceil(weight * 2) * (45 + i * 12) +
-                        (calculator.paymentMode === "COD" ? 35 : 0),
-                      days: [3, 4, 2][i],
-                    })),
-                  );
-                }}
-              >
-                <div className="wow-field-grid">
-                  {Object.entries(calculator)
-                    .filter(([k]) => k !== "paymentMode")
-                    .map(([k, v]) => (
-                      <Field
-                        key={k}
-                        title={
-                          {
-                            pickup: "Pickup Pincode",
-                            destination: "Delivery Pincode",
-                            weight: "Actual Weight (kg)",
-                            length: "Length (cm)",
-                            breadth: "Breadth (cm)",
-                            height: "Height (cm)",
-                          }[k] || k
-                        }
-                      >
-                        <input
-                          required
-                          pattern={
-                            ["pickup", "destination"].includes(k)
-                              ? "[0-9]{6}"
-                              : undefined
-                          }
-                          type={
-                            ["pickup", "destination"].includes(k)
-                              ? "text"
-                              : "number"
-                          }
-                          min="0.05"
-                          step="any"
-                          value={v}
-                          onChange={(e) =>
-                            setCalculator({
-                              ...calculator,
-                              [k]: e.target.value,
-                            })
-                          }
-                        />
-                      </Field>
-                    ))}
-                  <Field title="Payment mode">
-                    <select
-                      value={calculator.paymentMode}
-                      onChange={(e) =>
-                        setCalculator({
-                          ...calculator,
-                          paymentMode: e.target.value,
-                        })
-                      }
-                    >
-                      <option>Prepaid</option>
-                      <option>COD</option>
-                    </select>
-                  </Field>
-                </div>
-                <button className="wow-primary">Calculate Rates</button>
-              </form>
-            </section>
-            <section className="demo-card demo-guide">
-              <Package size={30} />
-              <h3>A clear view before you ship.</h3>
-              <p>
-                Compare sample freight and transit times. Chargeable weight uses
-                the greater of actual and volumetric weight, rounded to the next
-                half kilogram.
-              </p>
-              <span>Length × Breadth × Height ÷ 5000</span>
-            </section>
-          </div>
-          {quotes && (
-            <section className="demo-card">
-              <h3>Available Courier Estimates</h3>
-              <div className="demo-rate-grid">
-                {quotes.map((q) => (
-                  <div key={q.courier}>
-                    <Truck size={22} />
-                    <h3>{q.courier}</h3>
-                    <strong>{money(q.price)}</strong>
-                    <p>
-                      {q.weight} kg · {q.days} working days
-                    </p>
-                    <Link className="wow-secondary" to="/orders/create">
-                      Create Order
-                    </Link>
-                  </div>
-                ))}
-              </div>
-              <small>
-                Illustrative estimates only. No live courier quotes or
-                purchases.
-              </small>
-            </section>
-          )}
-        </div>
-      );
-    if (pathname.includes("rate-card"))
-      return (
-        <>
-          <nav className="wow-tabs">
-            <Link aria-current="page" to="/tools/rate-card">
-              Domestic
-            </Link>
-            <Link to="/tools/international-rate-calculator">International</Link>
-          </nav>
-          <Table
-            items={["Delhivery", "DTDC", "Blue Dart"].map((courier, i) => ({
-              id: courier,
-              courier,
-              local: 45 + i * 12,
-              metro: 65 + i * 12,
-              roi: 85 + i * 12,
-            }))}
-            columns={[
-              { name: "Courier", cell: (c) => <strong>{c.courier}</strong> },
-              { name: "Local · 0.5 kg", cell: (c) => money(c.local) },
-              { name: "Metro · 0.5 kg", cell: (c) => money(c.metro) },
-              { name: "Rest of India · 0.5 kg", cell: (c) => money(c.roi) },
-              {
-                name: "Next Step",
-                cell: () => (
-                  <Link className="demo-order-link" to="/tools/rate-calculator">
-                    Calculate your package →
-                  </Link>
-                ),
-              },
-            ]}
-          />
-          <p className="demo-description">
-            Sample rate cards for demonstration. Taxes, surcharges and actual
-            serviceability are not quoted.
-          </p>
-        </>
-      );
     if (pathname.includes("tracking")) {
       const found =
         trackingResult ||
@@ -1210,79 +1238,34 @@ export function DemoWorkspace() {
         </div>
       );
     }
-    if (pathname === "/reports") {
-      const report = filtered(orders);
-      return (
-        <>
-          <div className="demo-toolbar">
-            <label className="demo-search">
-              <Search size={16} />
-              <input
-                placeholder="Search report data"
-                value={term}
-                onChange={(e) => setTerm(e.target.value)}
-              />
-            </label>
-            <select
-              aria-label="Report status"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">All shipments</option>
-              {["delivered", "in_transit", "ndr", "cancelled"].map((s) => (
-                <option key={s} value={s}>
-                  {label(s)}
-                </option>
-              ))}
-            </select>
-            <Btn onClick={() => csv("wow-demo-shipment-report.csv", report)}>
-              <Download size={14} />
-              Generate Report
-            </Btn>
-          </div>
-          <div className="demo-stats">
-            {[
-              ["Shipments", report.length],
-              [
-                "Order Value",
-                money(report.reduce((sum, o) => sum + o.amount, 0)),
-              ],
-              [
-                "Delivered",
-                report.filter((o) => o.status === "delivered").length,
-              ],
-              [
-                "COD Orders",
-                report.filter((o) => o.paymentMode === "COD").length,
-              ],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <small>{k}</small>
-                <strong>{v}</strong>
-              </div>
-            ))}
-          </div>
-          <Table columns={orderColumns.slice(0, 5)} items={report} />
-        </>
-      );
-    }
     if (pathname.startsWith("/support"))
       return (
         <>
-          <div className="demo-toolbar">
-            <p className="demo-description">
-              Create a request, add replies and resolve sample tickets.
-            </p>
-            <Btn onClick={() => setModal("ticket")}>
-              <Plus size={14} />
-              Create Ticket
-            </Btn>
-          </div>
           <Table
-            items={state.tickets}
+            items={visibleRecords(state.tickets)
+              .filter(
+                (t) =>
+                  (!view.subcategory ||
+                    view.subcategory === "Choose Subcategory" ||
+                    (t.subcategory || t.category) === view.subcategory) &&
+                  view.raisedBy !== "Buyer",
+              )
+              .sort(
+                (a, b) =>
+                  Date.parse(
+                    view.sort === "Most Recently Updated"
+                      ? b.messages[b.messages.length - 1]?.at || b.createdAt
+                      : b.createdAt,
+                  ) -
+                  Date.parse(
+                    view.sort === "Most Recently Updated"
+                      ? a.messages[a.messages.length - 1]?.at || a.createdAt
+                      : a.createdAt,
+                  ),
+              )}
             columns={[
               {
-                name: "Ticket",
+                name: "Ticket ID",
                 cell: (t) => (
                   <>
                     <strong>{t.subject}</strong>
@@ -1292,9 +1275,26 @@ export function DemoWorkspace() {
                   </>
                 ),
               },
-              { name: "Category", cell: (t) => t.category },
-              { name: "Status", cell: (t) => <Badge value={t.status} /> },
-              { name: "Replies", cell: (t) => t.messages.length },
+              { name: "AWB(s)", cell: (t) => t.awbs || "DEMO-DOM-830104" },
+              { name: "Subcategory", cell: (t) => t.subcategory || t.category },
+              {
+                name: "Ticket Status",
+                cell: (t) => <Badge value={t.status} />,
+              },
+              {
+                name: "Resolution Due By",
+                cell: (t) =>
+                  date(
+                    new Date(
+                      Date.parse(t.createdAt) + 3 * 86400000,
+                    ).toISOString(),
+                  ),
+              },
+              {
+                name: "Last Updated",
+                cell: (t) =>
+                  date(t.messages[t.messages.length - 1]?.at || t.createdAt),
+              },
               {
                 name: "Actions",
                 cell: (t) => (
@@ -1316,232 +1316,233 @@ export function DemoWorkspace() {
       );
     if (pathname.startsWith("/settings"))
       return (
-        <div className="demo-settings-layout">
-          <nav>
-            {[
-              ["company-profile", "Company Profile"],
-              ["pickup-addresses", "Pickup Addresses"],
-              ["bank-details", "Bank Details"],
-              ["label-configuration", "Label Configuration"],
-              ["kyc", "KYC"],
-              ["integrations", "Store Integrations"],
-              ["international/kyc", "International Settings"],
-            ].map(([path, name]) => (
-              <Link
-                key={path}
-                className={pathname === `/settings/${path}` ? "active" : ""}
-                to={`/settings/${path}`}
-              >
-                {name}
-              </Link>
-            ))}
-          </nav>
-          <div className="demo-pane-scroll">
-            <section className="demo-card">
-              {pathname.includes("bank-details") ? (
-                <>
-                  <h3>Bank Details · Sample Only</h3>
-                  <p className="demo-description">
-                    Use fictional details to preview submission. No real bank
-                    verification occurs.
-                  </p>
-                  <div className="wow-field-grid">
-                    {[
-                      "bankName",
-                      "beneficiary",
-                      "accountNumber",
-                      "ifsc",
-                      "accountType",
-                    ].map((k) => (
-                      <Field
-                        key={k}
-                        title={label(k.replace(/([A-Z])/g, " $1"))}
-                      >
-                        <input
-                          value={bank[k] || ""}
-                          onChange={(e) =>
-                            setBank({ ...bank, [k]: e.target.value })
-                          }
-                        />
-                      </Field>
-                    ))}
-                  </div>
-                  <Btn
-                    disabled={action.isPending}
-                    onClick={() => perform("bank.save", undefined, bank)}
-                  >
-                    Submit Sample Details
-                  </Btn>
-                  <Badge value={state.bank.status} />
-                </>
-              ) : pathname.includes("pickup-addresses") ? (
-                <>
-                  <h3>Pickup Address</h3>
-                  <div className="demo-address">
-                    <strong>Demo Warehouse</strong>
-                    <Badge value="active" />
-                    <p>
-                      Sample Warehouse, Demo Industrial Area
-                      <br />
-                      New Delhi, Delhi 110001
-                      <br />
-                      Demo Dispatch Team · 9999999999
-                    </p>
-                    <Link
-                      className="wow-secondary"
-                      to="/international/orders/create"
-                    >
-                      Use for an Order
-                    </Link>
-                  </div>
-                </>
-              ) : pathname.includes("label-configuration") ? (
-                <>
-                  <h3>Label Configuration</h3>
-                  <div
-                    className={`demo-label-preview ${preferences.format === "A4" ? "demo-label-a4" : ""}`}
-                  >
-                    {preferences.showLogo && <strong>WOW SHIPPINGS</strong>}
-                    <small>DEMO LABEL PREVIEW · {preferences.format}</small>
-                    <div className="demo-barcode" />
-                    <b>DEMO-DOM-830101</b>
-                    <p>
-                      Alex Demo
-                      <br />
-                      24 Sample Avenue, Mumbai 400001
-                    </p>
-                    {preferences.showPhone && <small>Phone: 9999999999</small>}
-                    {preferences.showSku && (
-                      <small>SKU: WOW-SKU-101 · Cotton T-shirt</small>
-                    )}
-                    {preferences.showPrice && (
-                      <small>Order value: ₹1,299</small>
-                    )}
-                  </div>
-                  <Field title="Label Size">
-                    <select
-                      value={preferences.format}
-                      onChange={(e) =>
-                        setPreferences({
-                          ...preferences,
-                          format: e.target.value,
-                        })
-                      }
-                    >
-                      <option>4x6</option>
-                      <option>A4</option>
-                    </select>
-                  </Field>
-                  {["showLogo", "showPrice", "showPhone", "showSku"].map(
-                    (k) => (
-                      <label className="demo-checkbox" key={k}>
-                        <input
-                          type="checkbox"
-                          checked={!!preferences[k]}
-                          onChange={(e) =>
-                            setPreferences({
-                              ...preferences,
-                              [k]: e.target.checked,
-                            })
-                          }
-                        />
-                        {label(k.replace("show", "Show "))}
-                      </label>
-                    ),
-                  )}
-                  <Btn
-                    disabled={action.isPending}
-                    onClick={() =>
+        <>
+          <div className="seller-settings-breadcrumb">
+            <Link to="/settings">Settings</Link>
+            <span>&rsaquo;</span>
+            {settingsCategory(pathname).title}
+            <span>&rsaquo;</span>
+            <strong>
+              {
+                settingsCategory(pathname).items.find(
+                  (i) => i.href === pathname,
+                )?.title
+              }
+            </strong>
+          </div>
+          <div className="demo-settings-layout">
+            <nav>
+              <h3>{settingsCategory(pathname).title.toUpperCase()}</h3>
+              {settingsCategory(pathname).items.map((item) => (
+                <Link
+                  key={item.href}
+                  className={pathname === item.href ? "active" : ""}
+                  to={item.href}
+                >
+                  {item.title}
+                </Link>
+              ))}
+            </nav>
+            <div className="demo-pane-scroll">
+              <section className="demo-card">
+                {pathname.includes("company-profile") ? (
+                  <DemoCompanyProfile
+                    profile={profile}
+                    setProfile={setProfile}
+                    pending={action.isPending}
+                    save={() => perform("profile.save", undefined, profile)}
+                  />
+                ) : pathname.includes("pickup-addresses") ? (
+                  <DemoPickupAddresses />
+                ) : pathname.includes("user-management") ||
+                  pathname.includes("api-integration") ? (
+                  <DemoManageUsers
+                    apiUsers={pathname.includes("api-integration")}
+                  />
+                ) : /courier-priority|courier-selection|courier-rules|courier-activity-logs|courier-auto-assignment|pincode-block-list/.test(
+                    pathname,
+                  ) ? (
+                  <DemoCourierSettings section={pathname.split("/").pop()!} />
+                ) : pathname.includes("label-configuration") ? (
+                  <DemoLabelPreferences
+                    values={preferences}
+                    setValues={setPreferences}
+                    pending={action.isPending}
+                    save={() =>
                       perform("preferences.save", undefined, preferences)
                     }
-                  >
-                    Save Preferences
-                  </Btn>
-                </>
-              ) : pathname.includes("/kyc") ? (
-                <>
-                  <div className="demo-success-icon">
-                    <CheckCircle2 />
-                  </div>
-                  <h3>Sample KYC Approved</h3>
-                  <p>
-                    Domestic demo verification is prefilled so clients can
-                    explore the complete order journey.
-                  </p>
-                  <p className="demo-description">
-                    International KYC provides a separate interactive submission
-                    and review workflow with placeholder documents.
-                  </p>
-                  <Link
-                    className="wow-primary"
-                    to="/settings/international/kyc"
-                  >
-                    Explore International KYC
-                  </Link>
-                </>
-              ) : pathname.includes("integrations") ? (
-                <>
-                  <h3>Store Integrations</h3>
-                  {state.integrations.map((i: any) => (
-                    <div key={i.id} className="demo-integration">
-                      <strong>{i.name}</strong>
-                      <Badge value={i.status} />
-                      <p>
-                        Sample Shopify connection · last sync{" "}
-                        {new Date(i.lastSyncAt).toLocaleTimeString("en-IN")}
-                      </p>
-                      <Btn
-                        disabled={action.isPending}
-                        onClick={() => perform("integration.sync", i.id)}
-                      >
-                        Simulate Store Sync
-                      </Btn>
+                  />
+                ) : pathname.includes("invoice-preferences") ? (
+                  <DemoInvoicePreferences
+                    values={preferences.invoice}
+                    profile={profile}
+                    onSave={(invoice) =>
+                      perform("preferences.save", undefined, {
+                        ...preferences,
+                        invoice,
+                      })
+                    }
+                  />
+                ) : /billing-preferences|bank-details|change-password|notifications|webhooks/.test(
+                    pathname,
+                  ) ? (
+                  <DemoAccountSettings
+                    section={pathname.split("/").pop()!}
+                    profile={profile}
+                    bank={bank}
+                    onBankSave={(value) =>
+                      perform("bank.save", undefined, value)
+                    }
+                  />
+                ) : hasDemoSettings(pathname.split("/").pop() || "") ? (
+                  <DemoSettingsExtras
+                    key={pathname}
+                    section={pathname.split("/").pop() || ""}
+                  />
+                ) : pathname.includes("bank-details") ? (
+                  <>
+                    <h3>Bank Details · Sample Only</h3>
+                    <p className="demo-description">
+                      Use fictional details to preview submission. No real bank
+                      verification occurs.
+                    </p>
+                    <div className="wow-field-grid">
+                      {[
+                        "bankName",
+                        "beneficiary",
+                        "accountNumber",
+                        "ifsc",
+                        "accountType",
+                      ].map((k) => (
+                        <Field
+                          key={k}
+                          title={label(k.replace(/([A-Z])/g, " $1"))}
+                        >
+                          <input
+                            value={bank[k] || ""}
+                            onChange={(e) =>
+                              setBank({ ...bank, [k]: e.target.value })
+                            }
+                          />
+                        </Field>
+                      ))}
                     </div>
-                  ))}
-                  <p className="demo-description">
-                    No real store credentials, requests or imports are used.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <h3>Company Profile</h3>
-                  <div className="wow-field-grid">
-                    {[
-                      "businessName",
-                      "name",
-                      "email",
-                      "contactNumber",
-                      "supportEmail",
-                      "address",
-                      "city",
-                      "state",
-                      "pincode",
-                      "website",
-                    ].map((k) => (
-                      <Field
-                        key={k}
-                        title={label(k.replace(/([A-Z])/g, " $1"))}
+                    <Btn
+                      disabled={action.isPending}
+                      onClick={() => perform("bank.save", undefined, bank)}
+                    >
+                      Submit Sample Details
+                    </Btn>
+                    <Badge value={state.bank.status} />
+                  </>
+                ) : pathname.includes("pickup-addresses") ? (
+                  <>
+                    <h3>Pickup Address</h3>
+                    <div className="demo-address">
+                      <strong>Demo Warehouse</strong>
+                      <Badge value="active" />
+                      <p>
+                        Sample Warehouse, Demo Industrial Area
+                        <br />
+                        New Delhi, Delhi 110001
+                        <br />
+                        Demo Dispatch Team · 9999999999
+                      </p>
+                      <Link
+                        className="wow-secondary"
+                        to="/international/orders/create"
                       >
-                        <input
-                          value={profile[k] || ""}
-                          onChange={(e) =>
-                            setProfile({ ...profile, [k]: e.target.value })
-                          }
-                        />
-                      </Field>
+                        Use for an Order
+                      </Link>
+                    </div>
+                  </>
+                ) : pathname.includes("/kyc") ? (
+                  <>
+                    <div className="demo-success-icon">
+                      <CheckCircle2 />
+                    </div>
+                    <h3>Sample KYC Approved</h3>
+                    <p>
+                      Domestic demo verification is prefilled so clients can
+                      explore the complete order journey.
+                    </p>
+                    <p className="demo-description">
+                      International KYC provides a separate interactive
+                      submission and review workflow with placeholder documents.
+                    </p>
+                    <Link
+                      className="wow-primary"
+                      to="/settings/international/kyc"
+                    >
+                      Explore International KYC
+                    </Link>
+                  </>
+                ) : pathname.includes("integrations") ? (
+                  <>
+                    <h3>Store Integrations</h3>
+                    {state.integrations.map((i: any) => (
+                      <div key={i.id} className="demo-integration">
+                        <strong>{i.name}</strong>
+                        <Badge value={i.status} />
+                        <p>
+                          Sample Shopify connection · last sync{" "}
+                          {new Date(i.lastSyncAt).toLocaleTimeString("en-IN")}
+                        </p>
+                        <Btn
+                          disabled={action.isPending}
+                          onClick={() => perform("integration.sync", i.id)}
+                        >
+                          Simulate Store Sync
+                        </Btn>
+                      </div>
                     ))}
-                  </div>
-                  <Btn
-                    disabled={action.isPending}
-                    onClick={() => perform("profile.save", undefined, profile)}
-                  >
-                    Save Profile
-                  </Btn>
-                </>
-              )}
-            </section>
+                    <p className="demo-description">
+                      No real store credentials, requests or imports are used.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3>Company Profile</h3>
+                    <div className="wow-field-grid">
+                      {[
+                        "businessName",
+                        "name",
+                        "email",
+                        "contactNumber",
+                        "supportEmail",
+                        "address",
+                        "city",
+                        "state",
+                        "pincode",
+                        "website",
+                      ].map((k) => (
+                        <Field
+                          key={k}
+                          title={label(k.replace(/([A-Z])/g, " $1"))}
+                        >
+                          <input
+                            value={profile[k] || ""}
+                            onChange={(e) =>
+                              setProfile({ ...profile, [k]: e.target.value })
+                            }
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                    <Btn
+                      disabled={action.isPending}
+                      onClick={() =>
+                        perform("profile.save", undefined, profile)
+                      }
+                    >
+                      Save Profile
+                    </Btn>
+                  </>
+                )}
+              </section>
+            </div>
           </div>
-        </div>
+        </>
       );
     return (
       <div className="demo-tool-grid">
@@ -1561,11 +1562,6 @@ export function DemoWorkspace() {
             "Order Tracking",
             "Explore saved shipment events.",
           ],
-          [
-            "/reports",
-            "Reports",
-            "Filter and export your sample shipping data.",
-          ],
           ["/wallet", "Wallet", "Try sample credits and transactions."],
         ].map(([path, name, description]) => (
           <Link className="demo-card" key={path} to={path}>
@@ -1579,36 +1575,106 @@ export function DemoWorkspace() {
     );
   };
   return (
-    <div className="demo-workspace">
-      <div className="demo-page-heading">
-        <div>
-          <span className="demo-eyebrow">WOW SHIPPINGS · INTERACTIVE DEMO</span>
-          <h1>
-            {isCreate ? "Add Domestic Order" : detail ? "Order Details" : title}
-          </h1>
-        </div>
-        <div className="demo-row-actions">
-          {pathname.startsWith("/orders") && !isCreate && !detail && (
-            <>
-              <Link className="wow-secondary" to="/international/orders">
-                International Orders
-              </Link>
-              <Link className="wow-primary" to="/orders/create">
-                <Plus size={15} />
-                Add Order
-              </Link>
-            </>
-          )}
-          <button
-            className="demo-reset"
-            type="button"
-            onClick={() => setModal("reset")}
-          >
-            <RefreshCw size={14} />
-            Reset Samples
-          </button>
-        </div>
-      </div>
+    <div
+      className={`demo-workspace ${pathname === "/orders" ? "demo-orders-list" : ""}`}
+    >
+      {!pathname.startsWith("/settings") &&
+        !/pincode-zone|bulk-action|activity-logs/.test(pathname) && (
+          <div className="demo-page-heading">
+            <div>
+              <span className="demo-eyebrow">
+                WOW SHIPPINGS · INTERACTIVE DEMO
+              </span>
+              <h1>
+                {isCreate ? "Add Order" : detail ? "Order Details" : title}
+              </h1>
+              {pathname.startsWith("/orders") && !isCreate && !detail && (
+                <SellerSelect
+                  label="Order type"
+                  value="Domestic"
+                  options={["Domestic", "International"]}
+                  onChange={(v) => {
+                    if (v === "International")
+                      navigate("/international/orders");
+                  }}
+                />
+              )}
+            </div>
+            {!isCreate &&
+              !detail &&
+              !pathname.startsWith("/settings") &&
+              !pathname.includes("rate-") &&
+              pathname !== "/reports" &&
+              !pathname.startsWith("/support") && (
+                <label className="demo-search seller-page-search">
+                  <Search size={15} />
+                  <input
+                    aria-label="Search page records"
+                    placeholder={
+                      pathname.startsWith("/support")
+                        ? "Search by Ticket ID, AWB, Pickup ID"
+                        : "Search for Order ID, AWB, name"
+                    }
+                    value={term}
+                    onChange={(e) => {
+                      setTerm(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </label>
+              )}
+            <div className="demo-row-actions">
+              {pathname === "/wallet" && (
+                <>
+                  <Btn onClick={() => setModal("credit")}>Recharge Wallet</Btn>
+                  <Btn
+                    secondary
+                    onClick={() =>
+                      csv(
+                        "WOW-demo-transactions.csv",
+                        visibleRecords(state.transactions),
+                      )
+                    }
+                  >
+                    <Download size={15} />
+                  </Btn>
+                </>
+              )}
+              {pathname.includes("/ndr") && (
+                <Btn
+                  secondary
+                  onClick={() =>
+                    csv(
+                      "WOW-demo-NDR.csv",
+                      filtered(orders.filter((o) => o.status === "ndr")),
+                    )
+                  }
+                >
+                  Download NDR Reports
+                </Btn>
+              )}
+              {pathname.startsWith("/support") && (
+                <Btn onClick={() => setModal("ticket")}>Create Ticket</Btn>
+              )}
+              {pathname.startsWith("/orders") && !isCreate && !detail && (
+                <>
+                  <Link className="wow-primary" to="/orders/create">
+                    <Plus size={15} />
+                    Add Order
+                  </Link>
+                </>
+              )}
+              <button
+                className="demo-reset sr-only"
+                type="button"
+                onClick={() => setModal("reset")}
+              >
+                <RefreshCw size={14} />
+                Reset Samples
+              </button>
+            </div>
+          </div>
+        )}
       {action.error && (
         <div role="alert" className="wow-notice wow-error">
           {(action.error as Error).message}
@@ -1625,16 +1691,44 @@ export function DemoWorkspace() {
           </button>
         </div>
       )}
+      {!pathname.startsWith("/orders") && pathname !== "/reports" && (
+        <DemoPageControls
+          path={pathname}
+          state={state}
+          beforeTabs={
+            pathname.startsWith("/support") ? (
+              <label className="demo-search seller-support-search">
+                <Search size={15} />
+                <input
+                  aria-label="Search page records"
+                  placeholder="Search by Ticket ID, AWB, Pickup ID"
+                  value={term}
+                  onChange={(e) => {
+                    setTerm(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+            ) : undefined
+          }
+          view={view}
+          setView={updateView}
+          onReset={() => updateView({ ...initialView, stage: view.stage })}
+          onRange={(custom) => updateView({ ...view, custom })}
+        />
+      )}
       <div className="demo-page-body">{body()}</div>
       {modal && (
         <Modal
           title={
             {
               book: "Review Demo Booking",
+              bulkbook: "Review Demo Bulk Booking",
               cancel: "Cancel Sample Order",
               reattempt: "Schedule Delivery Reattempt",
+              bulkndr: "Upload Bulk NDR",
               credit: "Add Sample Credits",
-              ticket: "Create Support Ticket",
+              ticket: "Create Ticket",
               conversation: form.subject || "Support Ticket",
               freeze: "Request Weight Freeze",
               reset: "Restore Sample Workspace",
@@ -1642,7 +1736,134 @@ export function DemoWorkspace() {
           }
           onClose={() => setModal("")}
         >
-          {modal === "book" ? (
+          {modal === "bulkndr" ? (
+            <>
+              <p>Apply reattempt instructions to up to 500 sample AWBs.</p>
+              <Btn
+                secondary
+                onClick={() =>
+                  csv("WOW-NDR-template.csv", [
+                    {
+                      AWB:
+                        orders.find((o) => o.status === "ndr")?.awb ||
+                        "DEMO-AWB",
+                      Instructions: "Customer available after 2 pm",
+                    },
+                  ])
+                }
+              >
+                Download Sample File
+              </Btn>
+              <Field title="Upload CSV or Excel">
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.xls"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const xlsx = await import("xlsx"),
+                        book = xlsx.read(await file.arrayBuffer(), {
+                          type: "array",
+                        });
+                      setBulkNdr(
+                        xlsx.utils.sheet_to_csv(
+                          book.Sheets[book.SheetNames[0]],
+                        ),
+                      );
+                    } catch {
+                      setNotice("Choose a valid sample CSV or Excel file.");
+                    }
+                  }}
+                />
+              </Field>
+              <Field title="AWBs and instructions">
+                <textarea
+                  rows={7}
+                  placeholder="AWB,Instructions"
+                  value={bulkNdr}
+                  onChange={(e) => setBulkNdr(e.target.value)}
+                />
+              </Field>
+              <Btn
+                disabled={action.isPending}
+                onClick={async () => {
+                  if (!bulkNdr.trim()) {
+                    setNotice("Enter between 1 and 500 AWBs.");
+                    return;
+                  }
+                  const xlsx = await import("xlsx"),
+                    book = xlsx.read(bulkNdr, { type: "string", raw: true });
+                  const rows = xlsx.utils
+                    .sheet_to_json<string[]>(book.Sheets[book.SheetNames[0]], {
+                      header: 1,
+                      defval: "",
+                    })
+                    .filter(
+                      (row) =>
+                        String(row[0] || "").trim() &&
+                        !/^AWB$/i.test(String(row[0]).trim()),
+                    );
+                  if (!rows.length || rows.length > 500) {
+                    setNotice("Enter between 1 and 500 AWBs.");
+                    return;
+                  }
+                  const matched = rows.map((line) => {
+                    const [rawAwb, ...note] = line;
+                    const awb = String(rawAwb || "");
+                    return {
+                      o: orders.find(
+                        (o) => o.awb === awb.trim() && o.status === "ndr",
+                      ),
+                      note: note.join(",").trim(),
+                    };
+                  });
+                  if (matched.some((r) => !r.o)) {
+                    setNotice("Every AWB must belong to an open sample NDR.");
+                    return;
+                  }
+                  for (const r of matched) {
+                    if (
+                      !(await perform("ndr.reattempt", r.o.id, {
+                        note: r.note,
+                      }))
+                    )
+                      return;
+                  }
+                  setBulkNdr("");
+                  setModal("");
+                }}
+              >
+                Upload
+              </Btn>
+            </>
+          ) : modal === "bulkbook" ? (
+            <>
+              <p>
+                {selected.length} selected orders. Only unbooked sample orders
+                will be booked, using 85 virtual credits each.
+              </p>
+              <p className="seller-live-disabled">
+                Live courier booking is disabled. This creates sample AWBs only.
+              </p>
+              <Btn
+                disabled={action.isPending}
+                onClick={async () => {
+                  for (const o of orders.filter(
+                    (o) =>
+                      selected.includes(o.id) &&
+                      ["draft", "ready"].includes(o.status),
+                  )) {
+                    if (!(await perform("order.book", o.id))) return;
+                  }
+                  setModal("");
+                  setSelected([]);
+                }}
+              >
+                Confirm Demo Bulk Booking
+              </Btn>
+            </>
+          ) : modal === "book" ? (
             <>
               <div className="demo-booking-summary">
                 <Truck />
@@ -1659,7 +1880,10 @@ export function DemoWorkspace() {
               <Btn
                 disabled={action.isPending}
                 onClick={async () => {
-                  if (await perform("order.book", form.id)) setModal("");
+                  if (await perform("order.book", form.id)) {
+                    setModal("");
+                    if (isCreate) navigate(`/orders/${form.id}`);
+                  }
                 }}
               >
                 Confirm Demo Booking
@@ -1740,44 +1964,74 @@ export function DemoWorkspace() {
             </>
           ) : modal === "ticket" ? (
             <>
-              <Field title="Subject">
-                <input
-                  value={ticket.subject}
-                  onChange={(e) =>
-                    setTicket({ ...ticket, subject: e.target.value })
+              <p>Create a ticket by entering the following details</p>
+              <Field title="Select Category">
+                <SellerSelect
+                  label="Select category"
+                  value={ticket.category}
+                  options={[
+                    "Select category",
+                    ...Object.keys(supportCategories),
+                  ]}
+                  onChange={(category) =>
+                    setTicket({
+                      ...ticket,
+                      category,
+                      subcategory: "Select subcategory",
+                    })
                   }
                 />
               </Field>
-              <Field title="Category">
-                <select
-                  value={ticket.category}
-                  onChange={(e) =>
-                    setTicket({ ...ticket, category: e.target.value })
+              <Field title="Select Subcategory">
+                <SellerSelect
+                  label="Select subcategory"
+                  value={ticket.subcategory}
+                  options={[
+                    "Select subcategory",
+                    ...(supportCategories[ticket.category] || []),
+                  ]}
+                  onChange={(subcategory) =>
+                    setTicket({ ...ticket, subcategory })
                   }
-                >
-                  {["Pickup", "Delivery", "Billing", "General"].map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                />
               </Field>
-              <Field title="Message">
+              <Field title="Enter your AWB(s)">
                 <textarea
-                  value={ticket.message}
+                  placeholder="For e.g: DEMO-DOM-830104"
+                  value={ticket.awbs}
                   onChange={(e) =>
-                    setTicket({ ...ticket, message: e.target.value })
+                    setTicket({ ...ticket, awbs: e.target.value })
                   }
                 />
               </Field>
               <Btn
-                disabled={action.isPending}
+                disabled={
+                  action.isPending ||
+                  !supportCategories[ticket.category]?.includes(
+                    ticket.subcategory,
+                  ) ||
+                  !ticket.awbs.trim()
+                }
                 onClick={async () => {
-                  if (await perform("ticket.create", undefined, ticket)) {
+                  if (
+                    await perform("ticket.create", undefined, {
+                      ...ticket,
+                      subject: ticket.subcategory,
+                      message: `${ticket.subcategory}: ${ticket.awbs}`,
+                    })
+                  ) {
                     setModal("");
-                    setTicket({ subject: "", category: "Pickup", message: "" });
+                    setTicket({
+                      subject: "",
+                      category: "Select category",
+                      subcategory: "Select subcategory",
+                      awbs: "",
+                      message: "",
+                    });
                   }
                 }}
               >
-                Submit Sample Ticket
+                Create Ticket
               </Btn>
             </>
           ) : modal === "conversation" ? (

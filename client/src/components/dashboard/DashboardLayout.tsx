@@ -1,19 +1,16 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { Link } from "react-router-dom";
 import { DemoWorkspace } from "@/pages/demo/DemoWorkspace";
-import { ShippingScene } from "@/components/common/ShippingScene";
 import { useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import { Sidebar } from "./Sidebar";
 import { DashboardHeader } from "./DashboardHeader";
-import { useTheme } from "@/contexts/ThemeContext";
 import { getThemeVarsStyle, getAntdTheme } from "@/theme";
 
 export function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const { mode } = useTheme();
+  const mode = "light" as const;
 
   const { pathname } = useLocation();
   const { user } = useAuth();
@@ -22,23 +19,33 @@ export function DashboardLayout() {
     pathname.startsWith("/international") ||
     pathname.startsWith("/settings/international") ||
     pathname.includes("international-");
+  if (
+    [
+      "/billings",
+      "/reports",
+      "/tools/pincode-zone-mapping",
+      "/tools/bulk-action",
+      "/radar-dashboard",
+    ].some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  )
+    return <Navigate to="/home" replace />;
   return (
     <ConfigProvider
-      theme={
-        preserved
-          ? getAntdTheme(mode)
-          : {
-              ...getAntdTheme("light"),
-              token: {
-                ...getAntdTheme("light").token,
-                colorPrimary: "#0875c8",
-                fontFamily: "Manrope, Arial, sans-serif",
-              },
-            }
-      }
+      theme={{
+        ...getAntdTheme("light"),
+        token: {
+          ...getAntdTheme("light").token,
+          colorPrimary: "#1E3A6E",
+          fontFamily:
+            "SellerDisplay, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif",
+          fontSize: 13,
+          borderRadius: 4,
+          controlHeight: 36,
+        },
+      }}
     >
       <div
-        className={`min-h-screen bg-background flex ${preserved ? "" : "wow-workspace"} ${user?.isDemo ? "demo-shell" : ""}`}
+        className={`min-h-screen bg-background flex wow-workspace seller-shell ${user?.isDemo ? "demo-shell" : ""}`}
         style={getThemeVarsStyle(mode)}
         data-theme={mode}
       >
@@ -57,27 +64,23 @@ export function DashboardLayout() {
           <main
             className={`flex-1 overflow-y-auto p-4 sm:p-6 ${user?.isDemo && !preserved ? "demo-fitted" : ""}`}
           >
-            {!preserved && (
-              <div className="wow-workspace-brand">
-                <span>DOMESTIC & INTERNATIONAL SHIPPING</span>
-                <ShippingScene compact />
-              </div>
-            )}
             {(!preserved || user?.isDemo) &&
               (user?.isDemo ||
                 pathname.startsWith("/international") ||
                 pathname.startsWith("/settings/international") ||
                 pathname.includes("international-")) && (
-                <div className="wow-notice wow-demo-banner">
-                  <strong>DEMO WORKSPACE</strong> Preview the future courier
-                  flow. Rates and tracking are illustrative; no shipment or
-                  payment is made.{" "}
-                  {user?.isDemo && (
-                    <Link to="/settings/international/kyc">Try sample KYC</Link>
-                  )}
+                <div className="sr-only" role="status">
+                  <strong>Demo workspace</strong>
+                  <span>
+                    Sample data · Virtual credits · Live courier booking
+                    disabled
+                  </span>
                 </div>
               )}
-            {user?.isDemo && !preserved && !international ? (
+            {user?.isDemo &&
+            !preserved &&
+            !international &&
+            pathname !== "/notifications" ? (
               <DemoWorkspace key={pathname} />
             ) : (
               <Outlet />

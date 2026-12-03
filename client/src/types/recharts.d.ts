@@ -8,6 +8,8 @@ declare module "recharts" {
   export const CartesianGrid: ComponentType<any>;
   export const Cell: ComponentType<any>;
   export const Legend: ComponentType<any>;
+  export const Line: ComponentType<any>;
+  export const LineChart: ComponentType<any>;
   export const Pie: ComponentType<any>;
   export const PieChart: ComponentType<any>;
   export const ResponsiveContainer: ComponentType<any>;

@@ -17,8 +17,10 @@ export async function generateInternationalDemoDocument(
 ): Promise<Buffer> {
   const data = order.data;
   const label = kind === "label";
+  const labelSettings = data.labelSettings;
+  const invoiceSettings = data.invoiceSettings;
   const doc = new PDFDocument({
-    size: label ? [288, 432] : "A4",
+    size: label ? (labelSettings?.format === "A4" ? "A4" : [288, 432]) : "A4",
     margin: label ? 20 : 40,
     bufferPages: true,
     autoFirstPage: true,
@@ -82,11 +84,27 @@ export async function generateInternationalDemoDocument(
     line([data.address1, data.address2].filter(Boolean).join(", "));
     line(`${data.city}, ${data.state} ${data.postalCode}`);
     line(data.country, 11);
-    line(`Phone: ${data.phone}`);
+    if (!labelSettings?.hideConsigneePhone) line(`Phone: ${data.phone}`);
     doc.moveDown(0.6);
     line("FROM", 8);
     line(pickup.contactName || pickup.nickname || "Demo Warehouse");
-    line(`${pickup.addressLine1}, ${pickup.city} ${pickup.pincode}`);
+    if (labelSettings?.showShipperAddress !== false)
+      line(`${pickup.addressLine1}, ${pickup.city} ${pickup.pincode}`);
+    if (labelSettings?.showShipperPhone)
+      line(`Dispatch: ${pickup.phone || "9999999999"}`);
+    if (labelSettings?.format === "4x6-full") {
+      if (!labelSettings.hideProduct)
+        line(
+          data.products.map((p: any) => `${p.name} x ${p.quantity}`).join(", "),
+        );
+      if (!labelSettings.hideSku)
+        line(data.products.map((p: any) => p.sku).join(", "));
+    }
+    if (labelSettings?.showPrice)
+      line(
+        `Order value: ${data.preferences.currency} ${data.products.reduce((sum: number, p: any) => sum + p.price * p.quantity, 0).toFixed(2)}`,
+      );
+    if (labelSettings?.showSupport) line("Support: support@example.invalid", 7);
     doc.moveDown(0.4);
     line(
       `Package: ${data.weight} kg | ${data.length} x ${data.breadth} x ${data.height} cm`,
@@ -96,11 +114,14 @@ export async function generateInternationalDemoDocument(
     line("DEMO ONLY. No pickup, shipment or charge.", 7);
   } else {
     line(`Reference: ${order.reference}`);
-    line(`Invoice: ${data.invoiceNumber || order.reference}`);
+    line(
+      `Invoice: ${data.invoiceNumber || (invoiceSettings?.prefix ? `${invoiceSettings.prefix}${String(invoiceSettings.series || 1).padStart(5, "0")}` : order.reference)}`,
+    );
     line(
       `Order date: ${data.orderDate}   |   Currency: ${data.preferences.currency}`,
     );
-    line(`Demo AWB: ${order.awb || "Not booked"}`);
+    if (invoiceSettings?.fields?.["AWB No."] !== false)
+      line(`Demo AWB: ${order.awb || "Not booked"}`);
     doc.moveDown();
     line("EXPORTER / SHIPPER", 10);
     line(pickup.contactName || pickup.nickname || "Demo Warehouse");
@@ -131,7 +152,14 @@ export async function generateInternationalDemoDocument(
         .filter(Boolean)
         .join(", "),
     );
-    line(`${data.email} | ${data.phone}`);
+    line(
+      [
+        invoiceSettings?.fields?.["Customer Email"] !== false ? data.email : "",
+        invoiceSettings?.fields?.["Customer Phone"] !== false ? data.phone : "",
+      ]
+        .filter(Boolean)
+        .join(" | "),
+    );
     doc.moveDown();
     line(
       `Shipment purpose: ${data.preferences.purpose} | Incoterm: ${data.preferences.incoterm || "Not specified"} | Payment: Prepaid`,

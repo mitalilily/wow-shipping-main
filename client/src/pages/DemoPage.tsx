@@ -4,10 +4,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { startSellerDemo } from "@/lib/demo";
 import { useQueryClient } from "@tanstack/react-query";
 export function DemoPage() {
-  const { login } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (started && user?.isDemo) navigate("/home", { replace: true });
+  }, [started, user, navigate]);
   useEffect(() => {
     let mounted = true;
     queryClient
@@ -16,9 +20,13 @@ export function DemoPage() {
       .then((user) => {
         if (mounted) {
           // Switching to the sample seller must not retain another account's data.
-          queryClient.removeQueries();
+          // Keep the mounted AuthProvider's query object. Removing that active
+          // query disconnects its observer from the subsequent login update.
+          queryClient.removeQueries({
+            predicate: (q) => q.queryKey[0] !== "auth",
+          });
           login(user);
-          navigate("/home", { replace: true });
+          setStarted(true);
         }
       })
       .catch((e) => {

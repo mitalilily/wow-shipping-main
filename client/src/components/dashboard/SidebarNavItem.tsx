@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import type { NavChildItem } from "./sidebarConfig";
@@ -14,13 +14,19 @@ import type { NavChildItem } from "./sidebarConfig";
  * href must match the URL too. No entry needs that today — Drafts became its
  * own route — but the rule stays so adding one back is safe.
  */
-function isNavItemActive(href: string, pathname: string, search: string): boolean {
+function isNavItemActive(
+  href: string,
+  pathname: string,
+  search: string,
+): boolean {
   const [path, query] = href.split("?");
   if (!query) return pathname === path || pathname.startsWith(`${path}/`);
 
   if (pathname !== path) return false;
   const current = new URLSearchParams(search);
-  return [...new URLSearchParams(query)].every(([k, v]) => current.get(k) === v);
+  return [...new URLSearchParams(query)].every(
+    ([k, v]) => current.get(k) === v,
+  );
 }
 
 interface SidebarNavItemProps {
@@ -32,16 +38,55 @@ interface SidebarNavItemProps {
   children?: NavChildItem[];
 }
 
-export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, children }: SidebarNavItemProps) {
+export function SidebarNavItem({
+  label,
+  href,
+  icon: FallbackIcon,
+  collapsed,
+  onClick,
+  children,
+}: SidebarNavItemProps) {
   const { pathname, search } = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const isExactActive = href === "/home" ? pathname === "/home" : pathname === href;
-  const isParentActive = !isExactActive && pathname.startsWith(href) && href !== "/home";
+  const isExactActive =
+    href === "/home" ? pathname === "/home" : pathname === href;
+  const isParentActive =
+    !isExactActive &&
+    href !== "/home" &&
+    (pathname.startsWith(href) ||
+      children?.some((child) =>
+        isNavItemActive(child.href, pathname, search),
+      ) ||
+      (label === "Orders" && pathname.startsWith("/international/orders")));
   const active = isExactActive || isParentActive;
+  const navAssets: Record<string, string> = {
+    Home: "homepage",
+    Dashboard: "dashboard",
+    Orders: "orders",
+    NDR: "process_ndr",
+    "Weight Management": "weight",
+    Tools: "tools",
+    Finances: "finances",
+    Settings: "settings",
+    "Help & Support": "support",
+  };
+  const Icon = ({ className }: { className?: string }) =>
+    navAssets[label] ? (
+      <img
+        alt=""
+        aria-hidden="true"
+        className={className}
+        width={20}
+        height={20}
+        src={`/brand/navigation/${navAssets[label]}${active && label !== "Finances" ? "_active" : ""}.svg`}
+      />
+    ) : (
+      <FallbackIcon className={className} />
+    );
 
   // Auto-expand when a child route is active
   useEffect(() => {
@@ -55,8 +100,10 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
     if (!popoverOpen) return;
     const handler = (e: MouseEvent) => {
       if (
-        popoverRef.current && !popoverRef.current.contains(e.target as Node) &&
-        triggerRef.current && !triggerRef.current.contains(e.target as Node)
+        popoverRef.current &&
+        !popoverRef.current.contains(e.target as Node) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(e.target as Node)
       ) {
         setPopoverOpen(false);
       }
@@ -72,7 +119,12 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
         to={href}
         onClick={onClick}
         title={collapsed ? label : undefined}
-        style={active ? { boxShadow: "0 6px 16px -4px var(--sidebar-active-glow)" } : undefined}
+        aria-current={active ? "page" : undefined}
+        style={
+          active
+            ? { boxShadow: "0 6px 16px -4px var(--sidebar-active-glow)" }
+            : undefined
+        }
         className={`group relative flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 no-underline ${
           collapsed ? "justify-center" : ""
         } ${
@@ -83,7 +135,9 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
       >
         <Icon
           className={`w-[18px] h-[18px] shrink-0 transition-colors duration-150 ${
-            active ? "text-[color:var(--sidebar-active-text)]" : "text-[color:var(--sidebar-item-icon)] group-hover:text-[color:var(--sidebar-hover-text)]"
+            active
+              ? "text-[color:var(--sidebar-active-text)]"
+              : "text-[color:var(--sidebar-item-icon)] group-hover:text-[color:var(--sidebar-hover-text)]"
           }`}
         />
         {!collapsed && <span>{label}</span>}
@@ -99,7 +153,11 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
           ref={triggerRef}
           onClick={() => setPopoverOpen((o) => !o)}
           title={label}
-          style={active ? { boxShadow: "0 6px 16px -4px var(--sidebar-active-glow)" } : undefined}
+          style={
+            active
+              ? { boxShadow: "0 6px 16px -4px var(--sidebar-active-glow)" }
+              : undefined
+          }
           className={`group relative flex items-center justify-center w-full px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 ${
             active
               ? "bg-[var(--sidebar-active-bg)] text-[color:var(--sidebar-active-text)]"
@@ -108,7 +166,9 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
         >
           <Icon
             className={`w-[18px] h-[18px] shrink-0 transition-colors duration-150 ${
-              active ? "text-[color:var(--sidebar-active-text)]" : "text-[color:var(--sidebar-item-icon)] group-hover:text-[color:var(--sidebar-hover-text)]"
+              active
+                ? "text-[color:var(--sidebar-active-text)]"
+                : "text-[color:var(--sidebar-item-icon)] group-hover:text-[color:var(--sidebar-hover-text)]"
             }`}
           />
         </button>
@@ -128,13 +188,20 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
               </p>
               {children.map((child) => {
                 const ChildIcon = child.icon;
-                const childActive = isNavItemActive(child.href, pathname, search);
+                const childActive = isNavItemActive(
+                  child.href,
+                  pathname,
+                  search,
+                );
                 if (child.isAction) {
                   return (
                     <Link
                       key={child.href}
                       to={child.href}
-                      onClick={() => { setPopoverOpen(false); onClick?.(); }}
+                      onClick={() => {
+                        setPopoverOpen(false);
+                        onClick?.();
+                      }}
                       className="flex items-center gap-2.5 mx-1.5 mb-1 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-[color:var(--sidebar-active-text)] bg-[var(--sidebar-active-bg)] hover:opacity-90 transition-opacity no-underline"
                     >
                       <ChildIcon className="w-4 h-4" />
@@ -146,14 +213,19 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
                   <Link
                     key={child.href}
                     to={child.href}
-                    onClick={() => { setPopoverOpen(false); onClick?.(); }}
+                    onClick={() => {
+                      setPopoverOpen(false);
+                      onClick?.();
+                    }}
                     className={`flex items-center gap-2.5 mx-1.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors no-underline ${
                       childActive
                         ? "bg-[var(--sidebar-active-bg)] text-[color:var(--sidebar-active-text)]"
                         : "text-[color:var(--sidebar-item)] hover:bg-[var(--sidebar-hover-bg)] hover:text-[color:var(--sidebar-hover-text)]"
                     }`}
                   >
-                    <ChildIcon className={`w-4 h-4 shrink-0 ${childActive ? "text-[color:var(--sidebar-active-text)]" : "text-[color:var(--sidebar-item-icon)]"}`} />
+                    <ChildIcon
+                      className={`w-4 h-4 shrink-0 ${childActive ? "text-[color:var(--sidebar-active-text)]" : "text-[color:var(--sidebar-item-icon)]"}`}
+                    />
                     {child.label}
                   </Link>
                 );
@@ -178,13 +250,15 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
       >
         <Icon
           className={`w-[18px] h-[18px] shrink-0 transition-colors duration-150 ${
-            active ? "text-[color:var(--sidebar-hover-text)]" : "text-[color:var(--sidebar-item-icon)] group-hover:text-[color:var(--sidebar-hover-text)]"
+            active
+              ? "text-[color:var(--sidebar-hover-text)]"
+              : "text-[color:var(--sidebar-item-icon)] group-hover:text-[color:var(--sidebar-hover-text)]"
           }`}
         />
         <span className="flex-1 text-left">{label}</span>
-        <ChevronRight
-          className={`w-3.5 h-3.5 text-[color:var(--sidebar-item-icon)] shrink-0 transition-transform duration-200 ${
-            expanded ? "rotate-90" : ""
+        <ChevronDown
+          className={`seller-nav-chevron w-3.5 h-3.5 text-[color:var(--sidebar-item-icon)] shrink-0 transition-transform duration-200 ${
+            expanded ? "rotate-180" : ""
           }`}
         />
       </button>
@@ -198,10 +272,14 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
             transition={{ duration: 0.2, ease: "easeInOut" }}
             className="overflow-hidden"
           >
-            <div className="ml-[18px] pl-3 border-l border-[color:var(--sidebar-border)] mt-1 mb-1 space-y-0.5">
+            <div className="seller-nav-children ml-[18px] pl-3 mt-1 mb-1 space-y-0.5">
               {children.map((child) => {
                 const ChildIcon = child.icon;
-                const childActive = isNavItemActive(child.href, pathname, search);
+                const childActive = isNavItemActive(
+                  child.href,
+                  pathname,
+                  search,
+                );
 
                 if (child.isAction) {
                   return (
@@ -228,7 +306,9 @@ export function SidebarNavItem({ label, href, icon: Icon, collapsed, onClick, ch
                         : "text-[color:var(--sidebar-item)] hover:bg-[var(--sidebar-hover-bg)] hover:text-[color:var(--sidebar-hover-text)]"
                     }`}
                   >
-                    <ChildIcon className={`w-3.5 h-3.5 shrink-0 ${childActive ? "text-[color:var(--sidebar-active-text)]" : "text-[color:var(--sidebar-item-icon)]"}`} />
+                    <ChildIcon
+                      className={`w-3.5 h-3.5 shrink-0 ${childActive ? "text-[color:var(--sidebar-active-text)]" : "text-[color:var(--sidebar-item-icon)]"}`}
+                    />
                     {child.label}
                   </Link>
                 );

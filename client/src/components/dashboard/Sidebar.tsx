@@ -3,8 +3,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { SidebarNavGroup } from "./SidebarNavGroup";
 import { AppLogo } from "@/components/common/AppLogo";
 import { SidebarNavItem } from "./SidebarNavItem";
-import { SidebarUserMenu } from "./SidebarUserMenu";
-import { navGroups, bottomNavItems, filterSellerItemsByPermissions, filterSellerNavByPermissions } from "./sidebarConfig";
+import {
+  navGroups,
+  bottomNavItems,
+  filterSellerItemsByPermissions,
+  filterSellerNavByPermissions,
+} from "./sidebarConfig";
 import { sidebarVars } from "@/theme";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -22,13 +26,23 @@ function SidebarContent({
   onItemClick?: () => void;
 }) {
   const { user } = useAuth();
-  const visibleGroups = filterSellerNavByPermissions(navGroups, user?.permissions, user?.teamRole);
-  const visibleBottomItems = filterSellerItemsByPermissions(bottomNavItems, user?.permissions, user?.teamRole);
+  const visibleGroups = filterSellerNavByPermissions(
+    navGroups,
+    user?.permissions,
+    user?.teamRole,
+  );
+  const visibleBottomItems = filterSellerItemsByPermissions(
+    bottomNavItems,
+    user?.permissions,
+    user?.teamRole,
+  );
 
   return (
     <>
       {/* Scrollable nav groups */}
-      <nav className={`flex-1 overflow-y-auto px-3 ${collapsed ? "pt-3" : "pt-1"}`}>
+      <nav
+        className={`flex-1 overflow-y-auto px-3 ${collapsed ? "pt-3" : "pt-1"}`}
+      >
         {visibleGroups.map((group) => (
           <SidebarNavGroup
             key={group.label}
@@ -41,7 +55,9 @@ function SidebarContent({
       </nav>
 
       {/* Bottom pinned items */}
-      <div className={`border-t border-[color:var(--sidebar-border)] px-3 pt-2 pb-1 shrink-0 space-y-0.5 ${collapsed ? "flex flex-col items-center" : ""}`}>
+      <div
+        className={`border-t border-[color:var(--sidebar-border)] px-3 pt-2 pb-1 shrink-0 space-y-0.5 ${collapsed ? "flex flex-col items-center" : ""}`}
+      >
         {visibleBottomItems.map((item) => (
           <SidebarNavItem
             key={item.href}
@@ -55,31 +71,47 @@ function SidebarContent({
       </div>
 
       {/* User section */}
-      <SidebarUserMenu collapsed={collapsed} />
     </>
   );
 }
 
-export function Sidebar({ mobileOpen, onMobileClose, collapsed }: SidebarProps) {
+export function Sidebar({
+  mobileOpen,
+  onMobileClose,
+  collapsed,
+}: SidebarProps) {
   const [hovered, setHovered] = useState(false);
   const compact = collapsed && !hovered;
   return (
     <>
       {/* Desktop sidebar */}
-      <div aria-hidden="true" className={`hidden lg:block shrink-0 ${collapsed ? "w-[70px]" : "w-60"}`} />
+      <div
+        aria-hidden="true"
+        className={`hidden lg:block shrink-0 ${collapsed ? "w-[70px]" : "w-[216px]"}`}
+      />
       <aside
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setHovered(true)}
-        onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setHovered(false); }}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node))
+            setHovered(false);
+        }}
         style={{ ...sidebarVars, background: "#101e32" }}
         className={`hidden lg:flex flex-col border-r border-[color:var(--sidebar-border)] h-screen fixed left-0 top-0 z-40 shrink-0 transition-[width] duration-200 ease-in-out ${
-          compact ? "w-[70px]" : "w-60"
+          compact ? "w-[70px]" : "w-[216px]"
         }`}
       >
         {/* Header */}
-        <div className={`flex items-center h-14 px-3 border-b border-[color:var(--sidebar-border)] shrink-0 ${compact ? "justify-center" : ""}`}>
-          <AppLogo size="sm" showText={!compact} to="/home" textClassName="text-white" />
+        <div
+          className={`flex items-center h-14 px-3 border-b border-[color:var(--sidebar-border)] shrink-0 ${compact ? "justify-center" : ""}`}
+        >
+          <AppLogo
+            size="sm"
+            showText={!compact}
+            to="/home"
+            textClassName="text-white"
+          />
         </div>
 
         <SidebarContent collapsed={compact} />

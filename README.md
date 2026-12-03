@@ -61,7 +61,7 @@ configured disposable database; browser QA scripts require explicit target URLs.
 
 ## International shipping
 
-The seller panel includes courier-first international orders for assigned Aramex, DHL and FedEx services, order drafts, customs fields, international preferences, KYC, tax identifiers, bank submission, encrypted document uploads, an assigned-rate calculator and account-scoped AWB lookup. The superadmin panel at `/international` manages courier assignments, compliance reviews and agreed INR rate cards. New sellers initially see all three couriers; an explicit empty assignment disables them.
+The seller panel includes international order forms for assigned Aramex, DHL and FedEx services, order drafts, customs fields, international preferences, KYC, tax identifiers, bank submission, encrypted document uploads, an assigned-rate calculator and account-scoped AWB lookup. The superadmin panel at `/international` manages courier assignments, compliance reviews and agreed INR rate cards. New sellers initially see all three couriers; an explicit empty assignment disables them.
 
 The backend adds the `wowshipping_international_*` tables through an idempotent additive initializer after the original schema bootstrap. Existing domestic tables and data are preserved. Profile data, order payloads and document bytes are encrypted with AES-256-GCM using `STORE_CREDENTIALS_KEY`, bound to the seller and resource. Keep that key stable and backed up; changing it makes existing international records unreadable. Documents are stored in PostgreSQL rather than the host's ephemeral filesystem. Uploads are limited to five documents per type, 3 MB each, with file-signature checks. KYC and bank details are restricted to account owners and superadmins. Document changes require a fresh compliance review.
 
@@ -75,6 +75,19 @@ Sessions expire after 24 hours and API access tokens after 30 minutes; signing i
 
 `DEMO_MODE_ENABLED` defaults to `true` for this demonstration installation. Set it to `false` to disable public demo sessions, simulated booking and illustrative estimates. Sample records remain stored after session expiry; expiry removes access rather than deleting records. Do not upload real identity or bank documents into a public demonstration. Email OTP for regular accounts requires the new project's mail provider configuration.
 
-Home and Dashboard page content remains unchanged. The seller workspace and both login pages use the supplied WOW Shippings identity, with an optional lazy 3D scene that respects reduced motion and visibility.
+The seller workspace uses an expanding navigation rail, a shared utility header,
+and the inspected Shiprocket page structure with WOW's original navy and orange
+palette. Home switches between setup tasks and an active-seller summary, with
+attention categories, upcoming pickups and a pincode calculator entry. Dashboard has performance tabs, date ranges,
+comparison and payment controls, and an applied-filter drawer. Demo operational
+pages retain persisted sample actions, order selection, exports and documents.
+Bulk order CSV/Excel import creates only sample orders. Sample courier preferences, rules, users, billing identity, labels and invoice configuration are stored in the isolated demo workspace. No invitations, API credentials or webhook deliveries are created.
+
+The seller navigation excludes Returns, Quick/Instant Delivery, VAS, Setup & Manage, Apps, Radar, Pincode Zone Mapping, Bulk Actions, Reports, Bills, and Freight/VAS Charges. Order invoices and label downloads remain available within the order workflow. Finances contains COD Remittance and Wallet Transactions.
+
+Live domestic purchasing fails closed at the shared order-creation service unless
+`LIVE_COURIER_BOOKING_ENABLED` is explicitly `true`. Keep it `false` for this
+demonstration. The isolated demo handlers bypass live purchasing entirely, and
+international carrier adapters remain unconfigured.
 
 The seller login now presents one shipping stage at a time: parcel, delivery van in a city, container ship at sea, aircraft among clouds, and delivery at a doorway. Pause and stage-selection controls accompany the sequence. The desktop login and demo workspace use viewport-sized layouts; long lists and forms scroll within their content areas. Small viewports retain scrolling so every control remains reachable.
