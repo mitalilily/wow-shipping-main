@@ -84,6 +84,8 @@ const POLL_TARGETS: Array<{
 ];
 
 export interface PollTrackingOptions {
+  sellerIds?: string[] | null;
+  orderIds?: string[];
   force?: boolean;
   limit?: number;
   /** Restrict a repair/backfill run to one provider without touching others. */
@@ -173,6 +175,8 @@ export async function pollTrackingUpdates(options: PollTrackingOptions = {}): Pr
     .from(orders)
     .where(
       and(
+        options.sellerIds == null ? undefined : inArray(orders.userId, options.sellerIds.length ? options.sellerIds : ['00000000-0000-0000-0000-000000000000']),
+        options.orderIds ? inArray(orders.id, options.orderIds.length ? options.orderIds : ['00000000-0000-0000-0000-000000000000']) : undefined,
         options.provider
           ? eq(orders.serviceProvider, options.provider)
           : inArray(orders.serviceProvider, slugsWePoll),

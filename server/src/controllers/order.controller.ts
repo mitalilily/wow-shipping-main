@@ -196,6 +196,8 @@ export function toDraftOrderInput(body: Record<string, unknown>, userId: string)
     v === undefined || v === null || v === "" ? undefined : Number(v);
   return {
     userId,
+    bookingStaffId: body.bookingStaffId as string | undefined,
+    invoiceNumber: typeof body.invoiceNumber === 'string' ? body.invoiceNumber.trim().slice(0,32) : undefined,
     orderId: body.orderId as string,
     orderType: (body.orderType as "B2B" | "B2C") ?? "B2C",
     orderDate: body.orderDate as string | undefined,

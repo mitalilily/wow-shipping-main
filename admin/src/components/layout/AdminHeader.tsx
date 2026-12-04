@@ -8,6 +8,7 @@ import {
   PanelLeftOpen,
   CheckCheck,
   Settings as SettingsIcon,
+  Search, Plus, Calculator, Truck,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
@@ -46,9 +47,10 @@ function getInitials(user: User | null): string {
 }
 
 export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onToggleSidebar }: AdminHeaderProps) {
-  const { pathname } = useLocation();
+  const { pathname, search: locationSearch } = useLocation();
   const navigate = useNavigate();
-  const pageTitle = getActiveLabel(pathname);
+  const pageTitle = getActiveLabel(pathname, locationSearch);
+  const [orderSearch, setOrderSearch] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -102,7 +104,7 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
   };
 
   return (
-    <header className="sticky top-0 z-20 h-14 bg-background-elevated border-b border-border-light flex items-center justify-between px-4 sm:px-6 shrink-0">
+    <header className="portal-header">
       {/* Left */}
       <div className="flex items-center gap-1">
         <button
@@ -114,7 +116,7 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
         <button
           onClick={onToggleSidebar}
           title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="hidden lg:flex p-2 -ml-2 rounded-lg hover:bg-background text-muted hover:text-foreground transition-colors duration-150"
+          className="portal-collapse-toggle"
         >
           {sidebarCollapsed ? (
             <PanelLeftOpen className="w-[18px] h-[18px]" />
@@ -122,18 +124,25 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
             <PanelLeftClose className="w-[18px] h-[18px]" />
           )}
         </button>
-        <h1 className="text-sm font-semibold text-foreground ml-1">{pageTitle}</h1>
+        <h1>{pageTitle}</h1>
       </div>
 
       {/* Right */}
-      <div className="flex items-center gap-1.5">
-        <ThemeToggle />
+      <div className="portal-header-tools">
+        <form className="portal-global-search" onSubmit={e => { e.preventDefault(); navigate(`/orders?search=${encodeURIComponent(orderSearch)}`); }}>
+          <Search size={17} /><input aria-label="Search orders by AWB or order ID" placeholder="Search Order By AWB Number & Order Id (comma separated for multiple)" value={orderSearch} onChange={e => setOrderSearch(e.target.value)} />
+        </form>
+        <div className="portal-quick-actions">
+          <Link to="/orders/create" title="Add an Order" aria-label="Add an Order"><Plus size={16} /></Link>
+          <Link to="/rate-calculator" title="Rate Calculator" aria-label="Rate Calculator"><Calculator size={16} /></Link>
+          <Link to="/order-tracking" title="Track Shipments" aria-label="Track Shipments"><Truck size={16} /></Link>
+        </div>
 
         {/* Notification bell */}
         <div className="relative" ref={bellRef}>
           <button
             onClick={() => setBellOpen((v) => !v)}
-            className="relative p-2 rounded-lg hover:bg-background text-muted hover:text-foreground transition-colors duration-150"
+            className="portal-bell"
             title="Notifications"
           >
             <Bell className="w-[18px] h-[18px]" />
@@ -233,9 +242,9 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
-            className="w-8 h-8 rounded-full bg-primary-bg flex items-center justify-center cursor-pointer hover:ring-2 hover:ring-primary/30 transition-all duration-150"
+            className="portal-profile"
           >
-            <span className="text-xs font-semibold text-primary">{getInitials(user)}</span>
+            <span className="portal-avatar">{getInitials(user)}</span><span><strong>{user?.name || 'WOW Shipping'}</strong><small>Admin</small></span>
           </button>
 
           {menuOpen && (
@@ -250,6 +259,8 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
                   </p>
                 </div>
               )}
+              <Link to="/account" className="block px-3 py-2 text-sm">My Account</Link>
+              <div className="px-3 py-2"><ThemeToggle /></div>
               <button
                 onClick={async () => {
                   setMenuOpen(false);

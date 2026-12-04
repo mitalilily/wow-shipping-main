@@ -11,6 +11,7 @@ import {
 import { db } from "../config/db.js";
 import { sql } from "drizzle-orm";
 import { AppError } from "../utils/AppError.js";
+import { previewAdminReportRows } from '../services/reports.service.js';
 import {
   ALL_FIELDS,
   countAdminReportRows,
@@ -52,10 +53,10 @@ export async function handleAdminGenerateReport(req: Request, res: Response) {
   const format = req.body.format ?? "csv";
   if (format !== "csv") {
     const count = await countAdminReportRows(reportType, filters);
-    if (format === "pdf" && (count > 1000 || fields.length > 8))
+    if (format === "pdf" && (count > 1000 || fields.length > 16))
       throw new AppError(
         400,
-        "PDF supports up to 8 fields and 1,000 rows. Use Excel or CSV for the full report.",
+        "PDF supports up to 16 fields and 1,000 rows. Use Excel or CSV for the full report.",
       );
     let csv = "";
     const bufferResponse = {
@@ -152,17 +153,14 @@ export async function handleAdminGetReportPreview(req: Request, res: Response) {
 
   const count = await countAdminReportRows(reportType as string, filters);
   if (
-    req.query.includeRows === "true" &&
-    isBusinessReport(String(reportType))
+    req.query.includeRows === "true"
   ) {
     const page = Math.max(
       1,
       Math.min(2000, Math.trunc(Number(req.query.page)) || 1),
     );
-    const result = await db.execute(
-      sql`SELECT * FROM (${businessReportQuery(String(reportType), filters)}) report LIMIT 25 OFFSET ${(page - 1) * 25}`,
-    );
-    res.json({ count, rows: result.rows, page });
+    const rows = await previewAdminReportRows(String(reportType), filters, page, Math.max(1,Math.min(100,Math.trunc(Number(req.query.limit))||25)));
+    res.json({ count, rows, page });
     return;
   }
   res.json({ count });

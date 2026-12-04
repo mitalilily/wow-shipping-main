@@ -46,6 +46,7 @@ import sellerCouriersRouter from "./sellerCouriers.js";
 import courierPrioritiesRouter from "./courierPriorities.js";
 
 import { brand } from "../config/brand.js";
+import adminPortalRouter from './adminPortal.js';
 import { adminOperationsRouter, sellerOperationsRouter, publicEnquiryRouter } from "./operations.js";
 import { adminOperationalSettingsRouter, sellerPackageDefaultsRouter } from "./operationalSettings.js";
 import { internationalRouter, adminInternationalRouter, demoInternationalAdminRouter } from "./international.js";
@@ -113,6 +114,7 @@ router.use("/admin/auth", adminAuthRouter);
 router.use("/admin/operations", adminOperationsRouter);
 router.use("/admin/operational-settings",adminOperationalSettingsRouter);
 router.use("/admin/dashboard", adminDashboardRouter);
+router.use('/admin/portal', adminPortalRouter);
 router.use("/admin/service-providers", serviceProvidersRouter);
 router.use("/admin/couriers", couriersRouter);
 router.use("/admin/users", usersRouter);

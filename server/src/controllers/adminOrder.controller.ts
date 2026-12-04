@@ -6,6 +6,8 @@ import { parseQuery, QType, parseSortParams } from "../utils/parseQuery.js";
 import { serializeOrder } from "../utils/orderSerializer.js";
 import { effectiveOrderCreatedAt } from "../utils/orderSort.js";
 import { addDateRangeFilters } from "../utils/dateFilters.js";
+import { portalStageExpression } from '../services/portalDashboard.js';
+import { AppError } from '../utils/AppError.js';
 
 const ORDER_SORT_FIELDS = ["createdAt", "orderAmount", "rate.totalCharge", "status"];
 
@@ -13,7 +15,8 @@ const ORDER_SORT_FIELDS = ["createdAt", "orderAmount", "rate.totalCharge", "stat
 const NO_SELLER_SENTINEL = "00000000-0000-0000-0000-000000000000";
 
 export async function handleAdminListOrders(req: Request, res: Response) {
-  const { search, status, orderType, paymentType, serviceProvider, userId, page, limit } = parseQuery(req, {
+  const { search, status, orderType, paymentType, serviceProvider, userId, page, limit, stage } = parseQuery(req, {
+    stage: QType.STRING,
     search: QType.STRING,
     status: QType.STRING,
     orderType: QType.STRING,
@@ -24,8 +27,8 @@ export async function handleAdminListOrders(req: Request, res: Response) {
     limit: QType.NUMBER,
   });
 
-  const currentPage = page ?? 1;
-  const perPage = limit ?? 20;
+  const currentPage = Math.max(1, Math.trunc(page ?? 1));
+  const perPage = Math.max(1,Math.min(100,limit ?? 25));
 
   const conditions: SQL[] = [
     orderNotDeleted as unknown as SQL,
@@ -40,15 +43,14 @@ export async function handleAdminListOrders(req: Request, res: Response) {
   if (userId) conditions.push(eq(orders.userId, userId));
   // Seller drafts (ready_to_ship / legacy draft) aren't real shipments — hide
   // them from the admin order list unless explicitly filtered for.
-  if (status) conditions.push(eq(orders.status, status));
-  else conditions.push(notInArray(orders.status, ["ready_to_ship", "draft"]) as unknown as ReturnType<typeof eq>);
   if (orderType) conditions.push(eq(orders.orderType, orderType.toLowerCase()));
   if (paymentType) conditions.push(eq(orders.paymentMode, paymentType));
   if (serviceProvider) conditions.push(eq(orders.serviceProvider, serviceProvider));
   addDateRangeFilters(conditions, effectiveOrderCreatedAt, req.query.dateFrom, req.query.dateTo);
   if (search) {
-    const q = `%${search}%`;
-    const searchClause = or(
+    const searchClause = or(...search.split(',').map(value=>value.trim()).filter(Boolean).slice(0,50).map(term=>{
+      const q = `%${term}%`;
+      return or(
       ilike(orders.orderId, q),
       ilike(orders.systemOrderId, q),
       ilike(orders.awb, q),
@@ -56,11 +58,18 @@ export async function handleAdminListOrders(req: Request, res: Response) {
       sql`(${orders.deliveryAddress}->>'city') ILIKE ${q}`,
       sql`(${orders.deliveryAddress}->>'email') ILIKE ${q}`,
       sql`(${orders.deliveryAddress}->>'phone') ILIKE ${q}`,
-    );
+      );
+    }));
     if (searchClause) conditions.push(searchClause as unknown as ReturnType<typeof eq>);
   }
 
-  const whereClause = conditions.length ? and(...conditions) : undefined;
+  const stageExpression = portalStageExpression(sql`${orders.status}`,sql`${orders.awb}`);
+  const countsWhere = and(...conditions);
+  if (stage && !['all','new','pickup','transit','out','cpc','delivered','ndr','rto','cancelled','lost','damaged'].includes(stage)) throw new AppError(400,'Unknown shipment stage');
+  if (stage && stage !== 'all') conditions.push(sql`${stageExpression}=${stage}`);
+  else if(status)conditions.push(eq(orders.status,status));
+  else if(!stage)conditions.push(notInArray(orders.status,['ready_to_ship','draft']));
+  const whereClause = and(...conditions);
 
   // Sort resolution
   const sort = parseSortParams(req, ORDER_SORT_FIELDS);
@@ -76,10 +85,11 @@ export async function handleAdminListOrders(req: Request, res: Response) {
   const sortFn = sortDir === 1 ? asc : desc;
 
   // Group-by status counts + total revenue
-  const [rows, totalRow, statusRows, revenueRow] = await Promise.all([
+  const [rows, totalRow, statusRows, revenueRow, stageRows] = await Promise.all([
     db
       .select({
         order: orders,
+        pickupAddress: pickupAddresses,
         displayCreatedAt: effectiveOrderCreatedAt.as("display_created_at"),
         user: {
           id: users.id,
@@ -92,6 +102,7 @@ export async function handleAdminListOrders(req: Request, res: Response) {
       })
       .from(orders)
       .leftJoin(users, eq(users.id, orders.userId))
+      .leftJoin(pickupAddresses,eq(pickupAddresses.id,orders.pickupAddressId))
       .where(whereClause)
       .orderBy(sortFn(sortCol), sortFn(orders.createdAt), sortFn(orders.id))
       .offset((currentPage - 1) * perPage)
@@ -110,6 +121,7 @@ export async function handleAdminListOrders(req: Request, res: Response) {
       })
       .from(orders)
       .where(whereClause),
+    db.select({ stage:stageExpression, count:count() }).from(orders).where(countsWhere).groupBy(stageExpression),
   ]);
 
   // Reshape rows so the user is nested on the order (mirror old populate behaviour).
@@ -117,6 +129,7 @@ export async function handleAdminListOrders(req: Request, res: Response) {
     ...serializeOrder(r.order, null, null, "admin"),
     createdAt: r.displayCreatedAt ?? r.order.createdAt,
     user: r.user,
+    pickupAddress: r.pickupAddress,
   }));
 
   const statsByStatus: Record<string, number> = {};
@@ -128,6 +141,7 @@ export async function handleAdminListOrders(req: Request, res: Response) {
 
   res.json({
     orders: shapedOrders,
+    stageCounts: Object.fromEntries(stageRows.map(row=>[String(row.stage),Number(row.count)])),
     pagination: {
       page: currentPage,
       limit: perPage,

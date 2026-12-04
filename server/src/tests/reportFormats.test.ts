@@ -27,7 +27,7 @@ test("Excel and PDF exports preserve report headers and paginate without hidden 
   assert.ok((await PDFDocument.load(pdf)).getPageCount() > 1);
   assert.equal((await PDFDocument.load(await renderReportPdf('One page',['Order'],[['WOW-1']]))).getPageCount(),1,'A footer must not generate an empty page');
   await assert.rejects(
-    renderReportPdf("Too wide", Array(9).fill("Field"), []),
-    /8 selected fields/,
+    renderReportPdf("Too wide", Array(17).fill("Field"), []),
+    /16 selected fields/,
   );
 });

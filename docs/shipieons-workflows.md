@@ -53,7 +53,7 @@ stable `STORE_CREDENTIALS_KEY`; seller notification opt-in is also required.
 
 Operational summary exports allow up to 50,000 rows; narrow the date or seller
 filters for larger datasets. Excel exports are limited to a 30 MB intermediate CSV. PDF exports allow up to
-eight selected columns, 1,000 rows and 400 characters per cell; choose CSV/Excel
+16 selected columns (A3 for wide reports), 1,000 rows and 400 characters per cell; choose CSV/Excel
 for larger reports. Bulk draft quoting and booking operate on a selected seller;
 mixed-seller imports can be saved and then handled through seller-scoped orders.
 The new operations endpoints are live-account features; the existing isolated
@@ -68,6 +68,9 @@ ownership, approval concurrency, ledger rollback, pickup overlap, report scope,
 settings persistence and a mocked WhatsApp transport. A separate existing store
 test requires `TEST_DATABASE_URL`.
 
-PDF exports were rendered and visually inspected. Local browser access was
-unavailable in this chat, so the newly added UI requires a browser acceptance
-pass in the deployed WOW admin and seller applications.
+The earlier PDF export layout was rendered and visually inspected. The revised
+admin shell, dashboard, shipment stages, booking forms, operational forms and
+report tables were implemented against the authenticated reference. Browser
+automation stopped during the comparison, so visual acceptance of this revision
+is pending the user's deployed-portal review. This revision is not a claim of
+verified pixel parity across every page.

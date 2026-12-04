@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Tag, Input, Select, Switch, Popconfirm, Tooltip, message } from "antd";
 import {
@@ -66,6 +66,7 @@ export default function UsersPage() {
     () => (TABS.some((t) => t.key === searchParams.get("tab")) ? (searchParams.get("tab") as TabKey) : "all"),
   );
   const [sortField, setSortField] = useState<string | undefined>();
+  useEffect(() => { const tab=searchParams.get('tab');setActiveTab(TABS.some(t=>t.key===tab)?tab as TabKey:'all');setPage(1); },[searchParams.get('tab')]);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc" | undefined>();
 
   const filters = useDeferredFilters(

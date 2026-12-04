@@ -781,7 +781,7 @@ function resolvePath(obj: Record<string, unknown>, path: string): unknown {
 
 function escapeCsv(val: string): string {
   // Values such as customer names must remain text when opened in a spreadsheet.
-  if (/^[\s]*[=+@-]/.test(val)) val = "'" + val;
+  if (/^[\s]*[=+@-]/.test(val) && !/^[+-]?\d+(?:\.\d+)?$/.test(val)) val = "'" + val;
   if (val.includes(",") || val.includes('"') || val.includes("\n")) {
     return `"${val.replace(/"/g, '""')}"`;
   }
@@ -1090,6 +1090,31 @@ export async function countMatchingOrders(
   const whereClause = buildOrderWhere(userId, filters);
   const [row] = await db.select({ value: count() }).from(orders).where(whereClause);
   return row?.value ?? 0;
+}
+
+/** Curated, scoped rows for the report tables. Never exposes arbitrary database columns. */
+export async function previewAdminReportRows(reportType: string, filters: ReportFilters, page: number, pageSize = 25) {
+  if (isBusinessReport(reportType)) {
+    const { businessReportQuery, businessReportSearch } = await import('./businessReports.js');
+    return (await db.execute(sql`SELECT * FROM (${businessReportQuery(reportType, filters)}) report WHERE ${businessReportSearch(filters)} LIMIT ${pageSize} OFFSET ${(page-1)*pageSize}`)).rows;
+  }
+  if (reportType === 'orders') {
+    const batch = await db.select({ order: orders, displayCreatedAt: effectiveOrderCreatedAt, sellerCode: users.sellerCode, sellerCompany: users.businessName, sellerName: users.name, sellerEmail: users.email }).from(orders).leftJoin(users,eq(users.id,orders.userId)).where(buildOrderWhere(null,filters)).orderBy(desc(orders.createdAt),desc(orders.id)).limit(pageSize).offset((page-1)*pageSize);
+    const names = await getCourierNameMap(batch.map(r => r.order.courierId));
+    return batch.map(row => {
+      const order: Record<string,unknown> = { ...row.order, displayCreatedAt:row.displayCreatedAt, sellerCode:row.sellerCode, sellerCompany:row.sellerCompany ?? row.sellerName, sellerEmail:row.sellerEmail, courierName:row.order.courierId ? names.get(row.order.courierId) : null };
+      return Object.fromEntries(ALL_FIELDS.map(field => { const value=resolvePath(order,field.path); return [field.key,field.formatRow ? field.formatRow(order) : value == null ? '' : field.format ? field.format(value) : String(value)]; }));
+    });
+  }
+  const definition = await findAdminReportDefinition(reportType);
+  if (!definition || reportType !== 'table:billing_invoices') throw new Error('Invalid report type');
+  const conditions: SQL[]=[];
+  const dateRange=reportDateRange(filters);
+  if(dateRange)conditions.push(sql`created_at>=${dateRange.from} AND created_at<=${dateRange.to}`);
+  if(filters.userId)conditions.push(sql`user_id=${filters.userId}::uuid`);
+  if(filters.scopedSellerIds!=null)conditions.push(filters.scopedSellerIds.length ? sql`user_id IN (${sql.join(filters.scopedSellerIds.map(id=>sql`${id}::uuid`),sql`,`)})` : sql`false`);
+  const fields=definition.fieldCategories.flatMap(c=>c.fields).map(f=>sql.raw(quoteIdentifier(f.key)));
+  return (await db.execute(sql`SELECT ${sql.join(fields,sql`, `)} FROM billing_invoices ${conditions.length ? sql`WHERE ${sql.join(conditions,sql` AND `)}` : sql``} ORDER BY created_at DESC,id LIMIT ${pageSize} OFFSET ${(page-1)*pageSize}`)).rows;
 }
 
 // keep some imports referenced

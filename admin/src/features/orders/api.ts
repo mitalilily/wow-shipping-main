@@ -11,6 +11,7 @@ import type {
 } from "./types";
 
 export interface OrderFiltersParams {
+  stage?: string;
   search?: string;
   status?: string;
   orderType?: string;

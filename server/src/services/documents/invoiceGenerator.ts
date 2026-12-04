@@ -103,6 +103,7 @@ function rupeesToWords(amount: number): string {
 }
 
 export interface InvoiceRenderData {
+  invoiceNumber?: string;
   orderId: string;
   awb: string;
   /** Actual seller-facing courier, never the internal provider/aggregator. */
@@ -228,7 +229,7 @@ export function renderInvoicePdf(data: InvoiceRenderData): Promise<Buffer> {
     // ── Invoice meta (left) + party "Ship From" anchor ──────
     const metaTop = y;
     const metaPairs: [string, string][] = [
-      ["Invoice No.", `INV-${orderId}`],
+      ["Invoice No.", data.invoiceNumber || `INV-${orderId}`],
       ["Invoice Date", orderDate],
       ["Order No.", orderId],
       ["AWB No.", awb || "-"],
@@ -497,6 +498,7 @@ export async function generateInvoice(order: OrderRow): Promise<Buffer> {
   const courierName = (await sellerCourierName(order.courierId)) ?? brand.name;
 
   return renderInvoicePdf({
+    invoiceNumber: typeof (order.metadata as Record<string,unknown> | null)?.invoiceNumber === 'string' ? String((order.metadata as Record<string,unknown>).invoiceNumber) : undefined,
     orderId: order.orderId,
     awb: order.awb ?? "",
     courierName,

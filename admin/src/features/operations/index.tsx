@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -24,41 +25,48 @@ import {
   Plus,
   RefreshCw,
   Pencil,
+  Trash2,
+  Columns3,
+  Search,
+  ArrowLeft,
 } from "lucide-react";
 import dayjs from "dayjs";
 import { api } from "@/lib/api";
 import { useCan } from "@/contexts/AuthContext";
 import { useUsers } from "@/features/users/queries";
 import { useDebounce } from "@/hooks/useDebounce";
-import PageHeader from "@/components/common/PageHeader";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 type Resource =
-  "recipients" | "warehouses" | "pickups" | "enquiries" | "recharges";
+  | "recipients"
+  | "warehouses"
+  | "pickups"
+  | "enquiries"
+  | "recharges";
 type Row = Record<string, any> & { id: string };
 const config = {
   recipients: {
-    title: "Recipients / Customers",
+    title: "Recipient/Customer",
     icon: BookUser,
     subtitle:
       "Maintain delivery contacts and reusable addresses for each seller",
-    create: "Add Recipient",
+    create: "Create Client",
   },
   warehouses: {
-    title: "Warehouses",
+    title: "Warehouse",
     icon: Building2,
     subtitle: "Manage the pickup locations used by your sellers and shipments",
     create: "Create Warehouse",
   },
   pickups: {
-    title: "Pickup Requests",
+    title: "Pickup Request",
     icon: Truck,
     subtitle:
       "Schedule collections for booked shipments at a seller's warehouse",
     create: "Create Pickup",
   },
   enquiries: {
-    title: "Contact Enquiries",
+    title: "Contact Form Details",
     icon: Mail,
     subtitle: "Review messages submitted through the WOW contact form",
     create: "",
@@ -71,8 +79,8 @@ const config = {
   },
 };
 const states: Record<Resource, string[]> = {
-  recipients: ['active','inactive'],
-  warehouses: ['active','inactive'],
+  recipients: ["active", "inactive"],
+  warehouses: ["active", "inactive"],
   pickups: [
     "open",
     "processing",
@@ -95,9 +103,9 @@ function Status({ value }: { value: string }) {
   return (
     <Tag
       color={
-        ["paid", "accepted", "completed", "requested"].includes(value)
+        ["paid", "accepted", "completed", "requested", "active"].includes(value)
           ? "green"
-          : ["rejected", "cancelled", "partial"].includes(value)
+          : ["rejected", "cancelled", "partial", "inactive"].includes(value)
             ? "orange"
             : "blue"
       }
@@ -108,6 +116,12 @@ function Status({ value }: { value: string }) {
 }
 
 export default function OperationsPage({ resource }: { resource: Resource }) {
+  const [params, setParams] = useSearchParams();
+  const creating = params.has("create"),
+    editId = params.get("edit"),
+    isForm = creating || !!editId;
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]),
+    [columnMenu, setColumnMenu] = useState(false);
   const c = config[resource],
     cache = useQueryClient();
   const [search, setSearch] = useState(""),
@@ -162,7 +176,21 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
         })
       ).data,
   });
+  const record = useQuery({
+    queryKey: ["operations-record", resource, editId],
+    enabled: !!editId,
+    queryFn: async () =>
+      (await api.get(`/operations/${resource}/${editId}`)).data.row,
+  });
+  useEffect(() => {
+    if (creating) populate(null);
+    else if (record.data) populate(record.data);
+    else if (!editId) setEditing(undefined);
+  }, [creating, editId, record.data]);
   function open(row: Row | null) {
+    setParams(row ? { edit: row.id } : { create: "1" });
+  }
+  function populate(row: Row | null) {
     form.resetFields();
     setEditing(row);
     if (!row) {
@@ -184,6 +212,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
       alternatePhone: row.alternate_phone,
       gstNumber: row.gst_number,
       contactName: row.contact_name,
+      companyName: row.company_name,
       addressLine1: row.address_line_1,
       addressLine2: row.address_line_2,
       isActive: row.is_active,
@@ -217,6 +246,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
         );
       else message.success("Changes saved");
       setEditing(undefined);
+      setParams({});
       void cache.invalidateQueries({ queryKey: ["operations"] });
       void cache.invalidateQueries({ queryKey: ["pickup-options"] });
     } catch (error) {
@@ -225,12 +255,13 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
       setSaving(false);
     }
   }
-  async function pickupAction(row: Row, status: string,reviewNote?:string) {
+  async function pickupAction(row: Row, status: string, reviewNote?: string) {
     setSaving(true);
     try {
       if (status === "dispatch")
         await api.post(`/operations/pickups/${row.id}/dispatch`);
-      else await api.put(`/operations/pickups/${row.id}`, { status,reviewNote });
+      else
+        await api.put(`/operations/pickups/${row.id}`, { status, reviewNote });
       message.success("Pickup updated");
       void cache.invalidateQueries({ queryKey: ["operations"] });
     } catch (error) {
@@ -241,16 +272,21 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
   }
   const columns: any[] = [
     {
+      title: "#",
+      key: "number",
+      render: (_: unknown, __: Row, i: number) => (page - 1) * 25 + i + 1,
+    },
+    {
       title: "Seller",
       dataIndex: "seller_name",
       render: (value: string) => value || "—",
-      hidden: resource === "enquiries",
+      hidden: ["enquiries", "recipients", "warehouses"].includes(resource),
     },
   ];
   if (resource === "recipients")
     columns.push(
       {
-        title: "Recipient",
+        title: "Client Name",
         render: (_: unknown, r: Row) => `${r.first_name} ${r.last_name}`,
       },
       { title: "Mobile", dataIndex: "phone" },
@@ -273,7 +309,8 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
   if (resource === "warehouses")
     columns.push(
       { title: "Warehouse", dataIndex: "nickname" },
-      { title: "Contact", dataIndex: "contact_name" },
+      { title: "Company Name", dataIndex: "company_name" },
+      { title: "Contact Person", dataIndex: "contact_name" },
       { title: "Mobile", dataIndex: "phone" },
       {
         title: "Address",
@@ -362,7 +399,38 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
                 {r.status === "requested" ? "Complete" : "Cancel"}
               </Button>
             )}
-            {canEdit&&r.status==='partial'&&<Button size="small" onClick={()=>{let note='';Modal.confirm({title:'Resolve carrier review',content:<><p>Confirm the carrier outcome before closing this request.</p><Input.TextArea aria-label="Carrier review note" placeholder="Record the verified carrier outcome" onChange={e=>note=e.target.value}/></>,okText:'Mark Complete',onOk:async()=>{if(!note.trim())throw new Error('A carrier review note is required');await pickupAction(r,'completed',note)}})}}>Resolve Review</Button>}
+            {canEdit && r.status === "partial" && (
+              <Button
+                size="small"
+                onClick={() => {
+                  let note = "";
+                  Modal.confirm({
+                    title: "Resolve carrier review",
+                    content: (
+                      <>
+                        <p>
+                          Confirm the carrier outcome before closing this
+                          request.
+                        </p>
+                        <Input.TextArea
+                          aria-label="Carrier review note"
+                          placeholder="Record the verified carrier outcome"
+                          onChange={(e) => (note = e.target.value)}
+                        />
+                      </>
+                    ),
+                    okText: "Mark Complete",
+                    onOk: async () => {
+                      if (!note.trim())
+                        throw new Error("A carrier review note is required");
+                      await pickupAction(r, "completed", note);
+                    },
+                  });
+                }}
+              >
+                Resolve Review
+              </Button>
+            )}
             <Button
               size="small"
               onClick={() =>
@@ -380,15 +448,38 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
             </Button>
           </Space>
         ) : (
-          <Button
-            size="small"
-            icon={<Pencil size={12} />}
-            onClick={() => open(r)}
-          >
-            {canEdit && (resource !== "recharges" || r.status === "pending")
-              ? "Edit"
-              : "View"}
-          </Button>
+          <Space>
+            <Button
+              size="small"
+              icon={<Pencil size={12} />}
+              onClick={() => open(r)}
+            >
+              {canEdit && (resource !== "recharges" || r.status === "pending")
+                ? "Edit"
+                : "View"}
+            </Button>
+            {resource === "recipients" && canEdit && (
+              <Button
+                aria-label="Delete recipient"
+                icon={<Trash2 size={14} />}
+                onClick={() =>
+                  Modal.confirm({
+                    title: "Delete this recipient?",
+                    content:
+                      "The contact will be removed from saved recipient searches.",
+                    okText: "Delete",
+                    okButtonProps: { danger: true },
+                    onOk: async () => {
+                      await api.delete(`/operations/recipients/${r.id}`);
+                      await cache.invalidateQueries({
+                        queryKey: ["operations"],
+                      });
+                    },
+                  })
+                }
+              />
+            )}
+          </Space>
         ),
     },
   );
@@ -407,359 +498,454 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
       <Input type={type} maxLength={type === "email" ? 254 : 500} />
     </Form.Item>
   );
+  const visibleColumns = columns.filter(
+    (col) => !col.hidden && !hiddenColumns.includes(String(col.title)),
+  );
   return (
-    <div className="space-y-4">
-      <PageHeader
-        icon={c.icon}
-        title={c.title}
-        subtitle={c.subtitle}
-        titleExtra={
-          c.create && canEdit ? (
-            <Button
-              type="primary"
-              icon={<Plus size={15} />}
-              onClick={() => open(null)}
-            >
-              {c.create}
-            </Button>
-          ) : undefined
-        }
-      />
-      {error && <Alert type="error" showIcon message={errorMessage(error)} />}
-      <div className="bg-background-elevated border border-border-light rounded-xl p-4 space-y-4">
-        <Space wrap>
-          <Input.Search
-            aria-label="Search records"
-            placeholder="Search records"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            allowClear
-          />
-          {resource !== "enquiries" && (
-            <Select
-              aria-label="Filter by seller"
-              placeholder="All Sellers"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              value={seller}
-              options={sellerOptions}
-              onChange={(value) => {
-                setSeller(value);
-                setPage(1);
-              }}
-              className="min-w-52"
-            />
-          )}
-          {states[resource].length > 0 && (
-            <Select
-              aria-label="Filter by status"
-              placeholder="All Statuses"
-              allowClear
-              value={status}
-              options={states[resource].map((s) => ({
-                value: s,
-                label: label(s),
-              }))}
-              onChange={(value) => {
-                setStatus(value);
-                setPage(1);
-              }}
-              className="min-w-36"
-            />
-          )}
-          <DatePicker.RangePicker
-            onChange={(_, values) => {
-              setDates(
-                values[0] && values[1] ? (values as [string, string]) : null,
-              );
-              setPage(1);
-            }}
-          />
-          <Button
-            aria-label="Refresh"
-            icon={<RefreshCw size={14} />}
-            onClick={() =>
-              void cache.invalidateQueries({ queryKey: ["operations"] })
-            }
-          />
-        </Space>
-        <Table
-          rowKey="id"
-          size="small"
-          loading={isFetching}
-          dataSource={data?.rows ?? []}
-          columns={columns.filter((c) => !c.hidden)}
-          scroll={{ x: "max-content" }}
-          pagination={{
-            current: page,
-            pageSize: 25,
-            total: data?.pagination.total ?? 0,
-            onChange: setPage,
-            showSizeChanger: false,
-            showTotal: (total) => `${total} records`,
-          }}
+    <div>
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          message={errorMessage(error)}
+          className="mb-4"
         />
-      </div>
-      <Modal
-        title={editing ? `${canEdit ? "Edit" : "View"} ${c.title}` : c.create}
-        open={editing !== undefined}
-        onCancel={() => setEditing(undefined)}
-        onOk={save}
-        confirmLoading={saving}
-        width={760}
-        okButtonProps={{
-          disabled:
-            !canEdit ||
-            (resource === "recharges" &&
-              !!editing &&
-              editing.status !== "pending"),
-        }}
-        destroyOnClose
-      >
-        <Form form={form} layout="vertical" disabled={!canEdit}>
-          {!editing && resource !== "enquiries" && (
-            <Form.Item name="userId" label="Seller" rules={required}>
+      )}
+      {!isForm ? (
+        <section className="portal-panel">
+          <div className="portal-toolbar">
+            {resource !== "enquiries" && (
               <Select
+                allowClear
                 showSearch
                 optionFilterProp="label"
+                aria-label="Filter by client"
+                placeholder="All Clients"
+                value={seller}
                 options={sellerOptions}
+                onChange={(v) => {
+                  setSeller(v);
+                  setPage(1);
+                }}
+                style={{ minWidth: 180 }}
               />
-            </Form.Item>
+            )}
+            {!["recipients", "warehouses"].includes(resource) && (
+              <>
+                <Select
+                  allowClear
+                  aria-label="Filter by status"
+                  placeholder="Status: All"
+                  value={status}
+                  options={states[resource].map((value) => ({
+                    value,
+                    label: label(value),
+                  }))}
+                  onChange={(v) => {
+                    setStatus(v);
+                    setPage(1);
+                  }}
+                  style={{ minWidth: 150 }}
+                />
+                <DatePicker.RangePicker
+                  onChange={(_, v) => {
+                    setDates(v[0] && v[1] ? (v as [string, string]) : null);
+                    setPage(1);
+                  }}
+                />
+              </>
+            )}
+            {c.create && canEdit && (
+              <Button
+                type="primary"
+                icon={<Plus size={15} />}
+                onClick={() => open(null)}
+                style={{ height: 41 }}
+              >
+                {c.create}
+              </Button>
+            )}
+          </div>
+          <div className="portal-table-search">
+            <Input
+              prefix={<Search size={15} />}
+              allowClear
+              aria-label="Search records"
+              placeholder={
+                resource === "recipients"
+                  ? "Search clients…"
+                  : "Search records…"
+              }
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+            <Button
+              aria-label="Column visibility"
+              icon={<Columns3 size={16} />}
+              onClick={() => setColumnMenu(!columnMenu)}
+            />
+            <Button
+              aria-label="Refresh"
+              icon={<RefreshCw size={16} />}
+              onClick={() =>
+                void cache.invalidateQueries({ queryKey: ["operations"] })
+              }
+            />
+          </div>
+          {columnMenu && (
+            <div className="px-5 pb-4 flex gap-4 flex-wrap">
+              {columns
+                .filter((col) => !col.hidden && col.title)
+                .map((col) => (
+                  <label className="text-xs flex gap-2" key={String(col.title)}>
+                    <input
+                      type="checkbox"
+                      checked={!hiddenColumns.includes(String(col.title))}
+                      onChange={(e) =>
+                        setHiddenColumns((old) =>
+                          e.target.checked
+                            ? old.filter((v) => v !== String(col.title))
+                            : [...old, String(col.title)],
+                        )
+                      }
+                    />
+                    {col.title}
+                  </label>
+                ))}
+            </div>
           )}
-          {editing && (
-            <Form.Item name="userId" hidden>
-              <Input />
-            </Form.Item>
+          <Table
+            className="portal-data-table"
+            rowKey="id"
+            loading={isFetching}
+            dataSource={data?.rows ?? []}
+            columns={visibleColumns}
+            scroll={{ x: "max-content" }}
+            pagination={{
+              current: page,
+              pageSize: 25,
+              total: data?.pagination.total ?? 0,
+              onChange: setPage,
+              showSizeChanger: false,
+              showTotal: (total, range) =>
+                `Showing ${range[0]}-${range[1]} of ${total} Rows`,
+            }}
+          />
+        </section>
+      ) : (
+        <>
+          <div className="mb-5 flex items-center gap-3">
+            <Button
+              icon={<ArrowLeft size={15} />}
+              onClick={() => setParams({})}
+            >
+              Back
+            </Button>
+            <h2 className="text-lg font-bold">
+              {editing ? `Edit ${c.title}` : c.create}
+            </h2>
+          </div>
+          {record.isError && (
+            <Alert type="error" message="Unable to load this record" />
           )}
-          {resource === "recipients" && (
-            <>
-              <div className="grid grid-cols-2 gap-x-4">
-                {field("firstName", "First Name")}
-                {field("lastName", "Last Name", true)}
-                {field("phone", "Mobile")}
-                {field("alternatePhone", "Alternate Mobile", true)}
-                {field("email", "Email", true, "email")}
-                {field("gstNumber", "GST Number", true)}
-              </div>
-              <Form.List name="addresses">
-                {(fields, { add, remove }) => (
-                  <>
-                    {fields.map(({ key, name, ...rest }) => (
-                      <div className="border rounded-lg p-3 mb-3" key={key}>
-                        <Form.Item
-                          {...rest}
-                          name={[name, "addressLine1"]}
-                          label="Address"
-                          rules={required}
-                        >
-                          <Input.TextArea maxLength={500} />
-                        </Form.Item>
-                        <div className="grid grid-cols-2 gap-x-4">
-                          {[
-                            "addressLine2",
-                            "pincode",
-                            "city",
-                            "state",
-                            "country",
-                          ].map((n) => (
+          <div className="portal-form-section">
+            <Form
+              form={form}
+              layout="vertical"
+              disabled={!canEdit}
+              className="portal-form"
+            >
+              {!editing && resource !== "enquiries" && (
+                <Form.Item name="userId" label="Client" rules={required}>
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    options={sellerOptions}
+                  />
+                </Form.Item>
+              )}
+              {editing && (
+                <Form.Item name="userId" hidden>
+                  <Input />
+                </Form.Item>
+              )}
+              {resource === "recipients" && (
+                <>
+                  <div className="grid grid-cols-2 gap-x-4">
+                    {field("firstName", "First Name")}
+                    {field("lastName", "Last Name", true)}
+                    {field("phone", "Mobile")}
+                    {field("alternatePhone", "Alternate Mobile", true)}
+                    {field("email", "Email", true, "email")}
+                    {field("gstNumber", "GST Number", true)}
+                  </div>
+                  <Form.List name="addresses">
+                    {(fields, { add, remove }) => (
+                      <>
+                        {fields.map(({ key, name, ...rest }) => (
+                          <div className="border rounded-lg p-3 mb-3" key={key}>
                             <Form.Item
-                              key={n}
                               {...rest}
-                              name={[name, n]}
-                              label={
-                                n === "addressLine2"
-                                  ? "Address Line 2"
-                                  : label(n)
-                              }
-                              rules={n === "addressLine2" ? [] : required}
+                              name={[name, "addressLine1"]}
+                              label="Address"
+                              rules={required}
                             >
-                              <Input />
+                              <Input.TextArea maxLength={500} />
                             </Form.Item>
-                          ))}
-                        </div>
-                        {fields.length > 1 && (
-                          <Button onClick={() => remove(name)}>
-                            Remove address
+                            <div className="grid grid-cols-2 gap-x-4">
+                              {[
+                                "addressLine2",
+                                "pincode",
+                                "city",
+                                "state",
+                                "country",
+                              ].map((n) => (
+                                <Form.Item
+                                  key={n}
+                                  {...rest}
+                                  name={[name, n]}
+                                  label={
+                                    n === "addressLine2"
+                                      ? "Address Line 2"
+                                      : label(n)
+                                  }
+                                  rules={n === "addressLine2" ? [] : required}
+                                >
+                                  <Input />
+                                </Form.Item>
+                              ))}
+                            </div>
+                            {fields.length > 1 && (
+                              <Button onClick={() => remove(name)}>
+                                Remove address
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                        {fields.length < 10 && (
+                          <Button onClick={() => add({ country: "India" })}>
+                            Add Another Address
                           </Button>
                         )}
-                      </div>
-                    ))}
-                    {fields.length < 10 && (
-                      <Button onClick={() => add({ country: "India" })}>
-                        Add Another Address
-                      </Button>
+                      </>
                     )}
-                  </>
-                )}
-              </Form.List>
-              <Form.Item name="isActive" label="Active" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </>
-          )}
-          {resource === "warehouses" && (
-            <>
-              <div className="grid grid-cols-2 gap-x-4">
-                {field("nickname", "Warehouse Name")}
-                {field("contactName", "Contact Name")}
-                {field("phone", "Mobile")}
-                {field("email", "Email", false, "email")}
-              </div>
-              {field(
-                "addressLine1",
-                "Address (include building / road number)",
+                  </Form.List>
+                  <Form.Item
+                    name="isActive"
+                    label="Active"
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                </>
               )}
-              {field("addressLine2", "Address Line 2", true)}
-              <div className="grid grid-cols-2 gap-x-4">
-                {field("pincode", "Pincode")}
-                {field("city", "City")}
-                {field("state", "State")}
-                {field("country", "Country")}
-              </div>
-              <Form.Item name="isActive" label="Active" valuePropName="checked">
-                <Switch />
-              </Form.Item>
-            </>
-          )}
-          {resource === "pickups" && !editing && (
-            <>
-              <Form.Item name="warehouseId" label="Warehouse" rules={required}>
-                <Select
-                  options={options.data?.warehouses?.map((w: Row) => ({
-                    value: w.id,
-                    label: w.nickname,
-                  }))}
-                  onChange={() =>
-                    form.setFieldsValue({ orderIds: [], courierId: undefined })
-                  }
-                />
-              </Form.Item>
-              <Form.Item name="courierId" label="Courier" rules={required}>
-                <Select
-                  options={
-                    Array.from(
-                      new Map(
-                        (options.data?.orders ?? [])
-                          .filter((o: Row) => o.pickup_address_id === warehouse)
-                          .map((o: Row) => [
-                            o.courier_id,
-                            { value: o.courier_id, label: o.courier_name },
-                          ]),
-                      ).values(),
-                    ) as any[]
-                  }
-                  onChange={() => form.setFieldValue("orderIds", [])}
-                />
-              </Form.Item>
-              <Form.Item name="orderIds" label="Booked Orders" rules={required}>
-                <Select
-                  mode="multiple"
-                  showSearch
-                  optionFilterProp="label"
-                  options={(options.data?.orders ?? [])
-                    .filter(
-                      (o: Row) =>
-                        o.pickup_address_id === warehouse &&
-                        o.courier_id === courier,
-                    )
-                    .map((o: Row) => ({
-                      value: o.id,
-                      label: `${o.order_id} · ${o.awb}`,
-                    }))}
-                />
-              </Form.Item>
-              <div className="grid grid-cols-3 gap-4">
-                <Form.Item
-                  name="packageCount"
-                  label="Expected Packages"
-                  rules={required}
-                >
-                  <InputNumber min={1} max={5000} />
-                </Form.Item>
-                <Form.Item
-                  name="pickupDate"
-                  label="Pickup Date"
-                  rules={required}
-                >
-                  <DatePicker
-                    disabledDate={(d) => d.isBefore(dayjs().startOf("day"))}
+              {resource === "warehouses" && (
+                <>
+                  <h2 className="mb-5 text-base font-bold">
+                    Warehouse & Contact
+                  </h2>
+                  <div className="grid sm:grid-cols-4 gap-x-4">
+                    {field("nickname", "Warehouse Name")}
+                    {field("companyName", "Company Name")}
+                    {field("contactName", "Contact Name")}
+                    {field("phone", "Mobile")}
+                    {field("email", "Email", false, "email")}
+                  </div>
+                  <h2 className="my-6 text-base font-bold">Pickup Address</h2>
+                  {field(
+                    "addressLine1",
+                    "Address (include building / road number)",
+                  )}
+                  {field("addressLine2", "Address Line 2", true)}
+                  <div className="grid grid-cols-2 gap-x-4">
+                    {field("pincode", "Pincode")}
+                    {field("city", "City")}
+                    {field("state", "State")}
+                    {field("country", "Country")}
+                  </div>
+                  <Form.Item
+                    name="isActive"
+                    label="Active"
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                </>
+              )}
+              {resource === "pickups" && !editing && (
+                <>
+                  <Form.Item
+                    name="warehouseId"
+                    label="Warehouse"
+                    rules={required}
+                  >
+                    <Select
+                      options={options.data?.warehouses?.map((w: Row) => ({
+                        value: w.id,
+                        label: w.nickname,
+                      }))}
+                      onChange={() =>
+                        form.setFieldsValue({
+                          orderIds: [],
+                          courierId: undefined,
+                        })
+                      }
+                    />
+                  </Form.Item>
+                  <Form.Item name="courierId" label="Courier" rules={required}>
+                    <Select
+                      options={
+                        Array.from(
+                          new Map(
+                            (options.data?.orders ?? [])
+                              .filter(
+                                (o: Row) => o.pickup_address_id === warehouse,
+                              )
+                              .map((o: Row) => [
+                                o.courier_id,
+                                { value: o.courier_id, label: o.courier_name },
+                              ]),
+                          ).values(),
+                        ) as any[]
+                      }
+                      onChange={() => form.setFieldValue("orderIds", [])}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="orderIds"
+                    label="Booked Orders"
+                    rules={required}
+                  >
+                    <Select
+                      mode="multiple"
+                      showSearch
+                      optionFilterProp="label"
+                      options={(options.data?.orders ?? [])
+                        .filter(
+                          (o: Row) =>
+                            o.pickup_address_id === warehouse &&
+                            o.courier_id === courier,
+                        )
+                        .map((o: Row) => ({
+                          value: o.id,
+                          label: `${o.order_id} · ${o.awb}`,
+                        }))}
+                    />
+                  </Form.Item>
+                  <div className="grid grid-cols-3 gap-4">
+                    <Form.Item
+                      name="packageCount"
+                      label="Expected Packages"
+                      rules={required}
+                    >
+                      <InputNumber min={1} max={5000} />
+                    </Form.Item>
+                    <Form.Item
+                      name="pickupDate"
+                      label="Pickup Date"
+                      rules={required}
+                    >
+                      <DatePicker
+                        disabledDate={(d) => d.isBefore(dayjs().startOf("day"))}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="pickupTime"
+                      label="Pickup Time"
+                      rules={required}
+                    >
+                      <Input type="time" />
+                    </Form.Item>
+                  </div>
+                  <Alert
+                    type="info"
+                    message="Saving creates an open request. Submit it to the courier after reviewing the details."
                   />
-                </Form.Item>
-                <Form.Item
-                  name="pickupTime"
-                  label="Pickup Time"
-                  rules={required}
-                >
-                  <Input type="time" />
-                </Form.Item>
-              </div>
-              <Alert
-                type="info"
-                message="Saving creates an open request. Submit it to the courier after reviewing the details."
-              />
-            </>
-          )}
-          {resource === "recharges" &&
-            (!editing ? (
-              <>
-                <Form.Item name="amount" label="Amount (INR)" rules={required}>
-                  <InputNumber min={1} max={500000} precision={2} />
-                </Form.Item>
-                {field("reference", "UTR / Bank Reference")}
-                <Form.Item name="notes" label="Notes">
-                  <Input.TextArea maxLength={1000} />
-                </Form.Item>
-              </>
-            ) : (
-              <>
-                <p className="mb-4">
-                  {editing.seller_name} ·{" "}
-                  {formatCurrency(Number(editing.amount))} · {editing.reference}
-                </p>
-                <Alert
-                  className="mb-4"
-                  type="warning"
-                  message="Verify the bank reference and received amount. Marking Paid credits the wallet once; reviewed requests cannot be changed."
-                />
-                <Form.Item name="status" label="Decision" rules={required}>
-                  <Select
-                    disabled={editing.status !== "pending"}
-                    options={[
-                      { value: "pending", label: "Pending" },
-                      { value: "paid", label: "Paid" },
-                      { value: "rejected", label: "Rejected" },
-                    ]}
-                  />
-                </Form.Item>
-                <Form.Item name="reviewNote" label="Review Note">
-                  <Input.TextArea maxLength={2000} />
-                </Form.Item>
-              </>
-            ))}
-          {resource === "enquiries" && editing && (
-            <>
-              <div className="whitespace-pre-wrap rounded-lg bg-surface-muted p-4 mb-4">
-                {editing.message}
-              </div>
-              <Form.Item name="status" label="Status" rules={required}>
-                <Select
-                  options={states.enquiries.map((s) => ({
-                    value: s,
-                    label: label(s),
-                  }))}
-                />
-              </Form.Item>
-              <Form.Item name="reviewNote" label="Review Note">
-                <Input.TextArea maxLength={2000} />
-              </Form.Item>
-            </>
-          )}
-        </Form>
-      </Modal>
+                </>
+              )}
+              {resource === "recharges" &&
+                (!editing ? (
+                  <>
+                    <Form.Item
+                      name="amount"
+                      label="Amount (INR)"
+                      rules={required}
+                    >
+                      <InputNumber min={1} max={500000} precision={2} />
+                    </Form.Item>
+                    {field("reference", "UTR / Bank Reference")}
+                    <Form.Item name="notes" label="Notes">
+                      <Input.TextArea maxLength={1000} />
+                    </Form.Item>
+                  </>
+                ) : (
+                  <>
+                    <p className="mb-4">
+                      {editing.seller_name} ·{" "}
+                      {formatCurrency(Number(editing.amount))} ·{" "}
+                      {editing.reference}
+                    </p>
+                    <Alert
+                      className="mb-4"
+                      type="warning"
+                      message="Verify the bank reference and received amount. Marking Paid credits the wallet once; reviewed requests cannot be changed."
+                    />
+                    <Form.Item name="status" label="Decision" rules={required}>
+                      <Select
+                        disabled={editing.status !== "pending"}
+                        options={[
+                          { value: "pending", label: "Pending" },
+                          { value: "paid", label: "Paid" },
+                          { value: "rejected", label: "Rejected" },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item name="reviewNote" label="Review Note">
+                      <Input.TextArea maxLength={2000} />
+                    </Form.Item>
+                  </>
+                ))}
+              {resource === "enquiries" && editing && (
+                <>
+                  <div className="whitespace-pre-wrap rounded-lg bg-surface-muted p-4 mb-4">
+                    {editing.message}
+                  </div>
+                  <Form.Item name="status" label="Status" rules={required}>
+                    <Select
+                      options={states.enquiries.map((s) => ({
+                        value: s,
+                        label: label(s),
+                      }))}
+                    />
+                  </Form.Item>
+                  <Form.Item name="reviewNote" label="Review Note">
+                    <Input.TextArea maxLength={2000} />
+                  </Form.Item>
+                </>
+              )}
+            </Form>
+          </div>
+          <div className="portal-form-actions">
+            <Button onClick={() => setParams({})}>Cancel</Button>
+            <Button
+              type="primary"
+              onClick={save}
+              loading={saving}
+              disabled={
+                !canEdit ||
+                (resource === "recharges" &&
+                  !!editing &&
+                  editing.status !== "pending")
+              }
+            >
+              Submit
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

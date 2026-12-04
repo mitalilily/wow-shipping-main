@@ -98,6 +98,7 @@ export function warehouseInput(value: unknown) {
   return {
     ...a,
     nickname: text(data.nickname, "Warehouse name"),
+    companyName: text(data.companyName, 'Company name', false),
     contactName: text(data.contactName, "Contact name"),
     phone: phone(data.phone),
     email: email(data.email, true),

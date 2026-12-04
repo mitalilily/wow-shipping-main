@@ -23,6 +23,7 @@ import {
   pickupInput,
 } from "../services/operationsValidation.js";
 import { businessReportRows } from "../services/businessReports.js";
+import { portalDashboard } from '../services/portalDashboard.js';
 import { saveOperationalSetting,readOperationalSetting,packageDefaults,labelDefaults } from '../services/operationalSettings.js';
 import { saveWhatsAppSettings,sendWhatsAppNotification,whatsAppSettings } from '../services/whatsapp.js';
 
@@ -52,11 +53,16 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
       courierBrands: schema.courierBrands,
       orders: schema.orders,
       providerShipmentCosts: schema.providerShipmentCosts,
+      kycDocuments: schema.kycDocuments,
+      supportTickets: schema.supportTickets,
+      ndrEvents: schema.ndrEvents,
+      codRemittances: schema.codRemittances,
+      codRemittanceBatches: schema.codRemittanceBatches,
     };
     Object.assign(chosen,{platformSettings:schema.platformSettings});
     const statements = await generateMigration(
       generateDrizzleJson({}),
-      generateDrizzleJson({ ...chosen, userRoleEnum: schema.userRoleEnum }),
+      generateDrizzleJson({ ...chosen, userRoleEnum: schema.userRoleEnum, kycStatusEnum:schema.kycStatusEnum, remittanceStatusEnum:schema.remittanceStatusEnum, codRemittanceBatchStatusEnum:schema.codRemittanceBatchStatusEnum }),
     );
     for (const statement of statements) await pg.exec(statement);
     await ensureOperationsSchema(database);
@@ -323,6 +329,14 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
     );
     assert.equal(report.length, 1);
     assert.equal(report[0].courier, 'QA Courier');
+    const dashboard = await portalDashboard(staff, {from:'2000-01-01',to:'2099-12-31'},database);
+    assert.equal(dashboard.total,1);
+    assert.equal(dashboard.stages.pickup,1);
+    assert.equal(dashboard.pipeline[0].id,seller);
+    assert.equal((await portalDashboard({...staff,sellerIds:[other]},{from:'2000-01-01',to:'2099-12-31'},database)).total,0);
+    await assert.rejects(portalDashboard(staff,{userId:other},database),/outside your access/);
+    assert.equal((await businessReportRows('shipping_charges',{search:'QA Courier'},database)).length,1);
+    assert.equal((await businessReportRows('shipping_charges',{search:'not present'},database)).length,0);
     assert.equal(report[0].providerCost, null);
     assert.equal(report[0].netProfit, null);
     assert.equal(

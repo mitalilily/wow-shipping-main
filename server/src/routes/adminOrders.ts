@@ -1,11 +1,14 @@
 import { Router, type Request, type Response } from "express";
 import { param, body } from "express-validator";
-import { and,desc, eq } from "drizzle-orm";
+import { and,desc, eq,inArray } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { orders, ndrEvents, rtoEvents,pickupAddresses,kycDocuments } from "../db/schema.js";
 import { toDraftOrderInput } from "../controllers/order.controller.js";
-import { bulkDraftValidation,draftRatesValidation,shipDraftsValidation } from "../validators/order.validator.js";
-import { bulkCreateDraftOrders } from "../services/orderDraft.js";
+import { bulkDraftValidation,draftRatesValidation,shipDraftsValidation,draftOrderValidation } from "../validators/order.validator.js";
+import { bulkCreateDraftOrders, updateDraftOrder } from "../services/orderDraft.js";
+import { generateBulkLabels, getOrderInvoice, generateManifest } from '../services/documents/index.js';
+import { PDFDocument } from 'pdf-lib';
+import { pollTrackingUpdates } from '../services/trackingPoller.js';
 import { rateDrafts,shipDrafts } from "../services/draftShipping.js";
 import { assertSeller } from "../services/operations.js";
 import { AppError } from "../utils/AppError.js";
@@ -26,6 +29,37 @@ const router = Router();
 router.use(requireAdminAuth);
 // Seller scoping for staff admins (superadmin is unrestricted).
 router.use(attachAdminScope);
+router.put('/drafts/:id',requireAdminPermission('order.update_status'),[param('id').isUUID(),body('userId').isUUID(),...draftOrderValidation],validate,asyncHandler(async(req,res)=>{
+  await assertSeller({actorId:req.userId!,sellerIds:req.adminScope!.scopeIds()},req.body.userId);
+  const input=toDraftOrderInput(req.body,req.body.userId);
+  if(input.pickupAddressId){const location=await db.query.pickupAddresses.findFirst({where:and(eq(pickupAddresses.id,input.pickupAddressId),eq(pickupAddresses.userId,input.userId),eq(pickupAddresses.isActive,true))});if(!location)throw new AppError(400,'Choose an active warehouse belonging to this seller');}
+  res.json({order:await updateDraftOrder(req.params.id,input)});
+}));
+router.post('/sync-job',requireAdminPermission('order.update_status'),[body('orderIds').isArray({min:1,max:25}),body('orderIds.*').isUUID()],validate,asyncHandler(async(req,res)=>{
+  const selected=await db.select({userId:orders.userId}).from(orders).where(inArray(orders.id,req.body.orderIds));
+  if(selected.length!==new Set(req.body.orderIds).size)throw new AppError(404,'A selected order was not found');
+  for(const row of selected)req.adminScope!.assertCanAccessSeller(row.userId);
+  res.json(await pollTrackingUpdates({orderIds:req.body.orderIds,sellerIds:req.adminScope!.scopeIds(),limit:25}));
+}));
+router.post('/documents',[body('orderIds').isArray({min:1,max:100}),body('orderIds.*').isUUID(),body('kind').isIn(['labels','invoices','manifest'])],validate,asyncHandler(async(req,res)=>{
+  const selected=await db.select().from(orders).where(inArray(orders.id,req.body.orderIds));
+  if(selected.length!==new Set(req.body.orderIds).size)throw new AppError(404,'A selected order was not found');
+  for(const row of selected)req.adminScope!.assertCanAccessSeller(row.userId);
+  if(req.body.kind==='invoices')req.adminScope!.requirePermission('invoice.view');
+  const merged=await PDFDocument.create();const skipped:string[]=[];
+  for(const sellerId of new Set(selected.map(o=>o.userId))){
+    const sellerOrders=selected.filter(o=>o.userId===sellerId);
+    if(req.body.kind==='invoices'){
+      for(const order of sellerOrders){const result=await getOrderInvoice(order);const pdf=await PDFDocument.load(result.buffer);for(const page of await merged.copyPages(pdf,pdf.getPageIndices()))merged.addPage(page);}
+    }else{
+      const result=req.body.kind==='labels' ? await generateBulkLabels(sellerOrders.map(o=>o.id),sellerId) : await generateManifest(sellerOrders.map(o=>o.id),sellerId,{persist:false});
+      if('skipped' in result && Array.isArray(result.skipped))skipped.push(...result.skipped);
+      const pdf=await PDFDocument.load(result.buffer);for(const page of await merged.copyPages(pdf,pdf.getPageIndices()))merged.addPage(page);
+    }
+  }
+  res.setHeader('X-WowShipping-Skipped-Count',String(skipped.length));
+  res.type('application/pdf').attachment(`WOW-${req.body.kind}.pdf`).send(Buffer.from(await merged.save()));
+}));
 
 // Reuse the seller's drafts, authoritative pricing and booking services.
 router.post('/drafts',requireAdminPermission('order.update_status'),bulkDraftValidation,validate,asyncHandler(async(req,res)=>{

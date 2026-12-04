@@ -11,12 +11,11 @@ import {
   Table,
   Tabs,
   Upload,
-  message,
+  message, Modal,
 } from "antd";
-import { FileSpreadsheet, PackagePlus } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
 import { api } from "@/lib/api";
 import { useUsers } from "@/features/users/queries";
-import PageHeader from "@/components/common/PageHeader";
 import { formatCurrency } from "@/lib/utils";
 
 type Row = Record<string, any>;
@@ -198,12 +197,7 @@ export default function OrderWorkflowPage() {
   );
   return (
     <div className="space-y-4">
-      <PageHeader
-        icon={PackagePlus}
-        title="Create / Bulk Orders"
-        subtitle="Create drafts, review assigned seller rates, and book through WOW's existing shipping flow"
-      />
-      <div className="bg-background-elevated border border-border-light rounded-xl p-5">
+      <div className="portal-form-section">
         <Form
           form={form}
           layout="vertical"
@@ -249,7 +243,7 @@ export default function OrderWorkflowPage() {
               />
             </Form.Item>
           </div>
-          <Tabs
+          <Tabs activeKey="bulk" tabBarStyle={{display:"none"}}
             items={[
               {
                 key: "single",
@@ -385,7 +379,7 @@ export default function OrderWorkflowPage() {
         </Form>
       </div>
       {!!saved.length && (
-        <div className="bg-background-elevated border border-border-light rounded-xl p-5 space-y-4">
+        <div className="portal-form-section space-y-4">
           <Alert
             type="info"
             message={`${saved.length} saved drafts. Rates and booking below use the selected seller. For files containing multiple sellers, manage each seller's drafts from Orders.`}
@@ -432,14 +426,12 @@ export default function OrderWorkflowPage() {
               type="primary"
               loading={busy}
               onClick={() => {
-                import("antd").then(({ Modal }) =>
-                  Modal.confirm({
+                Modal.confirm({
                     title: "Book selected shipments?",
                     content:
                       "Booking uses the seller’s configured rates and wallet balance. Courier and KYC configuration must be ready.",
                     onOk: book,
-                  }),
-                );
+                  });
               }}
             >
               Book Selected Shipments
@@ -448,7 +440,7 @@ export default function OrderWorkflowPage() {
         </div>
       )}
       {result && (
-        <div className="bg-background-elevated border border-border-light rounded-xl p-5">
+        <div className="portal-form-section">
           <h2 className="font-semibold mb-3">Results</h2>
           <Table
             rowKey={(_, i) => String(i)}

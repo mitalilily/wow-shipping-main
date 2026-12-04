@@ -1,214 +1,243 @@
 import {
-  AlertTriangle, Bell,
-  BadgeCheck,
-  BarChart3,
-  BookOpen,
-  Calculator,
-  Coins,
-  CreditCard,
-  FileText,
-  HelpCircle,
   LayoutDashboard,
-  MapPin, Mail,
-  PackageOpen,
-  PenSquare,
-  PenTool,
-  ReceiptIndianRupee,
-  ScrollText,
-  Search,
-  Star,
-  Truck,
-  Undo2,
-  UserCircle2,
-  UserCog,
-  Users,
+  Package,
+  CreditCard,
   Wallet,
-  Wrench,
+  Users,
+  UserCog,
+  Warehouse,
+  Truck,
+  Mail,
+  LifeBuoy,
+  FileText,
+  Settings,
   Scale,
-  Webhook,
-  type LucideIcon
+  type LucideIcon,
 } from "lucide-react";
-
-export interface NavItem {
+type Visibility = {
+  requiresRole?: "superadmin";
+  requiresPermission?: string;
+  section?: string;
+};
+export interface NavItem extends Visibility {
   label: string;
   path: string;
   icon: LucideIcon;
-  /** When set, only users with this role see the entry. Default: visible to all admins. */
-  requiresRole?: "superadmin";
-  /**
-   * Staff-admin permission needed to open the page. Superadmins always pass.
-   * Keep in sync with the route guard in server/src/routes — hiding a menu the
-   * API rejects is what stops the panel firing 403s at itself.
-   */
-  requiresPermission?: string;
 }
-
-export interface NavGroup {
+export interface NavGroup extends Visibility {
   label: string;
   icon: LucideIcon;
   items: NavItem[];
-  /** When set, only users with this role see the group. */
-  requiresRole?: "superadmin";
-  requiresPermission?: string;
 }
-
 export type SidebarEntry = NavItem | NavGroup;
-
-function isGroup(entry: SidebarEntry): entry is NavGroup {
+export function isGroup(entry: SidebarEntry): entry is NavGroup {
   return "items" in entry;
 }
-
-export { isGroup };
-
-/**
- * Sidebar groups, organized by user task instead of internal data model.
- *
- * Sequence runs from "most-frequent daily work" to "rare admin / setup":
- *   1. Dashboard          — first thing they see
- *   2. Order Management   — day-to-day order work (Orders, NDR, RTO, Tracking)
- *   3. Sellers            — managing seller accounts (Sellers, Plans*, Team Members*)
- *   4. Support            — tickets (sits with seller-facing daily work)
- *   5. Finance            — money flows (Invoices, COD Remittance, Wallet)
- *   6. Insights           — Reports, Activity Log*
- *   7. Tools              — utilities (Rate Calculator)
- *   8. Configuration*     — platform setup (couriers, pricing, plans, serviceability)
- *   9. Marketing*         — Blogs
- *   10. Settings          — Account / Notifications
- *
- * Items marked * are superadmin-only.
- */
+const item = (
+  label: string,
+  path: string,
+  icon: LucideIcon,
+  permission?: string,
+): NavItem => ({ label, path, icon, requiresPermission: permission });
 export const sidebarConfig: SidebarEntry[] = [
-  { label: "International Shipping", path: "/international", icon: Truck, requiresRole: "superadmin" },
-  { label: "Dashboard", path: "/", icon: LayoutDashboard },
-
+  { ...item("Dashboard", "/", LayoutDashboard), section: "MAIN" },
   {
-    label: "Order Management",
-    icon: PackageOpen,
+    label: "Shipment Booking",
+    icon: Package,
+    section: "MAIN",
     items: [
-      { label: "Orders", path: "/orders", icon: PackageOpen },
-      { label: "Create / Bulk Orders", path: "/orders/create", icon: PackageOpen, requiresPermission:"order.update_status" },
-      { label: "Failed Deliveries (NDR)", path: "/ops/ndr", icon: AlertTriangle },
-      { label: "Returns (RTO)", path: "/ops/rto", icon: Undo2 },
-      { label: "Order Tracking", path: "/order-tracking", icon: Search },
+      item("All Orders", "/orders", Package),
+      item(
+        "Bulk Orders",
+        "/orders/bulk-create",
+        Package,
+        "order.update_status",
+      ),
+      item("NDR Orders", "/ops/ndr", Truck),
+      item(
+        "Weight Discrepancies",
+        "/weight-discrepancies",
+        Scale,
+        "weight.view",
+      ),
     ],
   },
-
   {
-    label: "Sellers",
+    label: "Rate Card",
+    icon: CreditCard,
+    section: "OPERATIONS",
+    requiresRole: "superadmin",
+    items: [
+      item("B2C Pricing", "/pricing/b2c", CreditCard),
+      item("B2B Pricing", "/pricing/b2b", CreditCard),
+    ],
+  },
+  {
+    label: "Remittance Management",
+    icon: Wallet,
+    section: "OPERATIONS",
+    items: [
+      item("COD Remittance", "/cod-remittance", Wallet, "codremittance.view"),
+      item(
+        "COD Payout",
+        "/cod-remittance?status=remitted",
+        Wallet,
+        "codremittance.view",
+      ),
+      item(
+        "Prepaid Credit",
+        "/credit-billing",
+        CreditCard,
+        "codremittance.view",
+      ),
+      item("Wallet", "/wallet", Wallet, "wallet.view"),
+    ],
+  },
+  {
+    ...item("Recipient/Customer", "/recipients", Users),
+    section: "MANAGEMENT",
+  },
+  {
+    label: "Seller Onboarding",
     icon: Users,
+    section: "MANAGEMENT",
     items: [
-      { label: "Sellers", path: "/users-management", icon: Users },
-      { label: "Plans", path: "/plans", icon: Star, requiresRole: "superadmin" },
-      { label: "Team Members", path: "/team-members", icon: UserCog, requiresRole: "superadmin" },
-    ],
-  },
-
-  { label: "Support", path: "/support-tickets", icon: HelpCircle },
-  { label: "Recipients / Customers", path: "/recipients", icon: Users },
-  { label: "Warehouses", path: "/warehouses", icon: MapPin },
-  { label: "Pickup Requests", path: "/pickup-requests", icon: Truck },
-  { label: "Contact Enquiries", path: "/contact-enquiries", icon: Mail, requiresRole: "superadmin" },
-  { label: "Webhook Deliveries", path: "/webhooks", icon: Webhook, requiresRole: "superadmin" },
-  {
-    label: "Finance",
-    icon: ReceiptIndianRupee,
-    items: [
-      { label: "Invoices", path: "/billing-invoices", icon: ReceiptIndianRupee, requiresPermission: "invoice.view" },
-      { label: "COD Remittance", path: "/cod-remittance", icon: Wallet, requiresPermission: "codremittance.view" },
-      { label: "Prepaid Credit", path: "/credit-billing", icon: CreditCard, requiresPermission: "codremittance.view" },
-      { label: "Wallet", path: "/wallet", icon: Coins, requiresPermission: "wallet.view" },
-      { label: "Recharge Requests", path: "/recharge-requests", icon: CreditCard, requiresPermission: "wallet.view" },
+      item("Pending Clients", "/users-management?tab=not_onboarded", Users),
+      item("Approve Clients", "/users-management?tab=verified", Users),
+      item("KYC Request", "/users-management?tab=pending_kyc", Users),
+      {
+        ...item("Plan Management", "/plans", CreditCard),
+        requiresRole: "superadmin",
+      },
     ],
   },
   {
-    label: "Insights",
-    icon: BarChart3,
-    items: [
-      { label: "Reports", path: "/reports", icon: FileText, requiresPermission: "report.preview" },
-      { label: "Activity Log", path: "/activity-log", icon: ScrollText, requiresRole: "superadmin" },
-    ],
-  },
-  { label: "Rate Calculator", path: "/rate-calculator", icon: Calculator },
-  {
-    label: "Dispute Management",
-    icon: Scale,
-    items: [
-      { label: "Weight Discrepancies", path: "/weight-discrepancies", icon: Scale, requiresPermission: "weight.view" },
-      { label: "Weight Freeze", path: "/weight-freezes", icon: Scale, requiresPermission: "weight.view" },
-    ],
-  },
-  {
-    label: "Configuration",
-    icon: Wrench,
+    label: "Staff Management",
+    icon: UserCog,
+    section: "MANAGEMENT",
     requiresRole: "superadmin",
     items: [
-      { label: "Couriers", path: "/couriers", icon: Truck },
-      { label: "Courier Brands", path: "/courier-brands", icon: BadgeCheck },
-      { label: "Service Providers", path: "/service-providers", icon: Wrench },
-      { label: "Serviceability", path: "/serviceability", icon: MapPin },
-      { label: "B2C Pricing", path: "/pricing/b2c", icon: CreditCard },
-      { label: "B2B Pricing", path: "/pricing/b2b", icon: CreditCard },
+      item("Roles", "/staff-roles", UserCog),
+      item("Staff", "/team-members", Users),
     ],
   },
-
+  { ...item("Warehouse", "/warehouses", Warehouse), section: "MANAGEMENT" },
   {
-    label: "Marketing",
-    icon: PenTool,
+    ...item("Pickup Request", "/pickup-requests", Truck),
+    section: "MANAGEMENT",
+  },
+  {
+    ...item("Contact Form Details", "/contact-enquiries", Mail),
+    section: "MANAGEMENT",
+    requiresRole: "superadmin",
+  },
+  {
+    ...item("Ticket Request", "/support-tickets", LifeBuoy),
+    section: "INSIGHTS",
+  },
+  {
+    ...item("Recharge Requests", "/recharge-requests", Wallet, "wallet.view"),
+    section: "INSIGHTS",
+  },
+  {
+    label: "Report",
+    icon: FileText,
+    section: "INSIGHTS",
+    requiresPermission: "report.preview",
+    items: [
+      item("Order Report", "/reports?report=orders", FileText),
+      item("User Wise Report", "/reports?report=user_wise", FileText),
+      item("My Shipping Summary", "/reports?report=shipping_summary", FileText),
+      item("Recharge History", "/reports?report=recharge_history", FileText),
+      item(
+        "Shipping Charge Report",
+        "/reports?report=shipping_charges",
+        FileText,
+      ),
+      item(
+        "Billing Invoice Report",
+        "/reports?report=table%3Abilling_invoices",
+        FileText,
+      ),
+    ],
+  },
+  {
+    label: "Setting",
+    icon: Settings,
+    section: "INSIGHTS",
     requiresRole: "superadmin",
     items: [
-      { label: "All Blogs", path: "/blogs", icon: BookOpen },
-      { label: "Create Blog", path: "/create-blog", icon: PenSquare },
-    ],
-  },
-
-  {
-    label: "Settings",
-    icon: UserCircle2,
-    items: [
-      { label: "My Account", path: "/account", icon: UserCircle2 },
-      { label: "Operational Settings", path: "/operational-settings", icon: Wrench, requiresRole: "superadmin" },
-      { label: "Notifications", path: "/notifications", icon: Bell },
-      { label: "Notification Settings", path: "/notifications/settings", icon: Wrench },
+      item(
+        "General Setting",
+        "/operational-settings?setting=general",
+        Settings,
+      ),
+      item(
+        "Label Preference",
+        "/operational-settings?setting=labels",
+        Settings,
+      ),
+      item("Shipping Companies", "/couriers", Truck),
+      item("Courier Accounts", "/service-providers", Truck),
+      item("COD Settings / Plans", "/plans", CreditCard),
+      item(
+        "WhatsApp Settings",
+        "/operational-settings?setting=whatsapp",
+        Settings,
+      ),
+      item(
+        "Status Mapping",
+        "/operational-settings?setting=status_mapping",
+        Settings,
+      ),
+      item(
+        "Default Weight Dimensions",
+        "/operational-settings?setting=dimensions",
+        Settings,
+      ),
+      item("International Shipping", "/international", Truck),
+      item("Serviceability", "/serviceability", Truck),
+      item("Activity Log", "/activity-log", FileText),
     ],
   },
 ];
-
-/**
- * Filters the sidebar config for the current viewer's role and permissions.
- * Superadmins see everything; a staff admin only sees entries whose
- * `requiresPermission` they hold, so the panel never links to a page the API
- * will refuse.
- *
- * `can` defaults to permissive so callers that only care about roles (and
- * superadmins) behave exactly as before.
- */
 export function visibleSidebarConfig(
   isSuperadmin: boolean,
   can: (permission: string) => boolean = () => true,
 ): SidebarEntry[] {
-  const allowed = (entry: { requiresRole?: "superadmin"; requiresPermission?: string }) => {
-    if (entry.requiresRole === "superadmin" && !isSuperadmin) return false;
-    if (entry.requiresPermission && !isSuperadmin && !can(entry.requiresPermission)) return false;
-    return true;
-  };
-
+  const allowed = (entry: Visibility) =>
+    (!entry.requiresRole || isSuperadmin) &&
+    (!entry.requiresPermission ||
+      isSuperadmin ||
+      can(entry.requiresPermission));
   return sidebarConfig
     .filter(allowed)
-    .map((entry) => (isGroup(entry) ? { ...entry, items: entry.items.filter(allowed) } : entry))
+    .map((entry) =>
+      isGroup(entry) ? { ...entry, items: entry.items.filter(allowed) } : entry,
+    )
     .filter((entry) => !isGroup(entry) || entry.items.length > 0);
 }
-
-/** Find the label of the currently active nav item */
-export function getActiveLabel(pathname: string): string {
-  for (const entry of sidebarConfig) {
-    if (isGroup(entry)) {
-      for (const item of entry.items) {
-        if (pathname === item.path) return item.label;
-      }
-    } else {
-      if (entry.path === "/" && pathname === "/") return entry.label;
-      if (entry.path !== "/" && pathname.startsWith(entry.path)) return entry.label;
-    }
-  }
-  return "Dashboard";
+export function navIsActive(
+  path: string,
+  pathname: string,
+  search = "",
+): boolean {
+  const target = new URL(path, "https://wow.invalid");
+  if (target.pathname !== pathname) return false;
+  const query = new URLSearchParams(search);
+  return (
+    [...target.searchParams].every(
+      ([key, value]) => query.get(key) === value,
+    ) &&
+    (!!target.search ||
+      !(target.pathname === "/cod-remittance" && query.has("status")))
+  );
+}
+export function getActiveLabel(pathname: string, search = ""): string {
+  for (const entry of sidebarConfig)
+    for (const link of isGroup(entry) ? entry.items : [entry])
+      if (navIsActive(link.path, pathname, search)) return link.label;
+  if (pathname === "/orders/create") return "Create Order";
+  if (pathname.startsWith("/orders/")) return "Order Details";
+  return "Admin Panel";
 }

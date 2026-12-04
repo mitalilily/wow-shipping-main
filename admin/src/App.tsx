@@ -40,6 +40,8 @@ import WebhookDeliveriesPage from "@/features/webhooks";
 import OperationsPage from "@/features/operations";
 import OperationalSettingsPage from "@/features/operations/SettingsPage";
 import OrderWorkflowPage from "@/features/operations/OrderWorkflowPage";
+import SingleBookingPage from '@/features/operations/SingleBookingPage';
+import RolesPage from '@/features/admin-staff/RolesPage';
 
 import InternationalManagementPage from "@/features/international";
 import { AdminDemoPage } from "@/features/international/AdminDemoPage";
@@ -63,7 +65,8 @@ export default function App() {
 
         {/* Orders & Reports */}
         <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/create" element={<PermissionRoute permission="order.update_status"><OrderWorkflowPage /></PermissionRoute>} />
+        <Route path="orders/create" element={<PermissionRoute permission="order.update_status"><SingleBookingPage /></PermissionRoute>} />
+        <Route path="orders/bulk-create" element={<PermissionRoute permission="order.update_status"><OrderWorkflowPage /></PermissionRoute>} />
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="reports" element={<PermissionRoute permission="report.preview"><ReportsPage /></PermissionRoute>} />
 
@@ -78,6 +81,7 @@ export default function App() {
 
         {/* Team members (staff admins & their permissions) — superadmin only */}
         <Route path="team-members" element={<SuperadminRoute><AdminStaffPage /></SuperadminRoute>} />
+        <Route path="staff-roles" element={<SuperadminRoute><RolesPage /></SuperadminRoute>} />
         <Route path="team-members/new" element={<SuperadminRoute><AdminStaffCreatePage /></SuperadminRoute>} />
         <Route path="team-members/:id" element={<SuperadminRoute><AdminStaffDetailPage /></SuperadminRoute>} />
 

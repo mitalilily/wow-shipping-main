@@ -6,6 +6,12 @@ import logger from "../config/logger.js";
 import { packageDefaults } from "./operationalSettings.js";
 
 const TAG = "[OrderDraft]";
+async function validateBookingStaff(input: DraftOrderInput) {
+  if (!input.bookingStaffId) return;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.bookingStaffId)) throw new AppError(400,'Choose a valid staff member');
+  const found = await db.execute(sql`SELECT id FROM users WHERE id=${input.bookingStaffId}::uuid AND is_active=true AND ((role='admin' AND assigned_seller_ids ? ${input.userId}) OR (role='user' AND parent_user_id=${input.userId}::uuid))`);
+  if (!found.rows.length) throw new AppError(400,'The selected staff member is not assigned to this seller');
+}
 
 type OrderRow = typeof orders.$inferSelect;
 type DraftRow = Pick<
@@ -62,6 +68,8 @@ type DraftProductItem = {
 };
 
 export interface DraftOrderInput {
+  bookingStaffId?: string;
+  invoiceNumber?: string;
   userId: string;
   orderId: string;
   orderType: "B2B" | "B2C";
@@ -159,6 +167,8 @@ function toDraftRow(input: DraftOrderInput, carryOver?: { source?: unknown }) {
     // No rate snapshot until a courier is chosen at ship-time.
     rateSnapshot: null,
     metadata: {
+      ...(input.bookingStaffId ? { bookingStaffId: input.bookingStaffId } : {}),
+      ...(input.invoiceNumber !== undefined ? { invoiceNumber: input.invoiceNumber } : {}),
       // Provenance the submitted form cannot know about — see updateDraftOrder.
       ...(carryOver?.source ? { source: carryOver.source } : {}),
       orderDate: input.orderDate ?? null,
@@ -198,6 +208,7 @@ export function draftMetadataForUpdate(existing: Pick<OrderRow, "metadata" | "de
  * booked) with the same orderId — mirroring the per-seller uniqueness rule.
  */
 export async function createDraftOrder(input: DraftOrderInput): Promise<OrderRow> {
+  await validateBookingStaff(input);
   if(input.orderType==='B2C'&&input.weight&&!(input.length&&input.breadth&&input.height)){
     const preset=(await packageDefaults(input.userId)).find(r=>r.weight>=input.weight!);
     if(preset)input={...input,length:input.length||preset.length,breadth:input.breadth||preset.breadth,height:input.height||preset.height};
@@ -335,6 +346,7 @@ export async function updateDraftOrder(
   draftId: string,
   input: DraftOrderInput,
 ): Promise<OrderRow> {
+  await validateBookingStaff(input);
   const existing = await db.query.orders.findFirst({
     where: and(eq(orders.id, draftId), eq(orders.userId, input.userId), orderNotDeleted),
     columns: { id: true, status: true, orderId: true, metadata: true, declaredValue: true, codAmount: true, items: true },

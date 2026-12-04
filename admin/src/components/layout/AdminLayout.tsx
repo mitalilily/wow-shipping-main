@@ -12,7 +12,7 @@ export default function AdminLayout() {
 
   return (
     <div
-      className="min-h-screen bg-background flex"
+      className="portal-shell bg-background flex"
       style={getThemeVarsStyle(mode)}
       data-theme={mode}
     >
@@ -28,9 +28,10 @@ export default function AdminLayout() {
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="portal-main">
           <Outlet />
         </main>
+        <footer className="portal-footer">© {new Date().getFullYear()} WOW SHIPPINGS. All Rights Reserved.</footer>
       </div>
     </div>
   );

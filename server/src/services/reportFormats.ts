@@ -39,10 +39,10 @@ export async function renderReportPdf(
   headers: string[],
   rows: string[][],
 ) {
-  if (headers.length > 8 || rows.length > 1000)
+  if (headers.length > 16 || rows.length > 1000)
     throw new AppError(
       400,
-      "PDF supports up to 8 selected fields and 1,000 rows. Choose fewer fields or use CSV / Excel for the full report.",
+      "PDF supports up to 16 selected fields and 1,000 rows. Choose fewer fields or use CSV / Excel for the full report.",
     );
   if (rows.some((row) => row.some((cell) => String(cell).length > 400)))
     throw new AppError(
@@ -52,7 +52,7 @@ export async function renderReportPdf(
   const { default: PDFDocument } = await import("pdfkit");
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
-        size: "A4",
+        size: headers.length > 8 ? "A3" : "A4",
         layout: "landscape",
         margin: 30,
         bufferPages: true,

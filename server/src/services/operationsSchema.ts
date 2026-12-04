@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS wowshipping_recipients (
  addresses jsonb NOT NULL CHECK (jsonb_typeof(addresses)='array'), is_active boolean NOT NULL DEFAULT true,
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS wowshipping_recipients_seller ON wowshipping_recipients(user_id,created_at);
+ALTER TABLE wowshipping_recipients ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+CREATE TABLE IF NOT EXISTS wowshipping_warehouse_profiles (
+ warehouse_id uuid PRIMARY KEY REFERENCES pickup_addresses(id) ON DELETE CASCADE,
+ company_name text NOT NULL DEFAULT '', updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS wowshipping_pickup_requests (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES users(id),
  warehouse_id uuid NOT NULL REFERENCES pickup_addresses(id), courier_id uuid NOT NULL REFERENCES couriers(id),

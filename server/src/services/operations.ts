@@ -81,6 +81,8 @@ export async function listOperations(
   const conditions: SQL[] = [
     resource === "enquiries" ? sql`true` : sellerScope(scope.sellerIds),
   ];
+  if (resource === 'recipients') conditions.push(sql`r.deleted_at IS NULL`);
+  if (filters.id) conditions.push(sql`r.id=${v.uuid(filters.id)}::uuid`);
   if (filters.userId && resource !== "enquiries") {
     v.uuid(filters.userId);
     conditions.push(sql`r.user_id=${filters.userId}::uuid`);
@@ -127,11 +129,11 @@ export async function listOperations(
     resource === "enquiries"
       ? sql``
       : sql`,coalesce(u.business_name,u.name,u.email,u.seller_code) AS seller_name,u.seller_code`;
-  const pickupJoin =
+  const pickupJoin = resource === 'warehouses' ? sql`LEFT JOIN wowshipping_warehouse_profiles wp ON wp.warehouse_id=r.id` :
     resource === "pickups"
       ? sql`LEFT JOIN pickup_addresses w ON w.id=r.warehouse_id LEFT JOIN couriers c ON c.id=r.courier_id`
       : sql``;
-  const pickupExtra =
+  const pickupExtra = resource === 'warehouses' ? sql`,wp.company_name` :
     resource === "pickups"
       ? sql`,w.nickname AS warehouse_name,w.phone AS warehouse_phone,c.name AS courier_name`
       : sql``;
@@ -159,7 +161,7 @@ export async function saveRecipient(
   return database.transaction(async (tx) => {
     const result = id
       ? await tx.execute(
-          sql`UPDATE wowshipping_recipients SET first_name=${p.firstName},last_name=${p.lastName},phone=${p.phone},alternate_phone=${p.alternatePhone},email=${p.email},gst_number=${p.gstNumber},addresses=${JSON.stringify(p.addresses)}::jsonb,is_active=${p.isActive},updated_at=now() WHERE id=${id} AND user_id=${userId} RETURNING *`,
+          sql`UPDATE wowshipping_recipients SET first_name=${p.firstName},last_name=${p.lastName},phone=${p.phone},alternate_phone=${p.alternatePhone},email=${p.email},gst_number=${p.gstNumber},addresses=${JSON.stringify(p.addresses)}::jsonb,is_active=${p.isActive},updated_at=now() WHERE id=${id} AND user_id=${userId} AND deleted_at IS NULL RETURNING *`,
         )
       : await tx.execute(
           sql`INSERT INTO wowshipping_recipients(user_id,first_name,last_name,phone,alternate_phone,email,gst_number,addresses,is_active) VALUES(${userId},${p.firstName},${p.lastName},${p.phone},${p.alternatePhone},${p.email},${p.gstNumber},${JSON.stringify(p.addresses)}::jsonb,${p.isActive}) RETURNING *`,

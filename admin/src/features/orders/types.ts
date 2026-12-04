@@ -63,6 +63,9 @@ export interface OrderCourier {
 export type ExpandableOrderRelation = "user" | "courier" | "pickupAddress";
 
 export interface OrderListItem {
+  length?: number | null;
+  breadth?: number | null;
+  height?: number | null;
   id: string;
   userId: string;
   courierId: string;
@@ -176,6 +179,7 @@ export interface RtoEventItem {
 }
 
 export interface ListOrdersResponse {
+  stageCounts?: Record<string,number>;
   orders: OrderListItem[];
   pagination: Pagination;
   stats: OrderStats;

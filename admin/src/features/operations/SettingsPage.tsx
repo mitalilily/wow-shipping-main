@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -10,12 +11,10 @@ import {
   Select,
   Space,
   Switch,
-  Tabs,
   message,
 } from "antd";
-import { Plus, Save, Settings } from "lucide-react";
+import { Plus, Save } from "lucide-react";
 import { api } from "@/lib/api";
-import PageHeader from "@/components/common/PageHeader";
 type Kind = "general" | "labels" | "dimensions" | "status_mapping" | "whatsapp";
 const labelFlags = [
   "showLogo",
@@ -402,25 +401,12 @@ function SettingsForm({ kind }: { kind: Kind }) {
   );
 }
 export default function OperationalSettingsPage() {
+  const [params] = useSearchParams();
+  const requested = params.get('setting') ?? 'general';
+  const kind: Kind = ['general','labels','dimensions','status_mapping','whatsapp'].includes(requested) ? requested as Kind : 'general';
   return (
-    <div className="space-y-4">
-      <PageHeader
-        icon={Settings}
-        title="Operational Settings"
-        subtitle="Manage platform defaults using WOW's existing seller preferences and tracking flow"
-      />
-      <Tabs
-        destroyInactiveTabPane
-        items={(
-          [
-            { key: "general", label: "General Settings" },
-            { key: "labels", label: "Label Preferences" },
-            { key: "dimensions", label: "Default Weight Dimensions" },
-            { key: "status_mapping", label: "Status Mapping" },
-            { key: "whatsapp", label: "WhatsApp Settings" },
-          ] as const
-        ).map((i) => ({ ...i, children: <SettingsForm kind={i.key} /> }))}
-      />
+    <div className="portal-settings">
+      <SettingsForm key={kind} kind={kind}/>
     </div>
   );
 }

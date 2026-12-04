@@ -17,7 +17,7 @@ import {
   CalendarDays,
   ChevronDown,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import PageHeader from "@/components/common/PageHeader";
 import { localDateString } from "@/components/common/DatePresetFilter";
@@ -79,6 +79,7 @@ function isCreditedStatus(status: string): boolean {
 }
 
 export default function CodRemittancePage() {
+  const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -88,7 +89,7 @@ export default function CodRemittancePage() {
   const filters = useDeferredFilters(
     {
       search: "" as string,
-      status: undefined as string | undefined,
+      status: (searchParams.get('status') || undefined) as string | undefined,
       dateFrom: undefined as string | undefined,
       dateTo: undefined as string | undefined,
     },
@@ -96,6 +97,7 @@ export default function CodRemittancePage() {
   );
 
   const debouncedSearch = useDebounce(filters.applied.search, 400);
+  useEffect(()=>{filters.setFilterAndApply('status',searchParams.get('status')||undefined);},[searchParams.get('status')]);
 
   const params: ListRemittancesParams = {
     groupBy: "user",

@@ -114,7 +114,7 @@ export function businessReportQuery(id: string, filters: ReportFilters): SQL {
     return sql`SELECT u.seller_code AS "sellerCode",coalesce(u.business_name,u.name,u.email) AS "sellerName",r.created_at AS date,r.amount,r.reference,r.status,'Bank transfer' AS mode FROM wowshipping_recharge_requests r JOIN users u ON u.id=r.user_id WHERE ${reportScope(filters, "r.user_id")} ${date("r.created_at")}
       UNION ALL SELECT u.seller_code,coalesce(u.business_name,u.name,u.email),t.created_at,t.amount,coalesce(t.ref,''),'paid','Razorpay' FROM wallet_transactions t JOIN wallets w ON w.id=t.wallet_id JOIN users u ON u.id=w.user_id WHERE t.type='credit' AND t.reason='Wallet recharge via Razorpay' AND ${reportScope(filters, "w.user_id")} ${date("t.created_at")}`;
   }
-  const where = buildOrderWhere(null, filters),
+  const where = buildOrderWhere(null, { ...filters, search: undefined }),
     scope = reportScope(filters, "orders.user_id");
   const joins = sql`FROM ${orders} LEFT JOIN ${users} ON users.id=orders.user_id LEFT JOIN provider_shipment_costs costs ON costs.order_id=orders.id LEFT JOIN couriers c ON c.id=orders.courier_id`;
   if (id === "user_wise")
@@ -132,7 +132,7 @@ export async function businessReportRows(
 ) {
   const rows = (
     await database.execute(
-      sql`SELECT * FROM (${businessReportQuery(id, filters)}) report LIMIT 50001`,
+      sql`SELECT * FROM (${businessReportQuery(id, filters)}) report WHERE ${businessReportSearch(filters)} LIMIT 50001`,
     )
   ).rows;
   if (rows.length > 50000)
@@ -141,7 +141,10 @@ export async function businessReportRows(
 }
 export async function businessReportCount(id: string, filters: ReportFilters) {
   const result = await db.execute(
-    sql`SELECT count(*)::int AS total FROM (${businessReportQuery(id, filters)}) report`,
+    sql`SELECT count(*)::int AS total FROM (${businessReportQuery(id, filters)}) report WHERE ${businessReportSearch(filters)}`,
   );
   return Number(result.rows[0]?.total ?? 0);
+}
+export function businessReportSearch(filters: ReportFilters): SQL {
+  return filters.search ? sql`to_jsonb(report)::text ILIKE ${'%'+String(filters.search).slice(0,200)+'%'}` : sql`true`;
 }

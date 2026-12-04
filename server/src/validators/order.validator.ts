@@ -131,6 +131,7 @@ export const shipDraftValidation = createOrderValidation;
 function draftFieldValidation(prefix: string): ValidationChain[] {
   const f = (k: string) => `${prefix}${k}`;
   return [
+    body(f('invoiceNumber')).optional({ values:'falsy' }).isString().trim().isLength({max:32}),
     body(f("orderId")).isString().trim().notEmpty().withMessage("Order ID is required"),
     body(f("orderType")).isIn(["B2B", "B2C"]).withMessage("orderType must be 'B2B' or 'B2C'"),
     body(f("paymentType")).optional({ values: "falsy" }).isIn(["prepaid", "cod"]),

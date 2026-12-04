@@ -69,6 +69,21 @@ admin.get(
     res.json(await ops.listOperations(resource, scope(req), req.query));
   }),
 );
+admin.get('/:resource/:id', asyncHandler(async (req, res) => {
+  const resource = ops.resourceName(req.params.resource);
+  permission(req, resource);
+  const data = await ops.listOperations(resource, scope(req), { id: v.uuid(req.params.id) });
+  if (!data.rows[0]) throw new AppError(404, 'Record not found');
+  res.json({ row: data.rows[0] });
+}));
+admin.delete('/recipients/:id', asyncHandler(async (req, res) => {
+  permission(req, 'recipients', true);
+  const id = v.uuid(req.params.id);
+  const row = (await db.execute(sql`UPDATE wowshipping_recipients r SET deleted_at=now(),is_active=false,updated_at=now() WHERE r.id=${id} AND r.deleted_at IS NULL AND ${ops.sellerScope(scope(req).sellerIds)} RETURNING r.id,r.user_id`)).rows[0];
+  if (!row) throw new AppError(404, 'Recipient not found');
+  recordAudit(req,{action:'operations.recipients.delete',targetType:'User',targetId:String(row.user_id),sellerId:String(row.user_id),metadata:{recordId:id}});
+  res.json({ success: true });
+}));
 admin.post(
   "/:resource",
   asyncHandler(async (req, res) => {
@@ -85,14 +100,15 @@ admin.post(
       row = await ops.createPickup(s, userId, req.body);
     else if (resource === "warehouses") {
       await ops.assertSeller(s, userId);
-      const { isActive, ...data } = v.warehouseInput(req.body);
+      const { isActive, companyName, ...data } = v.warehouseInput(req.body);
       const created = await createAddress(userId, data);
+      await db.execute(sql`INSERT INTO wowshipping_warehouse_profiles(warehouse_id,company_name) VALUES(${created.id},${companyName}) ON CONFLICT(warehouse_id) DO UPDATE SET company_name=excluded.company_name,updated_at=now()`);
       if (!isActive)
         await db
           .update(pickupAddresses)
           .set({ isActive: false })
           .where(eq(pickupAddresses.id, created.id));
-      row = { ...created, isActive };
+      row = { ...created, isActive, companyName };
     } else
       throw new AppError(
         405,
@@ -127,7 +143,7 @@ admin.put(
       await ops.assertSeller(s, existing.userId);
       if (req.body.userId !== existing.userId)
         throw new AppError(400, "A warehouse cannot change seller");
-      const { isActive, ...data } = v.warehouseInput(req.body);
+      const { isActive, companyName, ...data } = v.warehouseInput(req.body);
       // Restore before calling the established address updater, which only edits active rows.
       if (!existing.isActive && !isActive) {
         const [saved] = await db
@@ -157,6 +173,7 @@ admin.put(
             .set({ isActive: false })
             .where(eq(pickupAddresses.id, id));
       }
+      await db.execute(sql`INSERT INTO wowshipping_warehouse_profiles(warehouse_id,company_name) VALUES(${id},${companyName}) ON CONFLICT(warehouse_id) DO UPDATE SET company_name=excluded.company_name,updated_at=now()`);
     }
     const saved=row as Record<string,any>;
     recordAudit(req,{action:`operations.${resource}.update`,targetType:'User',targetId:String(saved?.user_id??saved?.userId??id),sellerId:saved?.user_id??saved?.userId??null,metadata:{resource,recordId:id,status:req.body.status}});
