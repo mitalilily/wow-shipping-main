@@ -1,3 +1,4 @@
+import { isDirectExecution } from "../utils/isDirectExecution.js";
 import dotenv from "dotenv";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { connectDB, disconnectDB, db } from "../config/db.js";
@@ -36,7 +37,7 @@ function direct(name: string, serviceProvider: string) {
   };
 }
 
-const courierDefs = [
+export const courierDefs = [
   // ── Delhivery (direct) — pricing seeded via delhiveryPricing.ts ──
   direct("Delhivery Surface", "delhivery"),
   direct("Delhivery Express", "delhivery"),
@@ -136,7 +137,7 @@ async function seed() {
   await disconnectDB();
 }
 
-seed().catch((err) => {
+if (isDirectExecution(import.meta.url)) seed().catch((err) => {
   logger.error("Courier seeding failed", err);
   process.exit(1);
 });

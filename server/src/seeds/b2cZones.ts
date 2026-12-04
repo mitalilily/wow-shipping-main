@@ -1,3 +1,4 @@
+import { isDirectExecution } from "../utils/isDirectExecution.js";
 import dotenv from "dotenv";
 import { connectDB, disconnectDB, db } from "../config/db.js";
 import { b2cZones } from "../db/schema.js";
@@ -5,7 +6,7 @@ import logger from "../config/logger.js";
 
 dotenv.config();
 
-const zones = [
+export const zones = [
   { name: "Within City", code: "WITHIN_CITY", description: "Origin and destination are in the same city" },
   { name: "Within State", code: "WITHIN_STATE", description: "Origin and destination are in the same state" },
   { name: "Within Region", code: "WITHIN_REGION", description: "Origin and destination are in the same region (North/South/East/West)" },
@@ -34,7 +35,7 @@ async function seed() {
   await disconnectDB();
 }
 
-seed().catch((err) => {
+if (isDirectExecution(import.meta.url)) seed().catch((err) => {
   logger.error("B2C zone seeding failed", err);
   process.exit(1);
 });

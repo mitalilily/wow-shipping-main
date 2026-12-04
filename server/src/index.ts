@@ -19,6 +19,8 @@ import { ensureInternationalSchema } from "./services/international.js";
 import { seedAdminUser } from "./seeds/adminUser.js";
 import { seedAdminRolePresets } from "./seeds/rolePresets.js";
 import { seedPlans } from "./services/plan.js";
+import { seedReferenceData } from './services/referenceData.js';
+import { applyAdditiveMigrations } from './services/additiveMigrations.js';
 import { startAllCrons } from "./cron/index.js";
 import { logShopifyConfigStatus } from "./config/shopify.js";
 import { initRealtime } from "./services/realtime.js";
@@ -77,6 +79,7 @@ app.use("/api", routes);
 async function start() {
   assertRuntimeConfig();
   await connectDB();
+  logger.info('[Migrations] ' + JSON.stringify(await applyAdditiveMigrations()));
   await ensureOperationsSchema();
   await loadStatusOverrides();
   await ensureInternationalSchema();
@@ -90,6 +93,7 @@ async function start() {
   await seedAdminRolePresets();
   await seedPlans();
   await ensureCommercialVersions();
+  logger.info('[ReferenceData] ' + JSON.stringify(await seedReferenceData()));
   startAllCrons();
   logShopifyConfigStatus();
   // Non-blocking: a bad SMTP config should surface in the logs, not stop boot.

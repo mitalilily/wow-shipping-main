@@ -29,3 +29,9 @@ fs.cpSync(src, dest, {
 });
 
 console.log(`[copyAssets] ${src} → ${dest}`);
+const migrationsSource = path.join(serverRoot, 'src', 'db', 'migrations');
+const migrationsTarget = path.join(serverRoot, 'dist', 'db', 'migrations');
+fs.mkdirSync(migrationsTarget, { recursive:true });
+for (const filename of fs.readdirSync(migrationsSource).filter(name=>name.endsWith('.sql'))) {
+  fs.copyFileSync(path.join(migrationsSource,filename),path.join(migrationsTarget,filename));
+}

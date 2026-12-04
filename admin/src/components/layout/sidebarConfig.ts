@@ -12,6 +12,7 @@ import {
   FileText,
   Settings,
   Scale,
+  MapPin,
   type LucideIcon,
 } from "lucide-react";
 type Visibility = {
@@ -68,6 +69,10 @@ export const sidebarConfig: SidebarEntry[] = [
     section: "OPERATIONS",
     requiresRole: "superadmin",
     items: [
+      item("Couriers", "/couriers", Truck),
+      item("Service Providers / Credentials", "/service-providers", Settings),
+      item("Courier Brands", "/courier-brands", Truck),
+      item("Serviceability / PIN Codes", "/serviceability", MapPin),
       item("B2C Pricing", "/pricing/b2c", CreditCard),
       item("B2B Pricing", "/pricing/b2b", CreditCard),
     ],
@@ -177,8 +182,6 @@ export const sidebarConfig: SidebarEntry[] = [
         "/operational-settings?setting=labels",
         Settings,
       ),
-      item("Shipping Companies", "/couriers", Truck),
-      item("Courier Accounts", "/service-providers", Truck),
       item("COD Settings / Plans", "/plans", CreditCard),
       item(
         "WhatsApp Settings",
@@ -196,7 +199,6 @@ export const sidebarConfig: SidebarEntry[] = [
         Settings,
       ),
       item("International Shipping", "/international", Truck),
-      item("Serviceability", "/serviceability", Truck),
       item("Activity Log", "/activity-log", FileText),
     ],
   },

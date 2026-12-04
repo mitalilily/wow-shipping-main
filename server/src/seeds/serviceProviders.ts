@@ -1,3 +1,4 @@
+import { isDirectExecution } from "../utils/isDirectExecution.js";
 import dotenv from "dotenv";
 import { eq, notInArray } from "drizzle-orm";
 import { connectDB, disconnectDB, db } from "../config/db.js";
@@ -20,7 +21,7 @@ const DTDC_B2B_FIELDS = [
   { key: "customerCode", label: "Customer Code", type: "text" as const, required: true },
 ];
 
-const serviceProviders = [
+export const serviceProviders = [
   {
     serviceProvider: "delhivery",
     displayName: "Delhivery",
@@ -295,7 +296,7 @@ async function seed() {
   await disconnectDB();
 }
 
-seed().catch((err) => {
+if (isDirectExecution(import.meta.url)) seed().catch((err) => {
   logger.error("Seeding failed", err);
   process.exit(1);
 });

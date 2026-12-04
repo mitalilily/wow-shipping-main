@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { eq } from 'drizzle-orm';
 import { requireAuth, requireSuperadminAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { attachAdminScope } from "../middleware/adminScope.js";
@@ -20,6 +21,11 @@ import {
 
 export const adminOperationalSettingsRouter = Router();
 adminOperationalSettingsRouter.use(requireSuperadminAuth, attachAdminScope);
+adminOperationalSettingsRouter.get('/reference-data/status',asyncHandler(async(_req,res)=>{
+  const row=await db.query.platformSettings.findFirst({where:eq(platformSettings.key,'reference-data.shipping-v1')});
+  const migrations=await db.query.platformSettings.findFirst({where:eq(platformSettings.key,'database.additive-migrations-v1')});
+  res.json({referenceData:row?.value??null,migrations:migrations?.value??null});
+}));
 adminOperationalSettingsRouter.get(
   "/:kind",
   asyncHandler(async (req, res) => {

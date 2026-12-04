@@ -1,3 +1,4 @@
+import { isDirectExecution } from "../utils/isDirectExecution.js";
 /**
  * Seeds `courier_brands` and maps every existing courier onto a brand.
  *
@@ -269,7 +270,7 @@ async function seed() {
   await disconnectDB();
 }
 
-seed().catch((err) => {
+if (isDirectExecution(import.meta.url)) seed().catch((err) => {
   logger.error(`${TAG} Failed`, err);
   process.exit(1);
 });

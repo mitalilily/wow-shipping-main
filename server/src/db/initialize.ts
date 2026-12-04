@@ -6,7 +6,7 @@ import * as schema from "./schema.js";
 const managedTables = Object.values(schema).filter((value) => is(value, PgTable)).map(getTableName);
 
 /** Initialize a fresh installation without performing schema diffs on existing data. */
-export async function initializeDatabase(database: PgDatabase<any>): Promise<"created" | "existing"> {
+export async function initializeDatabase(database: PgDatabase<any, any, any>): Promise<"created" | "existing"> {
   return database.transaction(async (transaction) => {
     await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('wowshipping-initial-schema-v1', 0))`);
     const result = await transaction.execute(sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public'`) as { rows: Array<{ tablename: string }> };
@@ -20,7 +20,9 @@ export async function initializeDatabase(database: PgDatabase<any>): Promise<"cr
     // This Drizzle version's ESM API bundles dynamic CommonJS dependencies.
     // Load its supported CommonJS entry only when initializing a fresh database.
     const { pushSchema } = createRequire(import.meta.url)("drizzle-kit/api") as typeof import("drizzle-kit/api");
-    const plan = await pushSchema(schema, transaction, ["public"], managedTables);
+    // drizzle-kit declares a schema-less database; the transaction supplies the
+    // same execution API while retaining the application's relational schema.
+    const plan = await pushSchema(schema, transaction as unknown as Parameters<typeof pushSchema>[1], ["public"], managedTables);
     const isAdditive = (statement: string) =>
       (/^\s*CREATE\s+(TYPE|TABLE|(?:UNIQUE\s+)?INDEX|SEQUENCE|SCHEMA)\b/i.test(statement) ||
         /^\s*ALTER\s+TABLE\s+[\s\S]+?\s+ADD\s+CONSTRAINT\b/i.test(statement)) &&

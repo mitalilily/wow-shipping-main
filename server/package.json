@@ -24,6 +24,7 @@
     "backfill:shopify-tracking-events": "tsx src/scripts/backfillShopifyTrackingEvents.ts",
     "start": "node dist/index.js",
     "db:bootstrap": "node dist/scripts/bootstrapDatabase.js",
+    "db:prepare-shipping": "tsx src/scripts/prepareShippingData.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",

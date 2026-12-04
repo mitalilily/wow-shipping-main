@@ -1,3 +1,4 @@
+import { isDirectExecution } from "../utils/isDirectExecution.js";
 import dotenv from "dotenv";
 import axios from "axios";
 import { sql } from "drizzle-orm";
@@ -19,6 +20,10 @@ const STATE_NORMALIZE: Record<string, string> = {
   "dadra & nagar haveli": "Dadra and Nagar Haveli and Daman and Diu",
   "dadra & nagar haveli ": "Dadra and Nagar Haveli and Daman and Diu",
   "daman & diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "the dadra and nagar haveli and daman and diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "dadra and nagar haveli and daman and diu": "Dadra and Nagar Haveli and Daman and Diu",
+  "andaman and nicobar islands": "Andaman and Nicobar Islands",
+  "jammu and kashmir": "Jammu and Kashmir",
   hazaribagh: "Jharkhand", // district wrongly in state column
 };
 
@@ -143,7 +148,7 @@ interface PincodeRecord {
 }
 
 // ── Parse dropdev CSV (primary source — modern state names) ──
-function parseDropdev(csv: string): Map<string, PincodeRecord> {
+export function parseDropdev(csv: string): Map<string, PincodeRecord> {
   const map = new Map<string, PincodeRecord>();
   const lines = csv.split("\n");
 
@@ -161,7 +166,7 @@ function parseDropdev(csv: string): Map<string, PincodeRecord> {
     if (!/^\d{6}$/.test(pincode)) continue;
     if (map.has(pincode)) continue; // first occurrence wins
 
-    const state = titleCase(stateName);
+    const state = normalizeState(stateName);
     const tags = [...(ZONE_MAP[state] ?? [])];
 
     // Add metro tag if district is a metro city
@@ -181,7 +186,7 @@ function parseDropdev(csv: string): Map<string, PincodeRecord> {
 }
 
 // ── Parse kishorek CSV (secondary — more pincodes, needs normalization) ──
-function parseKishorek(csv: string): Map<string, PincodeRecord> {
+export function parseKishorek(csv: string): Map<string, PincodeRecord> {
   const map = new Map<string, PincodeRecord>();
   const lines = csv.split("\n");
 
@@ -301,7 +306,7 @@ async function seed() {
   await disconnectDB();
 }
 
-seed().catch((err) => {
+if (isDirectExecution(import.meta.url)) seed().catch((err) => {
   logger.error("Location seeding failed", err);
   process.exit(1);
 });
