@@ -1,186 +1,9 @@
-import { useState } from "react";
-import { motion } from "framer-motion";
-import {
-  Package,
-  Truck,
-  AlertTriangle,
-  RotateCcw,
-  Wallet,
-  Plus,
-  ShieldCheck,
-  Building2,
-  Landmark,
-  MapPin,
-  Tag,
-  Calculator,
-  BarChart3,
-  IndianRupee,
-  CheckCircle2,
-  CircleDot,
-  ArrowUpRight,
-  RefreshCw,
-} from "lucide-react";
-
-// ── Skeleton primitives ──
-function Bone({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-border-light/60 ${className}`} />;
-}
-
-function SkeletonStatCard() {
-  return (
-    <div className="bg-background-elevated rounded-xl border border-border-light overflow-hidden relative">
-      <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl bg-border-light/80" />
-      <div className="pl-4 pr-3 py-3">
-        <div className="flex items-center justify-between mb-2">
-          <Bone className="h-3 w-16" />
-          <Bone className="h-3.5 w-3.5 rounded" />
-        </div>
-        <Bone className="h-6 w-12" />
-      </div>
-    </div>
-  );
-}
-
-function SkeletonWalletCard() {
-  return (
-    <div className="col-span-2 sm:col-span-1 rounded-xl border border-border-light bg-background-elevated overflow-hidden relative">
-      <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl bg-border-light/80" />
-      <div className="pl-4 pr-3 py-3">
-        <div className="flex items-center justify-between mb-2">
-          <Bone className="h-3 w-12" />
-          <Bone className="h-3.5 w-3.5 rounded" />
-        </div>
-        <Bone className="h-6 w-24" />
-        <Bone className="h-3 w-16 mt-2" />
-      </div>
-    </div>
-  );
-}
-
-function SkeletonAttentionCard() {
-  return (
-    <div className="bg-background-elevated rounded-xl border border-border-light p-5">
-      <Bone className="h-4 w-32 mb-4" />
-      <div className="space-y-2">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center gap-3 p-3 rounded-lg border border-border-light">
-            <Bone className="w-8 h-8 rounded-lg shrink-0" />
-            <div className="flex-1 space-y-1.5">
-              <Bone className="h-3.5 w-28" />
-              <Bone className="h-2.5 w-40" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SkeletonQuickActions() {
-  return (
-    <div className="lg:col-span-2 bg-background-elevated rounded-xl border border-border-light p-5">
-      <Bone className="h-4 w-28 mb-3" />
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div key={i} className="flex items-center gap-3 px-3.5 py-3 rounded-lg border border-border-light">
-            <Bone className="w-8 h-8 rounded-lg shrink-0" />
-            <div className="flex-1 space-y-1.5">
-              <Bone className="h-3.5 w-20" />
-              <Bone className="h-2.5 w-28" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SkeletonRecentOrders() {
-  return (
-    <div className="lg:col-span-2 bg-background-elevated rounded-xl border border-border-light p-5">
-      <div className="flex items-center justify-between mb-4">
-        <Bone className="h-4 w-28" />
-        <Bone className="h-3 w-16" />
-      </div>
-      <div className="space-y-0">
-        {/* Header row */}
-        <div className="flex items-center gap-3 pb-2.5 border-b border-border-light">
-          {["w-16", "w-20", "w-14", "w-16", "w-12"].map((w, i) => (
-            <Bone key={i} className={`h-3 ${w} ${i === 1 || i === 4 ? "hidden sm:block" : ""} ${i === 4 ? "ml-auto" : ""}`} />
-          ))}
-        </div>
-        {/* Body rows */}
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="flex items-center gap-3 py-2.5 border-b border-border-light/50 last:border-0">
-            <div className="space-y-1">
-              <Bone className="h-3 w-28" />
-              <Bone className="h-2.5 w-36" />
-            </div>
-            <Bone className="h-3 w-20 hidden sm:block" />
-            <Bone className="h-3 w-16" />
-            <Bone className="h-5 w-20 rounded-full" />
-            <Bone className="h-3 w-12 ml-auto hidden sm:block" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function HomePageSkeleton() {
-  return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Welcome */}
-      <div>
-        <Bone className="h-6 w-56 mb-1.5" />
-        <Bone className="h-4 w-44" />
-      </div>
-
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {[1, 2, 3, 4].map((i) => (
-          <SkeletonStatCard key={i} />
-        ))}
-        <SkeletonWalletCard />
-      </div>
-
-      {/* Profile Setup skeleton */}
-      <div className="bg-background-elevated rounded-xl border border-border-light p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Bone className="w-6 h-6 rounded-full" />
-            <Bone className="h-4 w-32" />
-          </div>
-          <Bone className="h-3 w-8" />
-        </div>
-        <Bone className="h-1.5 w-full rounded-full mb-4" />
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-          {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border-light">
-              <Bone className="w-5 h-5 rounded-full shrink-0" />
-              <div className="flex-1 space-y-1">
-                <Bone className="h-3 w-16" />
-                <Bone className="h-2.5 w-24" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Attention + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <SkeletonAttentionCard />
-        <SkeletonQuickActions />
-      </div>
-
-      {/* Recent Orders */}
-      <SkeletonRecentOrders />
-    </div>
-  );
-}
+import { useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { Package, Truck, AlertTriangle, RotateCcw, Wallet, Plus, ShieldCheck, Building2, Landmark, MapPin, Tag, Calculator, BarChart3, CheckCircle2, RefreshCw, PackageCheck, Layers, ScanLine, Download, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { KycBanner } from "@/components/dashboard/KycBanner";
+import { ParcelSculpture } from "@/components/dashboard/ParcelSculpture";
 import { useHome } from "@/queries/useHome";
 import { useKyc } from "@/pages/settings/kyc/queries";
 import { usePickupAddresses } from "@/pages/settings/pickup-addresses/queries";
@@ -190,45 +13,14 @@ import { useLabelSettings } from "@/pages/settings/label-configuration/queries";
 import { formatCurrency, formatDate, formatKeyword } from "@/lib/utils";
 import { DatePresetFilter, resolveDatePresetRange } from "@/components/common";
 
-// ── Status color map ──
-const STATUS_COLORS: Record<string, string> = {
-  created: "#6B7280",
-  processing: "#3B82F6",
-  booked: "#3B82F6",
-  pickup_initiated: "#0875C8",
-  shipped: "#6366F1",
-  in_transit: "#0EA5E9",
-  out_for_delivery: "#F59E0B",
-  delivered: "#10B981",
-  ndr: "#EF4444",
-  rto_initiated: "#E96C24",
-  rto_in_transit: "#E96C24",
-  rto_delivered: "#DC2626",
-  cancelled: "#9CA3AF",
-  lost: "#7C3AED",
-};
-
-// ── Quick Actions ──
-const quickActions = [
-  { label: "Create Order", href: "/orders/create", icon: Plus, description: "Ship a new package", iconColor: "#fff", iconBg: "#0875C8" },
-  { label: "All Orders", href: "/orders", icon: Truck, description: "View all shipments", iconColor: "#3B82F6", iconBg: "#3B82F614" },
-  { label: "NDR Actions", href: "/operations/ndr", icon: RefreshCw, description: "Handle failed deliveries", iconColor: "#EF4444", iconBg: "#EF444414" },
-  { label: "COD Remittance", href: "/cod-remittance", icon: IndianRupee, description: "Track COD payouts", iconColor: "#F59E0B", iconBg: "#F59E0B14" },
-  { label: "Rate Calculator", href: "/tools/rate-calculator", icon: Calculator, description: "Compare courier rates", iconColor: "#10B981", iconBg: "#10B98114" },
-  { label: "Analytics", href: "/analytics", icon: BarChart3, description: "Shipping insights", iconColor: "#0875C8", iconBg: "var(--color-primary-bg)" },
+const STATUS_COLORS: Record<string, string> = { created: "#78879e", processing: "#0875c8", booked: "#0875c8", pickup_initiated: "#0875c8", shipped: "#3b8bcb", in_transit: "#248ab8", out_for_delivery: "#bd771a", delivered: "#13816d", ndr: "#c85161", rto_initiated: "#cb6d32", rto_in_transit: "#cb6d32", rto_delivered: "#c85161", cancelled: "#78879e", lost: "#84649b" };
+interface SetupStep { key: string; label: string; description: string; href: string; icon: React.ReactNode; isComplete: boolean }
+const tools = [
+  { label: "Compare rates", description: "Find your best courier", href: "/tools/rate-calculator", icon: Calculator, tone: "blue" },
+  { label: "Track a shipment", description: "Follow every milestone", href: "/tools/order-tracking", icon: ScanLine, tone: "mint" },
+  { label: "Upload in bulk", description: "More parcels, less work", href: "/orders/b2c/bulk-upload", icon: Layers, tone: "peach" },
+  { label: "Shipping insights", description: "See the bigger picture", href: "/analytics", icon: BarChart3, tone: "lilac" },
 ];
-
-// ── Setup Step Interface ──
-interface SetupStep {
-  key: string;
-  label: string;
-  description: string;
-  href: string;
-  icon: React.ReactNode;
-  isComplete: boolean;
-}
-
-// ── Main Home Page ──
 export function SellerHomePage() {
   const { user } = useAuth();
   const [datePreset, setDatePreset] = useState("today");
@@ -240,7 +32,7 @@ export function SellerHomePage() {
     : datePreset === ""
       ? { all: true }
       : undefined;
-  const { data: homeData, isLoading } = useHome(homeFilters);
+  const { data: homeData, isLoading, isError, refetch } = useHome(homeFilters);
   const { data: kyc } = useKyc();
   const { data: pickupAddresses } = usePickupAddresses();
   const { data: bankAccounts } = useBankAccounts();
@@ -297,307 +89,75 @@ export function SellerHomePage() {
           ? `last ${datePreset} days`
           : "all time";
 
-  if (isLoading) return <HomePageSkeleton />;
-
+  const name = (user?.firstName || user?.name || "there").split(" ")[0];
+  const totalStatus = statusChartData.reduce((sum, item) => sum + item.count, 0);
+  const delivered = statusDistribution.find((item) => item.status === "delivered")?.count ?? 0;
+  const metricCards = [
+    { label: "Orders created", value: stats?.ordersInPeriod ?? stats?.ordersToday ?? 0, note: periodLabel, icon: Package, tone: "blue", href: "/orders" },
+    { label: "In transit", value: stats?.inTransit ?? 0, note: "Across your shipments", icon: Truck, tone: "mint", href: "/orders?status=in_transit" },
+    { label: "Delivered", value: delivered, note: periodLabel, icon: PackageCheck, tone: "lilac", href: "/orders?status=delivered" },
+    { label: "Needs attention", value: stats?.ndrPending ?? 0, note: "Pending NDR actions", icon: AlertTriangle, tone: "peach", href: "/operations/ndr" },
+  ];
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="studio-home">
+      <div className="studio-home-heading">
+        <div><span className="studio-eyebrow">YOUR SHIPPING, IN FOCUS</span><h1>Overview<span className="studio-title-dot">.</span></h1></div>
+        <div className="studio-date-filter"><DatePresetFilter preset={datePreset} from={dateFrom} to={dateTo} onPresetChange={setDatePreset} onFromChange={setDateFrom} onToChange={setDateTo} /></div>
+      </div>
       <KycBanner />
-
-      {/* ── Welcome ── */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-        <h2 className="text-xl font-bold text-foreground">
-          {greeting()}, {user?.name ?? user?.firstName ?? "there"}!
-        </h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mt-1">
-          <p className="text-sm text-muted">Here's your {periodLabel} overview.</p>
-          <div className="w-full sm:w-52">
-            <DatePresetFilter
-              preset={datePreset}
-              from={dateFrom}
-              to={dateTo}
-              onPresetChange={setDatePreset}
-              onFromChange={setDateFrom}
-              onToChange={setDateTo}
-              size="small"
-            />
-          </div>
+      <section className="studio-hero">
+        <div className="studio-hero-copy">
+          <span className="studio-hero-kicker"><Sparkles size={14} /> A LITTLE WOW. EVERY DELIVERY.</span>
+          <h2>{greeting()},<br /><span>{name}.</span></h2>
+          <p>Big plans. Small parcels. Everything you need<br className="studio-desktop-break" /> to keep your business moving.</p>
+          <div className="studio-hero-actions"><Link to="/orders/create" className="studio-button studio-button-light"><Plus size={17} /> Create shipment</Link><Link to="/orders" className="studio-hero-text-link">Explore your orders</Link></div>
+          {user?.isDemo && <span className="studio-hero-demo">Demo workspace · Sample orders and virtual credits</span>}
         </div>
-      </motion.div>
-
-      {/* ── Row 1: Stat Cards (left-accent style, compact) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {[
-          { label: `Orders ${periodLabel.replace(/^./, (c) => c.toUpperCase())}`, value: stats?.ordersInPeriod ?? stats?.ordersToday ?? 0, icon: <Package className="w-3.5 h-3.5" />, color: "#0875C8" },
-          { label: "In Transit", value: stats?.inTransit ?? 0, icon: <Truck className="w-3.5 h-3.5" />, color: "#3B82F6" },
-          { label: "NDR Pending", value: stats?.ndrPending ?? 0, icon: <AlertTriangle className="w-3.5 h-3.5" />, color: "#EF4444" },
-          { label: "RTO Active", value: stats?.rtoPending ?? 0, icon: <RotateCcw className="w-3.5 h-3.5" />, color: "#E96C24" },
-        ].map((card, i) => (
-          <motion.div
-            key={card.label}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: i * 0.04 }}
-            className="relative bg-background-elevated rounded-xl border border-border-light overflow-hidden"
-          >
-            <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl" style={{ backgroundColor: card.color }} />
-            <div className="pl-4 pr-3 py-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-medium text-muted">{card.label}</span>
-                <span style={{ color: card.color }}>{card.icon}</span>
-              </div>
-              <p className="text-xl font-bold text-foreground leading-none">{card.value}</p>
-            </div>
-          </motion.div>
-        ))}
-
-        {/* Wallet — distinct, clearly clickable */}
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.16 }}
-          className="col-span-2 sm:col-span-1"
-        >
-          <Link
-            to="/wallet"
-            className="group relative block rounded-xl overflow-hidden border border-primary/20 bg-gradient-to-br from-primary/[0.05] to-accent/[0.04] hover:border-primary/35 hover:shadow-sm transition-all no-underline"
-          >
-            <div className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl bg-gradient-to-b from-primary to-accent" />
-            <div className="pl-4 pr-3 py-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-medium text-muted">Wallet</span>
-                <Wallet className="w-3.5 h-3.5 text-primary" />
-              </div>
-              <p className="text-xl font-bold text-foreground leading-none">{formatCurrency(wallet?.balance ?? 0)}</p>
-              <span className="inline-flex items-center gap-0.5 mt-1.5 text-[10px] font-semibold text-primary group-hover:gap-1 transition-all">
-                <Plus className="w-2.5 h-2.5" /> Recharge
-              </span>
-            </div>
-          </Link>
-        </motion.div>
+        <ParcelSculpture />
+      </section>
+      {isError && <div className="studio-error" role="alert">Your overview couldn’t load. <button onClick={() => void refetch()}><RefreshCw size={14} /> Try again</button></div>}
+      <div className="studio-metrics" aria-busy={isLoading}>
+        {metricCards.map(({label, value, note, icon: Icon, tone, href}) => <Link className={`studio-metric studio-tone-${tone}`} to={href} key={label}>
+          <div className="studio-metric-top"><span>{label}</span><span className="studio-dimensional-icon"><Icon size={21} strokeWidth={1.7} /></span></div>
+          <strong className={isLoading ? "studio-number-loading" : ""}>{isLoading ? "—" : value.toLocaleString("en-IN")}</strong>
+          <span className="studio-metric-note">{note}</span>
+        </Link>)}
       </div>
-
-      {/* ── Profile Setup (if incomplete) ── */}
-      {!allComplete && (
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.15 }}
-          className="bg-background-elevated rounded-xl border border-primary/15 p-5"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-                <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-              </div>
-              <h3 className="text-sm font-semibold text-foreground">Complete Your Profile</h3>
-            </div>
-            <span className="text-xs font-semibold text-primary">{completionPercent}%</span>
-          </div>
-
-          {/* Progress bar */}
-          <div className="w-full h-1.5 rounded-full bg-border-light mb-4">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${completionPercent}%` }}
-              transition={{ duration: 0.8, delay: 0.4 }}
-              className="h-full rounded-full bg-gradient-to-r from-primary to-accent"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            {setupSteps.map((step) => (
-              <Link
-                key={step.key}
-                to={step.href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all no-underline group ${
-                  step.isComplete
-                    ? "border-success/20 bg-success/[0.04]"
-                    : "border-border-light hover:border-primary/20 hover:bg-primary/[0.04]"
-                }`}
-              >
-                <div className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center ${
-                  step.isComplete
-                    ? "bg-success text-white"
-                    : "border-2 border-border-light text-transparent group-hover:border-primary/30"
-                }`}>
-                  {step.isComplete ? <CheckCircle2 className="w-3.5 h-3.5" /> : <CircleDot className="w-3 h-3" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className={`text-xs font-medium truncate ${step.isComplete ? "text-muted line-through" : "text-foreground"}`}>
-                    {step.label}
-                  </p>
-                  <p className="text-[10px] text-muted truncate">{step.description}</p>
-                </div>
-                <ArrowUpRight className="w-3.5 h-3.5 text-muted opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-              </Link>
-            ))}
-          </div>
-        </motion.div>
-      )}
-
-      {/* ── Row 3: Order Status Chart + Quick Actions ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Order Status Distribution */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.2 }}
-          className="bg-background-elevated rounded-xl border border-border-light p-5"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-primary" />
-              <h3 className="text-sm font-semibold text-foreground">Orders by Status</h3>
-            </div>
-            <span className="text-[11px] text-muted">
-              {statusChartData.reduce((s, d) => s + d.count, 0)} in {periodLabel}
-            </span>
-          </div>
-
-          {statusChartData.length > 0 ? (
-            <div className="space-y-1.5">
-              {statusChartData.map((item) => {
-                const maxCount = statusChartData[0]?.count ?? 1;
-                const pct = Math.round((item.count / maxCount) * 100);
-                return (
-                  <Link
-                    key={item.status}
-                    to={item.status === "ndr" ? "/operations/ndr" : item.status.startsWith("rto") ? "/operations/rto" : `/orders?status=${item.status}`}
-                    className="flex items-center gap-2.5 group no-underline"
-                  >
-                    <span className="text-[11px] text-muted w-[90px] text-right truncate shrink-0 group-hover:text-foreground transition-colors">
-                      {item.name}
-                    </span>
-                    <div className="flex-1 h-5 bg-border-light/40 rounded overflow-hidden">
-                      <div
-                        className="h-full rounded transition-all group-hover:opacity-80"
-                        style={{ width: `${pct}%`, backgroundColor: item.fill, minWidth: 4 }}
-                      />
-                    </div>
-                    <span className="text-[11px] font-medium text-foreground w-6 text-right shrink-0">{item.count}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center py-6 text-center">
-              <Package className="w-6 h-6 text-muted mb-2" />
-              <p className="text-xs text-muted">No orders yet</p>
-            </div>
-          )}
-        </motion.div>
-
-        {/* Quick Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.25 }}
-          className="lg:col-span-2 bg-background-elevated rounded-xl border border-border-light p-5"
-        >
-          <h3 className="text-sm font-semibold text-foreground mb-3">Quick Actions</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-            {quickActions.map((action) => (
-              <Link
-                key={action.label}
-                to={action.href}
-                className="flex items-center gap-3 px-3.5 py-3 rounded-lg border border-border-light bg-background hover:border-primary/15 hover:bg-primary/[0.03] transition-all no-underline group"
-              >
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                  style={{ backgroundColor: action.iconBg, color: action.iconColor }}
-                >
-                  <action.icon className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{action.label}</p>
-                  <p className="text-[11px] text-muted truncate">{action.description}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </motion.div>
+      <section className="studio-tool-grid" aria-label="Shipping shortcuts">
+        {tools.map(({label,description,href,icon:Icon,tone})=><Link to={href} className={`studio-tool studio-tone-${tone}`} key={href}><span className="studio-dimensional-icon"><Icon size={21} strokeWidth={1.6}/></span><span><strong>{label}</strong><small>{description}</small></span></Link>)}
+      </section>
+      {!allComplete && <section className="studio-setup studio-panel">
+        <div className="studio-panel-heading"><div><span className="studio-eyebrow">READY FOR YOUR NEXT CHAPTER</span><h3>A great start, one step at a time.</h3></div><div className="studio-setup-progress"><strong>{completionPercent}% complete</strong><progress value={completedSteps} max={setupSteps.length} aria-label="Account setup progress" /></div></div>
+        <div className="studio-setup-steps">{setupSteps.map(step=><Link key={step.key} to={step.href} className={step.isComplete ? "is-complete" : ""}><span className="studio-setup-icon">{step.isComplete ? <CheckCircle2 size={19}/> : step.icon}</span><span><strong>{step.label}</strong><small>{step.isComplete ? "All set" : step.description}</small></span></Link>)}</div>
+      </section>}
+      <div className="studio-work-grid">
+        <div className="studio-work-main">
+          <section className="studio-panel studio-journey-panel">
+            <div className="studio-panel-heading"><div><span className="studio-eyebrow">THE BIG PICTURE</span><h3>Every parcel has a story.</h3></div><span className="studio-period-label">{periodLabel}</span></div>
+            {totalStatus ? <><div className="studio-distribution" aria-label="Shipment status distribution">{statusChartData.map(item=><Link title={`${item.name}: ${item.count}`} to={`/orders?status=${item.status}`} key={item.status} style={{width:`${item.count/totalStatus*100}%`,background:item.fill}} />)}</div><div className="studio-distribution-legend">{statusChartData.map(item=><Link key={item.status} to={`/orders?status=${item.status}`}><i style={{background:item.fill}}/>{item.name}<strong>{item.count}</strong></Link>)}</div></> : <div className="studio-quiet-state"><PackageCheck size={22}/><p>{isLoading ? "Gathering your shipment activity…" : "Your shipping story starts with your first order."}</p></div>}
+          </section>
+          <section className="studio-panel studio-recent">
+            <div className="studio-panel-heading"><div><span className="studio-eyebrow">KEEP THINGS MOVING</span><h3>Recent shipments</h3></div><Link className="studio-text-link" to="/orders">View all orders</Link></div>
+            {recentOrders.length ? <div className="studio-home-table-scroll"><table className="studio-home-table"><thead><tr><th>Shipment</th><th>Destination</th><th>Courier</th><th>Status</th><th>Created</th></tr></thead><tbody>{recentOrders.map(order=><tr key={order.id}><td><Link to={`/orders/${order.id}`}><span className="studio-row-package"><Package size={17}/></span><span><strong>{order.orderId}</strong><small>{order.awb || "Awaiting courier"}</small></span></Link></td><td><strong>{order.contactName || "—"}</strong><small>{order.city}</small></td><td>{order.courierName || "Unassigned"}</td><td><span className="studio-status" style={{"--status-color":STATUS_COLORS[order.status] ?? "#78879e"} as CSSProperties}>{formatKeyword(order.status)}</span></td><td className="studio-table-date">{formatDate(order.createdAt)}</td></tr>)}</tbody></table></div> : <div className="studio-empty-state"><div className="studio-empty-art"><Package size={34} strokeWidth={1.3}/><span><Plus size={13}/></span></div><h4>{isLoading ? "Loading your shipments" : "Your next delivery starts here."}</h4><p>{isLoading ? "Bringing your latest activity into focus." : "Create an order. We’ll take it from there."}</p><Link to="/orders/create" className="studio-button studio-button-primary"><Plus size={16}/> Create your first order</Link></div>}
+          </section>
+        </div>
+        <aside className="studio-home-aside">
+          <section className="studio-wallet-card">
+            <div className="studio-wallet-top"><span><Wallet size={17}/> SHIPPING WALLET</span><Link to="/wallet" aria-label="Open wallet"><Plus size={18}/></Link></div>
+            <p>Available balance</p><strong>{isLoading ? "—" : formatCurrency(wallet?.balance ?? 0)}</strong>
+            <div className="studio-wallet-card-line"/>
+            <div className="studio-wallet-bottom"><span>{user?.isDemo ? "Virtual sample credits" : "Ready for your next shipment"}</span><Link to="/wallet" className="studio-button studio-button-light"><Plus size={14}/> Add funds</Link></div>
+          </section>
+          <section className="studio-panel studio-attention">
+            <div className="studio-panel-heading"><h3>A little attention</h3><span className="studio-attention-mark"><Sparkles size={16}/></span></div>
+            <Link to="/operations/ndr"><span className="studio-attention-icon"><AlertTriangle size={18}/></span><span><strong>Delivery exceptions</strong><small>Help parcels reach their people</small></span><b>{isLoading ? "—" : stats?.ndrPending ?? 0}</b></Link>
+            <Link to="/operations/rto"><span className="studio-attention-icon"><RotateCcw size={18}/></span><span><strong>Active returns</strong><small>Keep an eye on the return journey</small></span><b>{isLoading ? "—" : stats?.rtoPending ?? 0}</b></Link>
+            <Link to="/cod-remittance"><span className="studio-attention-icon"><Download size={18}/></span><span><strong>COD to be settled</strong><small>{homeData?.codPending?.count ?? 0} shipments pending payout</small></span><b>{isLoading ? "—" : formatCurrency(homeData?.codPending?.amount ?? 0)}</b></Link>
+          </section>
+          <Link to="/support" className="studio-support-card"><span className="studio-dimensional-icon"><ShieldCheck size={23}/></span><h3>Big on support.<br/>Just like your ambitions.</h3><p>Your shipping team is a message away.</p><span className="studio-text-link">Let’s talk</span></Link>
+        </aside>
       </div>
-
-      {/* ── Row 4: Recent Orders ── */}
-      <div className="grid grid-cols-1 gap-4">
-        {/* Recent Orders */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.3 }}
-          className="bg-background-elevated rounded-xl border border-border-light p-5"
-        >
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-foreground">Recent Orders ({periodLabel})</h3>
-            <Link to="/orders" className="text-xs text-primary font-medium no-underline hover:underline">
-              View all &rarr;
-            </Link>
-          </div>
-
-          {recentOrders.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-3">
-                <Package className="w-6 h-6 text-primary" />
-              </div>
-              <p className="text-sm font-medium text-foreground mb-1">No orders yet</p>
-              <p className="text-xs text-muted max-w-xs mb-4">Create your first order to start shipping.</p>
-              <Link
-                to="/orders/create"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-white text-sm font-medium hover:bg-primary-hover transition-colors no-underline"
-              >
-                <Plus className="w-4 h-4" /> Create Order
-              </Link>
-            </div>
-          ) : (
-            <div className="overflow-x-auto -mx-5 px-5">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border-light">
-                    <th className="text-left text-xs font-medium text-muted pb-2.5 pr-3">Order</th>
-                    <th className="text-left text-xs font-medium text-muted pb-2.5 px-3 hidden sm:table-cell">Customer</th>
-                    <th className="text-left text-xs font-medium text-muted pb-2.5 px-3">Courier</th>
-                    <th className="text-left text-xs font-medium text-muted pb-2.5 px-3">Status</th>
-                    <th className="text-right text-xs font-medium text-muted pb-2.5 pl-3 hidden sm:table-cell">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentOrders.map((order) => (
-                    <tr key={order.id} className="border-b border-border-light/50 last:border-0">
-                      <td className="py-2.5 pr-3">
-                        <Link to={`/orders/${order.id}`} className="text-primary font-medium text-xs no-underline hover:underline">
-                          {order.orderId}
-                        </Link>
-                        <p className="text-[10px] text-muted mt-0.5">{order.awb}</p>
-                      </td>
-                      <td className="py-2.5 px-3 hidden sm:table-cell">
-                        <p className="text-xs text-foreground truncate max-w-[120px]">{order.contactName}</p>
-                        <p className="text-[10px] text-muted">{order.city}</p>
-                      </td>
-                      <td className="py-2.5 px-3 text-xs text-foreground">{order.courierName || "—"}</td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full"
-                          style={{
-                            backgroundColor: (STATUS_COLORS[order.status] ?? "#6B7280") + "14",
-                            color: STATUS_COLORS[order.status] ?? "#6B7280",
-                          }}
-                        >
-                          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[order.status] ?? "#6B7280" }} />
-                          {formatKeyword(order.status)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pl-3 text-right text-[11px] text-muted hidden sm:table-cell">
-                        {formatDate(order.createdAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </motion.div>
-      </div>
-
+      <footer className="studio-home-footer"><span>Made for the way you move.</span><span>WOW Shippings · Your world, delivered.</span></footer>
     </div>
   );
 }

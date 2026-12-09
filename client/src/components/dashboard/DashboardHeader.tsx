@@ -8,17 +8,18 @@ import {
   RefreshCw,
   HelpCircle,
   Zap,
-  Grid3X3,
-  UserRound,
   ChevronDown,
   Menu,
-  Mic,
   X,
   Package,
+  Command,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWalletBalance } from "@/queries/useWallet";
 import { api } from "@/lib/api";
+import { NotificationBell } from "@/components/common/NotificationBell";
 
 export function DashboardHeader({
   onMobileMenuOpen,
@@ -126,6 +127,8 @@ export function DashboardHeader({
     { key: "/support", label: "Create a Ticket" },
     { key: "/tools/order-tracking", label: "Track Shipments" },
   ];
+  const section = location.pathname === "/home" ? "Overview" : location.pathname.startsWith("/analytics") ? "Analytics" : location.pathname.startsWith("/orders") ? "Shipments" : location.pathname.startsWith("/wallet") ? "Wallet" : location.pathname.startsWith("/settings") ? "Settings" : location.pathname.startsWith("/tools") ? "Shipping tools" : location.pathname.startsWith("/support") ? "Support" : location.pathname.startsWith("/international") ? "International" : location.pathname.includes("weight") ? "Weight management" : location.pathname.includes("cod") ? "COD remittance" : location.pathname.includes("ndr") ? "Delivery exceptions" : "Workspace";
+  const initials = (user?.name || user?.firstName || "W").split(" ").slice(0,2).map(part=>part[0]).join("");
   return (
     <header className="seller-header">
       <button
@@ -142,8 +145,9 @@ export function DashboardHeader({
           sidebarCollapsed ? "Pin navigation open" : "Collapse navigation"
         }
       >
-        <Menu size={16} />
+        {sidebarCollapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
       </button>
+      <div className="studio-header-context"><span>Seller workspace</span><strong>{section}</strong></div>
       <div className="seller-global-search" ref={box}>
         <Search size={15} />
         <input
@@ -154,7 +158,7 @@ export function DashboardHeader({
             setQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder="Search via ‘Order ID’"
+          placeholder="Find an order, AWB, buyer…"
           aria-label="Search orders"
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
@@ -168,8 +172,7 @@ export function DashboardHeader({
             if (e.key === "Enter" && rows[index]) go(rows[index]);
           }}
         />
-        <kbd>Ctrl+K</kbd>
-        <Mic size={15} />
+        <kbd><Command size={11}/> K</kbd>
         {open && (
           <div className="seller-search-results">
             {query.length < 2 ? (
@@ -212,17 +215,17 @@ export function DashboardHeader({
           to="/wallet"
           title={user?.isDemo ? "Virtual sample credits" : "Wallet"}
         >
-          <Wallet size={17} />
-          <strong>
+          <span className="studio-header-wallet-icon"><Wallet size={17}/></span>
+          <span className="studio-header-wallet-amount"><small>Shipping wallet</small><strong>
             {wallet.data
               ? `₹${Number(wallet.data.balance).toLocaleString("en-IN")}`
               : "₹0"}
-          </strong>
+          </strong></span>
           <PlusCircle size={17} />
           {user?.isDemo && <small>DEMO</small>}
         </Link>
         <button
-          className="seller-icon-button"
+          className={`seller-icon-button studio-wallet-refresh ${wallet.isFetching ? "is-refreshing" : ""}`}
           aria-label="Refresh wallet"
           onClick={() => wallet.refetch()}
         >
@@ -230,7 +233,7 @@ export function DashboardHeader({
         </button>
         <Link className="seller-header-help" to="/support">
           <HelpCircle size={17} />
-          <span>Need Help</span>
+          <span>Support</span>
         </Link>
         <Dropdown
           trigger={["click"]}
@@ -240,25 +243,7 @@ export function DashboardHeader({
             <Zap size={18} />
           </button>
         </Dropdown>
-        <Dropdown
-          trigger={["click"]}
-          menu={{
-            items: [
-              { key: "/orders", label: "Orders" },
-              { key: "/analytics", label: "Dashboard" },
-              {
-                key: "/tools/rate-calculator",
-                label: "Shipping Rate Calculator",
-              },
-            ],
-            onClick: ({ key }) => navigate(key),
-          }}
-        >
-          <button className="seller-products">
-            ALL PRODUCTS
-            <Grid3X3 size={13} />
-          </button>
-        </Dropdown>
+        <NotificationBell />
         <Dropdown
           trigger={["click"]}
           menu={{
@@ -288,7 +273,7 @@ export function DashboardHeader({
           }}
         >
           <button className="seller-profile" aria-label="User profile">
-            <UserRound size={19} />
+            <span className="studio-avatar">{initials}</span><span className="studio-profile-name">{user?.firstName || user?.name?.split(" ")[0] || "My account"}</span>
             <ChevronDown size={13} />
           </button>
         </Dropdown>

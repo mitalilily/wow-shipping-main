@@ -11,6 +11,8 @@ import {
 } from "./sidebarConfig";
 import { sidebarVars } from "@/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { Link } from "react-router-dom";
+import { Plus, Headphones, Sparkles } from "lucide-react";
 
 interface SidebarProps {
   mobileOpen: boolean;
@@ -39,6 +41,9 @@ function SidebarContent({
 
   return (
     <>
+      <Link to="/orders/create" onClick={onItemClick} className={`studio-nav-create ${collapsed ? "is-compact" : ""}`} title={collapsed ? "Create shipment" : undefined}>
+        <Plus size={19} />{!collapsed && <span>Create shipment</span>}
+      </Link>
       {/* Scrollable nav groups */}
       <nav
         className={`flex-1 overflow-y-auto px-3 ${collapsed ? "pt-3" : "pt-1"}`}
@@ -70,7 +75,11 @@ function SidebarContent({
         ))}
       </div>
 
-      {/* User section */}
+      {!collapsed && <div className="studio-nav-footer">
+        <div className="studio-nav-note"><Sparkles size={17} /><span>Your next chapter,<br /><strong>delivered.</strong></span></div>
+        <Link to="/support" onClick={onItemClick}><Headphones size={16} /> Your shipping team</Link>
+        {user?.isDemo && <span className="studio-demo-label">Demo workspace · Sample data</span>}
+      </div>}
     </>
   );
 }
@@ -87,7 +96,7 @@ export function Sidebar({
       {/* Desktop sidebar */}
       <div
         aria-hidden="true"
-        className={`hidden lg:block shrink-0 ${collapsed ? "w-[70px]" : "w-[216px]"}`}
+        className={`studio-sidebar-spacer hidden lg:block shrink-0 ${collapsed ? "is-compact" : ""}`}
       />
       <aside
         onMouseEnter={() => setHovered(true)}
@@ -98,9 +107,7 @@ export function Sidebar({
             setHovered(false);
         }}
         style={{ ...sidebarVars, background: "var(--sidebar-bg)" }}
-        className={`hidden lg:flex flex-col border-r border-[color:var(--sidebar-border)] h-screen fixed left-0 top-0 z-40 shrink-0 transition-[width] duration-200 ease-in-out ${
-          compact ? "w-[70px]" : "w-[216px]"
-        }`}
+        className={`studio-sidebar hidden lg:flex flex-col fixed z-40 shrink-0 ${compact ? "is-compact" : ""}`}
       >
         {/* Header */}
         <div
@@ -109,6 +116,7 @@ export function Sidebar({
           <AppLogo
             size="sm"
             showText={!compact}
+            label="SELLER WORKSPACE"
             to="/home"
             textClassName="text-white"
           />
@@ -140,7 +148,7 @@ export function Sidebar({
                 if (info.offset.x < -80) onMobileClose();
               }}
               style={{ ...sidebarVars, background: "var(--sidebar-bg)" }}
-              className="fixed inset-y-0 left-0 w-60 z-50 shadow-xl lg:hidden flex flex-col"
+              className="studio-sidebar studio-sidebar-mobile fixed inset-y-0 left-0 w-60 z-50 shadow-xl lg:hidden flex flex-col"
             >
               <div className="flex items-center h-14 px-4 border-b border-[color:var(--sidebar-border)] shrink-0">
                 <AppLogo size="sm" to="/home" textClassName="text-white" />
