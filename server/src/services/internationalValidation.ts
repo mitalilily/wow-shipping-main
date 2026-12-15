@@ -1,6 +1,7 @@
 import { internationalExtras } from "./internationalCompliance.js";
 import { AppError } from "../utils/AppError.js";
 import { validateShipmozoInternational } from "./shipmozoInternational.js";
+import { courierDeliveryTerms } from "./internationalBookingDefaults.js";
 
 export const INTERNATIONAL_CARRIERS = [
   "aramex",
@@ -239,6 +240,12 @@ export function validateInternationalOrder(value: any, complete = true) {
   if (data.goodsType && !["Dox", "NDox"].includes(data.goodsType))
     throw new AppError(400, "Invalid goods type");
 
+  if (data.carrier === "shipmozo") {
+    data.invoiceNumber ||= data.orderId || "";
+    data.invoiceDate ||= data.orderDate || "";
+    data.invoiceType ||= data.preferences.purpose === "Commercial" ? "commercial" : "proforma";
+    data.products = data.products.map((p: any) => ({ ...p, description: p.description || p.name }));
+  }
   internationalExtras(value, data, complete);
   if (data.carrier === "shipmozo") {
     data.shipmozo = {};
@@ -248,6 +255,10 @@ export function validateInternationalOrder(value: any, complete = true) {
       if(!["string","number"].includes(typeof v)||String(v).length>100)throw new AppError(400,`Invalid Shipmozo ${field}`);
       data.shipmozo[field]=String(v).trim();
     }
+    data.shipmozo.shipmentPurpose ||= data.shipmentType === "documents" ? "DCSB4" : data.customsRoute === "CSB-V" ? "CSB5" : data.customsRoute === "CSB-IV" ? "SCSB4" : "";
+    data.shipmozo.incoterms ||= courierDeliveryTerms(data);
+    if (["FOB", "CIF"].includes(data.preferences.incoterm)) data.shipmozo.invoiceTerms ||= data.preferences.incoterm;
+    if (data.preferences.igst === "C") data.shipmozo.exportType ||= "NA";
     validateShipmozoInternational(data, complete);
   }
   if (data.carrier === "skynet") {
@@ -255,6 +266,9 @@ export function validateInternationalOrder(value: any, complete = true) {
     if (typeof source !== "object" || Array.isArray(source))
       throw new AppError(400, "Invalid SkyNet shipment settings");
     data.skynet = {};
+    if (source.freeFormInvoice !== undefined && typeof source.freeFormInvoice !== "boolean")
+      throw new AppError(400, "Invalid courier invoice option");
+    data.skynet.freeFormInvoice = source.freeFormInvoice === undefined ? source.invoiceTypeId !== undefined : source.freeFormInvoice === true;
     for (const field of [
       "originCode",
       "trackingNo",
@@ -266,6 +280,7 @@ export function validateInternationalOrder(value: any, complete = true) {
         throw new AppError(400, `Invalid SkyNet ${field}`);
       data.skynet[field] = source[field].trim();
     }
+    data.skynet.termsOfTrade ||= courierDeliveryTerms(data);
     for (const field of ["invoiceTypeId", "documentValue"])
       if (source[field] !== undefined && source[field] !== "")
         data.skynet[field] = positiveNumber(source[field], field, 0, 10000000);
@@ -302,7 +317,7 @@ export function validateInternationalOrder(value: any, complete = true) {
       if (!data.address2 || !data.invoiceNumber || !data.invoiceDate) throw new AppError(400, "SkyNet requires recipient address line 2 and invoice/reference number and date");
       if (data.shipmentType === "documents") {
         if (data.skynet.documentValue === undefined) throw new AppError(400, "Enter the SkyNet document declaration value, including explicit zero if permitted");
-      } else {
+      } else if (data.skynet.freeFormInvoice) {
         if (!data.skynet.invoiceTypeId) throw new AppError(400, "Enter the invoice type ID confirmed by SkyNet");
         if (data.products.some((p: any) => p.unitWeight === undefined || p.igstPaid === undefined || !Number.isInteger(p.quantity))) throw new AppError(400, "SkyNet needs unit weight, whole-number quantity and explicit IGST amount for each invoice line");
       }
@@ -355,7 +370,7 @@ export function validateInternationalOrder(value: any, complete = true) {
         !p ||
         typeof p.name !== "string" ||
         !p.name.trim() ||
-        !(data.complianceVersion === 2 ? /^\d{8}$/ : /^\d{6,8}$/).test(
+        !(data.carrier === "shipmozo" ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : data.complianceVersion === 2 ? /^\d{8}$/ : /^\d{6,8}$/).test(
           String(p.hsn),
         ) ||
         typeof p.description !== "string" ||

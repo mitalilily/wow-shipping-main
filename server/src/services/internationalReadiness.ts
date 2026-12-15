@@ -64,7 +64,16 @@ export async function internationalReadiness(user: string, data: any) {
       400,
       "A selected document is unavailable or belongs to another account",
     );
-  const missing = requiredOrderDocuments(data).filter(
+  // Reuse approved account evidence instead of asking the seller to reselect it.
+  const reusable = ["authorisation", "lut", "bond"];
+  for (const kind of reusable) {
+    if (!selected.some(d => d.kind === kind)) {
+      const existing = docs.find(d => d.kind === kind);
+      if (existing) selected.push(existing);
+    }
+  }
+  const required = requiredOrderDocuments(data).filter(kind => data.carrier !== "shipmozo" || !["invoice", "packingList", "giftDeclaration", "sampleDeclaration"].includes(kind));
+  const missing = required.filter(
     (kind) =>
       !selected.some(
         (d) => d.kind === kind || (kind === "lut" && d.kind === "bond"),

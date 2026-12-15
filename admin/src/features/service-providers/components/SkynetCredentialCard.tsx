@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Switch, Table } from "antd";
 import { api } from "@/lib/api";
 const base = "/service-providers/skynet";
-const blank = { email: "", password: "", customerCode: "", enabled: false };
+const blank = { email: "", password: "", customerCode: "", enabled: false, originCode: "" };
 export default function SkynetCredentialCard({
   compact = false,
 }: {
@@ -128,6 +128,14 @@ export default function SkynetCredentialCard({
           />
         </label>
       </div>
+      <details>
+        <summary className="cursor-pointer text-sm font-medium">Booking defaults</summary>
+        <label className="block space-y-1 mt-3">
+          <span>Carrier dispatch origin code</span>
+          <Input value={values.originCode} placeholder="Carrier-confirmed origin hub code" onChange={e => change("originCode", e.target.value)} />
+          <small className="text-muted">Configured once for live rating. Sellers do not enter internal hub or invoice-template codes.</small>
+        </label>
+      </details>
       <label className="inline-flex items-center gap-2">
         <Switch
           checked={values.enabled}

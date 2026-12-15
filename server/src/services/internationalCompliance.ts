@@ -163,10 +163,10 @@ export function complianceIssues(d: any) {
     )
       issues.push("A commercial sale requires a commercial invoice");
     for (const p of d.products) {
-      if (!/^[A-Z]{2}$/.test(p.originCountry || ""))
+      if (d.carrier !== "shipmozo" && !/^[A-Z]{2}$/.test(p.originCountry || ""))
         issues.push("Every goods line needs manufacture/origin country");
       if (
-        !["PCS", "KGS", "GMS", "MTR", "LTR", "SET", "PAIR", "BOX"].includes(
+        d.carrier !== "shipmozo" && !["PCS", "KGS", "GMS", "MTR", "LTR", "SET", "PAIR", "BOX"].includes(
           p.unit,
         )
       )

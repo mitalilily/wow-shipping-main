@@ -642,12 +642,8 @@ async function saveOrder(req: any, res: any) {
     if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
       throw new AppError(400, "Select one of your active pickup addresses");
   }
-  if (
-    data.complianceVersion === 2 &&
-    req.body.submit === true &&
-    !res.locals.isDemo
-  )
-    await internationalReadiness(req.userId, data);
+  // Saving and comparing quotes do not purchase a shipment. Account KYC and
+  // required evidence are enforced again by each live booking handler.
   const id = req.params.id ? uuid(req.params.id) : randomUUID();
   const status = req.body.submit === true ? "ready" : "draft";
   const encrypted = sealInternational(

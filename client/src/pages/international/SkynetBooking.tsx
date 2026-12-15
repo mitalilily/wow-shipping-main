@@ -53,7 +53,7 @@ export function SkynetBooking({
       if (kind === "tracking")
         return (await api.get(`/international/skynet/orders/${id}/tracking`))
           .data;
-      await api.put(`/international/orders/${id}`, { data: form, submit: kind === "book" });
+      await api.put(`/international/orders/${id}`, { data: form, submit: false });
       return (
         await api.post(
           `/international/skynet/orders/${id}/${kind}`,
@@ -111,50 +111,6 @@ export function SkynetBooking({
       {!booked && (
         <>
           <div className="wow-field-grid">
-            <Field
-              label="courier origin hub code"
-              hint="Use the carrier-assigned rating origin, for example DEL. This is separate from your pickup pincode."
-            >
-              <input
-                value={settings.originCode || ""}
-                maxLength={20}
-                onChange={(e) => set("originCode", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Allocated courier tracking number"
-              hint="Enter an unused tracking number allocated by courier. This becomes the label number; do not invent a number."
-            >
-              <input
-                value={settings.trackingNo || ""}
-                maxLength={40}
-                onChange={(e) => set("trackingNo", e.target.value)}
-              />
-            </Field>
-            <Field label="courier delivery terms">
-              <select
-                value={settings.termsOfTrade || ""}
-                onChange={(e) => set("termsOfTrade", e.target.value)}
-              >
-                <option value="">Select delivery terms</option>
-                <option value="DDU">DDU · duties unpaid</option>
-                <option value="DDP">DDP · duties paid</option>
-              </select>
-            </Field>
-            {form.shipmentType !== "documents" && (
-              <Field
-                label="courier invoice type ID"
-                hint="Use the free-form invoice type ID confirmed by courier for this shipment. This is distinct from the customs route."
-              >
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={settings.invoiceTypeId ?? ""}
-                  onChange={(e) => set("invoiceTypeId", e.target.value)}
-                />
-              </Field>
-            )}
             {form.shipmentType === "documents" && (
               <>
                 <Field label="Document invoice/reference number">
@@ -189,37 +145,6 @@ export function SkynetBooking({
               </>
             )}
           </div>
-          {form.shipmentType !== "documents" &&
-            form.products.map((p: any, i: number) => (
-              <div className="wow-field-grid" key={i}>
-                {(
-                  [
-                    ["unitWeight", "Unit weight (kg)"],
-                    ["igstPaid", "Invoice line IGST amount"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <Field
-                    key={key}
-                    label={`${p.name || `Item ${i + 1}`} · ${label}`}
-                  >
-                    <input
-                      type="number"
-                      min={key === "unitWeight" ? "0.000001" : "0"}
-                      step="any"
-                      value={p[key] ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          products: form.products.map((v: any, n: number) =>
-                            n === i ? { ...v, [key]: e.target.value } : v,
-                          ),
-                        })
-                      }
-                    />
-                  </Field>
-                ))}
-              </div>
-            ))}
           <button
             type="button"
             className="wow-secondary"
@@ -295,8 +220,7 @@ export function SkynetBooking({
           )}
           {form.serviceCode && (
             <p>
-              Saved service selection: <strong>{form.serviceCode}</strong>. Save
-              changes before booking.
+              Selected service: <strong>{selected?.name || form.serviceCode}</strong>.
             </p>
           )}
           {/DHL/i.test(form.serviceCode || "") && (
@@ -312,24 +236,14 @@ export function SkynetBooking({
           <label className="wow-check">
             <input
               type="checkbox"
-              checked={sharing}
-              onChange={(e) => setSharing(e.target.checked)}
-            />{" "}
-            I authorise sharing the exporter identity documents with courier
-            using temporary protected links.
-          </label>
-          <label className="wow-check">
-            <input
-              type="checkbox"
               checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
+              onChange={(e) => { setConfirmed(e.target.checked); setSharing(e.target.checked); }}
             />{" "}
             I confirm live booking
             {selected
               ? ` at the shipping price of INR ${selected.total.toFixed(2)}`
               : ""}
-            , reserved from my WOW wallet, with possible final adjustments and
-            duties.
+            , reserved from my WOW wallet, and authorise sharing the required exporter documents with the courier. Final adjustments and duties may apply.
           </label>
           <button
             type="button"

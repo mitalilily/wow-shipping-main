@@ -364,10 +364,11 @@ export function buildSkynetDocket(
 ) {
   const s = data.skynet || {};
   const documents = data.shipmentType === "documents";
+  const generateInvoice = !documents && s.freeFormInvoice !== false;
   if (!/^[A-Za-z0-9]{1,40}$/.test(s.trackingNo || ""))
     throw new AppError(
       400,
-      "Enter the tracking number allocated by SkyNet; do not invent an AWB",
+      "The courier booking reference is unavailable. Reload and try again.",
     );
   if (!data.serviceCode || !["DDU", "DDP"].includes(s.termsOfTrade))
     throw new AppError(
@@ -380,7 +381,7 @@ export function buildSkynetDocket(
       "SkyNet requires invoice/reference number and date, including for documents",
     );
   if (
-    !documents &&
+    generateInvoice &&
     (!Number.isInteger(s.invoiceTypeId) || s.invoiceTypeId <= 0)
   )
     throw new AppError(
@@ -413,7 +414,7 @@ export function buildSkynetDocket(
       400,
       "Enter the DHL OTP obtained through SkyNet before booking this service",
     );
-  const lineItems = documents
+  const lineItems = !generateInvoice
     ? []
     : data.products.map((p: any) => {
         if (
@@ -482,7 +483,7 @@ export function buildSkynetDocket(
     );
   const shipmentValue = documents
     ? s.documentValue
-    : lineItems.reduce((n: number, p: any) => n + p.total, 0);
+    : data.products.reduce((n: number, p: any) => n + Number(p.price) * Number(p.quantity), 0);
   if (!Number.isFinite(shipmentValue) || shipmentValue < 0)
     throw new AppError(
       400,
@@ -514,8 +515,8 @@ export function buildSkynetDocket(
       : data.products.map((p: any) => p.name).join(", "),
     entry_type: 2,
     api_service_code: data.serviceCode,
-    new_docket_free_form_invoice: documents ? "0" : "1",
-    ...(documents
+    new_docket_free_form_invoice: generateInvoice ? "1" : "0",
+    ...(!generateInvoice
       ? {}
       : {
           free_form_invoice_type_id: s.invoiceTypeId,

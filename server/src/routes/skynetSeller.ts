@@ -1,4 +1,7 @@
 import {
+  skynetBookingData,
+} from "../services/internationalBookingDefaults.js";
+import {
   internationalMarkup,
   internationalOfferRules,
   internationalPrice,
@@ -309,8 +312,9 @@ skynetSellerRouter.post(
     const order = await skynetOrderFor(req.userId!, req.params.id);
     if (!["draft", "ready"].includes(order.status))
       throw new AppError(409, "Shipment already submitted");
-    const data = expectSaved(order, req.body.expectedData, false);
     const { account, client } = await skynetAccount();
+    const data = skynetBookingData(expectSaved(order, req.body.expectedData, false), account);
+    if (!data.skynet.originCode) throw new AppError(409, "This service needs dispatch setup by your account manager. Choose another available courier or contact support.");
     const rules = await internationalOfferRules("skynet", req.userId!, account);
     if (!rules.length)
       throw new AppError(
@@ -366,9 +370,9 @@ skynetSellerRouter.post(
         409,
         "Shipment already submitted; reconcile with courier before retrying",
       );
-    const data = expectSaved(order, req.body.expectedData, true);
-    const clearance = await requireClearanceReview(req.userId!, order, data);
     const { account, client } = await skynetAccount();
+    const data = validateInternationalOrder(skynetBookingData(expectSaved(order, req.body.expectedData, false), account, order.id), true);
+    const clearance = await requireClearanceReview(req.userId!, order, data);
     const quoteKey = `skynet.quote.${order.id}`;
     const savedQuote = await db.query.platformSettings.findFirst({
       where: eq(platformSettings.key, quoteKey),

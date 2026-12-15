@@ -5,7 +5,7 @@ import { openInternational, sealInternational } from "./international.js";
 import { SkynetClient, type SkynetCredentials } from "./skynet.js";
 import { AppError } from "../utils/AppError.js";
 const KEY = "courier.skynet.account.v1";
-export type SkynetAccount = SkynetCredentials & { enabled: boolean };
+export type SkynetAccount = SkynetCredentials & { enabled: boolean; originCode?: string };
 export async function skynetConfig(): Promise<SkynetAccount | null> {
   const row = await db.query.platformSettings.findFirst({
     where: eq(platformSettings.key, KEY),
@@ -36,7 +36,10 @@ export function validateSkynetAccount(
     typeof input.enabled !== "boolean"
   )
     throw new AppError(400, "Invalid SkyNet credentials");
-  const account = { email, password, customerCode, enabled: input.enabled };
+  const originCode = input.originCode === undefined ? previous?.originCode || "" : String(input.originCode).trim().toUpperCase();
+  if (originCode && !/^[A-Z0-9_-]{2,20}$/.test(originCode))
+    throw new AppError(400, "Enter the carrier-confirmed dispatch origin code");
+  const account = { email, password, customerCode, enabled: input.enabled, originCode };
   new SkynetClient(account);
   return account;
 }

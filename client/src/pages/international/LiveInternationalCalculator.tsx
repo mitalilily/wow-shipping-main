@@ -28,7 +28,7 @@ export function LiveInternationalCalculator({ admin = false, embedded = false }:
           {field("orderValue", "Declared value (INR)", "number")}
           {field("weight", "Weight (kg)", "number")}{field("length", "Length (cm)", "number")}{field("breadth", "Breadth (cm)", "number")}{field("height", "Height (cm)", "number")}
         </div>
-        <details className="wow-details"><summary>Dispatch origin code (only for services that require it)</summary>{field("originCode", "Courier dispatch origin code")}</details>
+        {admin && <details className="wow-details"><summary>Dispatch origin code override (optional)</summary>{field("originCode", "Courier dispatch origin code")}</details>}
         <div className="wow-form-actions"><button className="wow-primary" disabled={quote.isPending}>{quote.isPending ? "Getting live quotes…" : "Calculate international rates"}</button></div>
       </form>
     </section>

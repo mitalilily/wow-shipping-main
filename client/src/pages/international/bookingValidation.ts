@@ -22,8 +22,8 @@ export function internationalFormIssues(f: any): BookingIssue[] {
     if (!f.products?.length) issues.push({ label: "Product Name", message: "Add at least one product." });
     f.products?.forEach((p: any, i: number) => {
       const row = `Product ${i + 1}: `;
-      for (const [key, label] of Object.entries({ name: "Product Name", description: "HSN Description", originCountry: `${p.name || `Product ${i + 1}`} · Country of manufacture`, unit: "Unit of measurement" })) need(p[key], label, `${row}complete ${label.toLowerCase()}.`, ["name", "description", "unit"].includes(key) ? i : undefined);
-      if (!/^\d{8}$/.test(String(p.hsn || ""))) issues.push({ label: "HSN Code", message: `${row}enter the 8-digit Indian export HSN code.`, index: i });
+      for (const [key, label] of Object.entries({ name: "Product Name", ...(f.carrier === "shipmozo" ? {} : { description: "HSN Description", originCountry: `${p.name || `Product ${i + 1}`} · Country of manufacture`, unit: "Unit of measurement" }) })) need(p[key], label, `${row}complete ${label.toLowerCase()}.`, ["name", "description", "unit"].includes(key) ? i : undefined);
+      if (!(f.carrier === "shipmozo" ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : /^\d{8}$/).test(String(p.hsn || ""))) issues.push({ label: "HSN Code", message: `${row}enter a valid ${f.carrier === "shipmozo" ? "6, 8 or 10-digit" : "8-digit Indian export"} HSN code.`, index: i });
       if (!(Number(p.quantity) >= 1)) issues.push({ label: "Quantity", message: `${row}enter a valid quantity.`, index: i });
       if (!(Number(p.price) > 0)) issues.push({ label: "Unit Price", message: `${row}enter a positive declared unit value.`, index: i });
     });

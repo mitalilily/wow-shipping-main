@@ -152,12 +152,12 @@ function load(filename) {
     };
   if (name === "services/skynetAccount.ts")
     return {
-      skynetAccount: async () => ({ client, account: { customerCode: "QA" } }),
+      skynetAccount: async () => ({ client, account: { customerCode: "QA", originCode: "DEL" } }),
     };
   if (name === "services/skynet.ts")
     return {
       skynetRateInput: (data) => data,
-      skynetQuoteFingerprint: fingerprint,
+      skynetQuoteFingerprint: (data, account) => fingerprint({ ...data, skynet: { ...data.skynet, trackingNo: undefined, freeFormInvoice: undefined, termsOfTrade: undefined }, account }),
       skynetIdentity: () => ({
         type: "Passport",
         number: "QA",
@@ -577,16 +577,22 @@ function load(filename) {
     const bookingData = { complianceVersion: 2, shipmentType: "documents", customsRoute: "CSB-III", pickupAddressId: ids.pickup, preferences: { purpose: "Other" }, documentIds };
     const ready = await readiness.requireClearanceReview(ids.seller, { id: randomUUID() }, bookingData);
     assert.equal(ready.kyc.contactName, "QA");
-    await assert.rejects(() => readiness.requireClearanceReview(ids.seller, {}, { ...bookingData, documentIds: [] }), /required shipment documents/);
+    const reused = await readiness.requireClearanceReview(ids.seller, {}, { ...bookingData, documentIds: [] });
+    assert.ok(reused.documents.some(d => d.kind === "authorisation"));
+    await assert.rejects(() => readiness.requireClearanceReview(ids.seller, {}, { ...bookingData, containsBattery: true, documentIds: [] }), /required shipment documents/);
     await driver.execute(sql`UPDATE wowshipping_international_profiles SET status='pending' WHERE user_id=${ids.seller}::uuid AND section='kyc'`);
     await assert.rejects(() => readiness.requireClearanceReview(ids.seller, {}, bookingData), /KYC must be approved/);
     useRealReadiness = false;
     const calculator = load(root + "/services/internationalRateCalculator.ts");
     const estimate = await calculator.calculateInternationalRates(ids.seller, { country: "GB", originPostalCode: "110001", postalCode: "SW1A 1AA", shipmentType: "goods", purpose: "Commercial", orderValue: 1000, packages: [{ weight: 1, length: 20, breadth: 10, height: 10 }] });
-    assert.equal(estimate.quotes.length, 1);
-    assert.equal(estimate.quotes[0].total, 1170);
-    assert.equal(estimate.quotes[0].providerCostMinor, undefined);
-    assert.equal(estimate.quotes[0].markupPercent, undefined);
+    assert.equal(estimate.quotes.length, 2);
+    assert.deepEqual(estimate.warnings, []);
+    assert.equal(estimate.quotes.find(q => q.carrier === "shipmozo").total, 1170);
+    assert.ok(estimate.quotes.some(q => q.carrier === "skynet"));
+    for (const quote of estimate.quotes) {
+      assert.equal(quote.providerCostMinor, undefined);
+      assert.equal(quote.markupPercent, undefined);
+    }
     const postal = load(root + "/services/globalPostcodes.ts");
     await postal.ensureGlobalPostcodeSchema(driver);
     await driver.execute(

@@ -38,3 +38,11 @@ test("multiple packages and products identify the failing row and third-party da
   assert.ok(errors.some(e => e.label === "length (cm)" && e.index === 1));
   assert.ok(errors.some(e => e.label === "Importer / third-party legal name"));
 });
+test("Shipmozo needs the product name, value, quantity and destination HSN without duplicate product metadata", () => {
+  const form = goods(); form.carrier = "shipmozo";
+  delete form.products[0].description;
+  delete form.products[0].unit;
+  delete form.products[0].originCountry;
+  form.products[0].hsn = "4901990000";
+  assert.deepEqual(internationalFormIssues(form), []);
+});

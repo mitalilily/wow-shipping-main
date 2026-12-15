@@ -28,6 +28,7 @@ skynetAdminRouter.get(
       enabled: account?.enabled || false,
       configured: !!account?.password,
       companyId: 3,
+      originCode: account?.originCode || "",
     });
   }),
 );

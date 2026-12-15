@@ -49,9 +49,10 @@ export async function calculateInternationalRates(userId: string, input: any) {
           return rule ? [{ ...sellerShipmozoOffer(offer, internationalPrice(offer.total_charges, rule.policy, offer.currency || "INR")), carrier }] : [];
         }) };
       }
-      if (!data.originCode) throw new AppError(400, "Enter the dispatch origin code to include services that require it");
+      const originCode = (account as any).originCode || data.originCode;
+      if (!originCode) throw new AppError(409, "A shipping service needs dispatch setup by your account manager.");
       const skyClient = client as Awaited<ReturnType<typeof skynetAccount>>["client"];
-      const rates = await skyClient.rates(skynetRateInput({ ...data, skynet: { originCode: data.originCode } }));
+      const rates = await skyClient.rates(skynetRateInput({ ...data, skynet: { originCode } }));
       return { quotes: rates.flatMap(rate => {
         const rule = rules.find(r => r.remoteId === rate.serviceCode);
         return rule ? [{ ...sellerSkynetRate(rate, internationalPrice(rate.total, rule.policy)), carrier }] : [];

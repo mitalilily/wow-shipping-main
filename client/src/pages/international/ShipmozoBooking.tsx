@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Field, Notice, Section, errorMessage } from "./common";
 export function ShipmozoBooking({
@@ -30,39 +30,18 @@ export function ShipmozoBooking({
     setQuote(undefined);
     setConfirmed(false);
   };
-  const countries = useQuery({
-    queryKey: ["shipmozo-countries"],
-    queryFn: async () => (await api.get("/shipmozo/countries")).data.countries,
-  });
-  const country = countries.data?.find((c: any) =>
-    [c.iso_code, c.country_code].some(
-      (code) =>
-        String(code).toUpperCase() === String(form.country).toUpperCase(),
-    ),
-  );
-  const states = useQuery({
-    queryKey: ["shipmozo-states", country?.id],
-    queryFn: async () =>
-      (await api.get(`/shipmozo/states/${country.id}`)).data.states,
-    enabled: !!country?.id,
-  });
   useEffect(() => {
     const filing = form.shipmentType === "documents" ? "DCSB4" : form.customsRoute === "CSB-V" ? "CSB5" : form.customsRoute === "CSB-IV" ? "SCSB4" : "";
     const derived: any = {};
     if (filing && values.shipmentPurpose !== filing) derived.shipmentPurpose = filing;
-    if (["DDP", "DAP"].includes(form.preferences?.incoterm)) {
-      const terms = form.preferences.incoterm === "DDP" ? "DDP" : "DDU";
+    if (["DDP", "DAP"].includes(form.preferences?.incoterm) || ["sender", "recipient"].includes(form.dutyPayer)) {
+      const terms = form.preferences.incoterm === "DDP" || (form.preferences.incoterm !== "DAP" && form.dutyPayer === "sender") ? "DDP" : "DDU";
       if (values.incoterms !== terms) derived.incoterms = terms;
     }
     if (["FOB", "CIF"].includes(form.preferences?.incoterm) && values.invoiceTerms !== form.preferences.incoterm) derived.invoiceTerms = form.preferences.incoterm;
     if (form.preferences?.igst === "C" && values.exportType !== "NA") derived.exportType = "NA";
     if (Object.keys(derived).length) setForm((f: any) => ({ ...f, shipmozo: { ...f.shipmozo, ...derived } }));
-  }, [form.shipmentType, form.customsRoute, form.preferences?.incoterm, form.preferences?.igst, values.shipmentPurpose, values.incoterms, values.invoiceTerms, values.exportType, setForm]);
-  useEffect(() => {
-    if (values.stateId || !states.data || !form.state) return;
-    const match = states.data.find((s: any) => [s.name, s.code, s.state_code].some(v => v && String(v).toLowerCase() === form.state.toLowerCase()));
-    if (match) setForm((f: any) => ({ ...f, shipmozo: { ...f.shipmozo, stateId: String(match.id) } }));
-  }, [states.data, form.state, values.stateId, setForm]);
+  }, [form.shipmentType, form.customsRoute, form.preferences?.incoterm, form.preferences?.igst, form.dutyPayer, values.shipmentPurpose, values.incoterms, values.invoiceTerms, values.exportType, setForm]);
   const automaticallyQuoted = useRef("");
   const action = useMutation({
     mutationFn: async (kind: string) => {
@@ -121,11 +100,7 @@ export function ShipmozoBooking({
       title="International courier booking"
       description="Save your shipment to load live offers, select a courier and confirm booking."
     >
-      {(action.error || countries.error || states.error) && (
-        <Notice error>
-          {errorMessage(action.error || countries.error || states.error)}
-        </Notice>
-      )}
+      {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
       {pending && (
         <Notice>
           This shipment has been submitted. Confirmation needs reconciliation
@@ -136,43 +111,6 @@ export function ShipmozoBooking({
         disabled={booked || pending || action.isPending}
         className="grid grid-cols-1 md:grid-cols-2 gap-4"
       >
-        <Field label="Destination state">
-          <select
-            value={values.stateId || ""}
-            onChange={(e) => change("stateId", e.target.value)}
-          >
-            <option value="">Select courier state</option>
-            {states.data?.map((s: any) => (
-              <option key={s.id} value={String(s.id)}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Customs filing">
-          <select
-            value={values.shipmentPurpose || ""}
-            onChange={(e) => change("shipmentPurpose", e.target.value)}
-          >
-            <option value="">Select approved filing</option>
-            {(form.shipmentType === "documents"
-              ? ["DCSB4"]
-              : ["SCSB4", "CSB5"]
-            ).map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Delivery terms">
-          <select
-            value={values.incoterms || ""}
-            onChange={(e) => change("incoterms", e.target.value)}
-          >
-            <option value="">Select terms</option>
-            <option>DDU</option>
-            <option>DDP</option>
-          </select>
-        </Field>
         {form.shipmentType === "documents" && (
           <Field label="Document declaration value">
             <input

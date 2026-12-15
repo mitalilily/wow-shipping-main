@@ -12,6 +12,7 @@ import {
   skynetTrackingView,
 } from "../services/skynet.js";
 import { validateSkynetAccount } from "../services/skynetAccount.js";
+import { skynetBookingData, skynetSubmissionReference } from "../services/internationalBookingDefaults.js";
 import {
   skynetDocumentUrl,
   verifySkynetDocument,
@@ -341,6 +342,21 @@ test("SkyNet docket maps physical boxes, goods invoice and approved exporter wit
   assert.equal(payload.origin_code, "IN");
   assert.equal(payload.tracking_no, "QA10001");
   assert.equal((payload as any).customer_id, undefined);
+});
+test("normal seller booking uses its invoice and generated reference without internal invoice IDs or line weights", () => {
+  const source = order();
+  delete (source.products[0] as any).unitWeight;
+  delete (source.products[0] as any).igstPaid;
+  const data = validateInternationalOrder(skynetBookingData(source, { originCode: "DEL" }, "owned-order-1"));
+  const payload = buildSkynetDocket(data, kyc, pickup, "QA-REF", [{ file_path: "https://example.com/signed" }]);
+  assert.equal(payload.new_docket_free_form_invoice, "0");
+  assert.equal((payload as any).free_form_invoice_type_id, undefined);
+  assert.deepEqual(payload.free_form_line_items, []);
+  assert.equal(payload.shipment_value, 100);
+  assert.equal(payload.tracking_no, skynetSubmissionReference("owned-order-1"));
+  assert.notEqual(payload.tracking_no, skynetSubmissionReference("owned-order-2"));
+  assert.match(payload.tracking_no, /^[A-Z0-9]{1,40}$/);
+  assert.equal(skynetBookingData(source, { originCode: "BOM" }).skynet.originCode, "BOM");
 });
 test("SkyNet docket requires carrier invoice type, allocated AWB, line weights, identity and second address lines", () => {
   const d = validateInternationalOrder(order());

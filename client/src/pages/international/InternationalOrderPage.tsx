@@ -1,3 +1,4 @@
+import { ShipmozoStateField } from "./ShipmozoStateField";
 import { BookingErrorSummary } from "@/components/common/BookingErrorSummary";
 import { internationalFormIssues, type BookingIssue } from "./bookingValidation";
 import { PostcodeSuggestions } from "./PostcodeSuggestions";
@@ -57,7 +58,7 @@ const initialOrder = () => ({
   name: "",
   email: "",
   company: "",
-  orderId: "",
+  orderId: `WOW-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
   orderDate: new Date().toLocaleDateString("en-CA"),
   invoiceNumber: "",
   weight: "",
@@ -92,7 +93,7 @@ export function InternationalOrderPage() {
   const [issues, setIssues] = useState<BookingIssue[]>([]);
   const reportError = (error: any) => setIssues(String(errorMessage(error)).split(" • ").map(message => {
     const lower = message.toLowerCase();
-    const label = /kyc|exporter/.test(lower) ? "International KYC" : /state/.test(lower) ? "Destination state" : /filing/.test(lower) ? "Customs filing" : /invoice terms/.test(lower) ? "Invoice terms" : /export type/.test(lower) ? "Export type" : /document.*value/.test(lower) ? "Document declaration value" : /delivery terms|ddu|ddp/.test(lower) ? "Delivery terms" : "Shipment documents & declaration";
+    const label = /kyc|exporter/.test(lower) ? "International KYC" : /state/.test(lower) ? "State" : /filing/.test(lower) ? "Customs filing" : /invoice terms/.test(lower) ? "Invoice terms" : /export type/.test(lower) ? "Export type" : /document.*value/.test(lower) ? "Document declaration value" : /delivery terms|ddu|ddp/.test(lower) ? "Delivery terms" : "Shipment documents & declaration";
     return { label, message };
   }));
   useEffect(() => {
@@ -179,7 +180,7 @@ export function InternationalOrderPage() {
     if (!id && !carrier && carriers.data?.length) {
       setForm((f: any) => ({
         ...f,
-        carrier: f.carrier || carriers.data[0].id,
+        carrier: f.carrier || (carriers.data.find((c: any) => c.id === "shipmozo") || carriers.data[0]).id,
       }));
       setSelected(true);
     }
@@ -230,6 +231,14 @@ export function InternationalOrderPage() {
       ...f,
       preferences: { ...f.preferences, [key]: value },
     }));
+  useEffect(() => {
+    if (form.carrier !== "shipmozo" || !form.preferences?.purpose) return;
+    setForm((f: any) => ({ ...f,
+      invoiceNumber: f.invoiceNumber || f.orderId,
+      invoiceDate: f.invoiceDate || f.orderDate,
+      invoiceType: f.preferences.purpose === "Commercial" ? "commercial" : "proforma",
+    }));
+  }, [form.carrier, form.preferences?.purpose, form.orderId, form.orderDate]);
   const input = (
     key: string,
     label: string,
@@ -310,7 +319,7 @@ export function InternationalOrderPage() {
                   className="wow-carrier-button"
                   key={c.entryId || c.id}
                   onClick={() => {
-                    update("carrier", c.id);
+                    setForm((f: any) => ({ ...f, carrier: c.id, serviceCode: "", skynet: {}, shipmozo: {} }));
                     setSelected(true);
                   }}
                 >
@@ -331,8 +340,7 @@ export function InternationalOrderPage() {
         <>
           <div className="wow-row">
             <p className="wow-description">
-              Review exporter identity, contents and clearance documents before
-              booking.
+              Enter recipient, contents and packages. Your saved exporter details are reused.
             </p>
           </div>
           <div className="wow-order-subnav">
@@ -343,7 +351,7 @@ export function InternationalOrderPage() {
                 name={saved.data?.courierName || carriers.data?.find((c: any) => c.id === form.carrier)?.name}
                 logo={saved.data?.courierLogo || carriers.data?.find((c: any) => c.id === form.carrier)?.logo}
               />
-              {!id && (
+              {!readOnly && (
                 <button
                   className="wow-text-button"
                   type="button"
@@ -360,11 +368,6 @@ export function InternationalOrderPage() {
               Reference: {saved.data?.reference}
             </p>
           )}
-          <Notice>
-            International orders are prepaid. Complete{" "}
-            <Link to="/settings/international/kyc">International KYC</Link> to
-            complete the compliance requirements for your shipment.
-          </Notice>
           {pickupError && <Notice error>{errorMessage(pickupError)}</Notice>}
           <nav className="wow-booking-progress" aria-label="Booking sections">
             <a href="#section-delivery-details"><b>1</b>Recipient & pickup</a>
@@ -407,7 +410,7 @@ export function InternationalOrderPage() {
                   <Field label="Country">
                     <select
                       value={form.country}
-                      onChange={(e) => update("country", e.target.value)}
+                      onChange={(e) => setForm((f: any) => ({ ...f, country: e.target.value, state: "", shipmozo: { ...f.shipmozo, stateId: "" } }))}
                     >
                       {countries.map((c) => (
                         <option value={c.code} key={c.code}>
@@ -417,7 +420,7 @@ export function InternationalOrderPage() {
                     </select>
                   </Field>
                   {input("postalCode", "Pincode / ZIP Code")}
-                  {input("state", "State")}
+                  {form.carrier === "shipmozo" ? <ShipmozoStateField form={form} setForm={setForm} /> : input("state", "State")}
                   {input("city", "City")}
                   <Field label="Currency">
                     <select
@@ -515,14 +518,14 @@ export function InternationalOrderPage() {
                           ["quantity", "Quantity"],
                           ["hsn", "HSN Code"],
                           ["description", "HSN Description"],
-                        ].map(([key, label]) => (
+                        ].filter(([key]) => form.carrier !== "shipmozo" || key !== "description").map(([key, label]) => (
                           <Field
                             key={key}
                             label={label}
                             optional={key === "sku"}
                             hint={
                               key === "hsn"
-                                ? "Enter the correct 8-digit Indian export HSN code. Customs use it to classify the exported goods."
+                                ? form.carrier === "shipmozo" ? "Enter the 6, 8 or 10-digit commodity code required for the destination and courier." : "Enter the correct 8-digit Indian export HSN code."
                                 : undefined
                             }
                           >
