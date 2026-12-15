@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Button, Popconfirm, Modal, Input, message } from "antd";
 import {
   CheckCircle,
@@ -65,6 +65,14 @@ export function DocumentReviewCard({
 
   const approveMutation = useApproveDocument(userId);
   const rejectMutation = useRejectDocument(userId);
+
+  useEffect(() => {
+    setBlobUrl(null);
+    setPreviewOpen(false);
+  }, [field?.url]);
+  useEffect(() => () => {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+  }, [blobUrl]);
 
   const status = field?.status || "not_uploaded";
   const label = DOCUMENT_LABELS[documentKey];

@@ -1,8 +1,10 @@
 import type { Request, Response } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { db } from "../config/db.js";
 import { kycDocuments, users } from "../db/schema.js";
-import { uploadDocument, downloadDocument } from "../services/storage.js";
+import { uploadDocument, downloadDocument, deleteDocument } from "../services/storage.js";
+import { AppError } from "../utils/AppError.js";
 import { MIME_TO_EXT } from "../config/constants.js";
 import logger from "../config/logger.js";
 import { notifyAsync, notifyAdmins } from "../services/notificationService.js";
@@ -108,7 +110,7 @@ function asDocField(value: unknown): DocumentField {
 // ── Helpers ──
 
 function buildKycStorageKey(userId: string, docKey: string, ext: string) {
-  return `kyc/${userId}/${docKey}.${ext}`;
+  return `kyc/${userId}/${docKey}/${randomUUID()}.${ext}`;
 }
 
 async function ensureKycRecord(userId: string): Promise<KycRow> {
@@ -249,11 +251,13 @@ export async function handleUploadDocument(req: Request, res: Response) {
     rejectionReason: undefined,
   };
 
-  const [updated] = await db
-    .update(kycDocuments)
+  let updated;
+  try { [updated] = await db.update(kycDocuments)
     .set({ [documentKey]: fieldUpdate, updatedAt: new Date() })
-    .where(eq(kycDocuments.id, kyc.id))
+    .where(and(eq(kycDocuments.id, kyc.id), ne(kycDocuments.status, KycStatus.VERIFIED)))
     .returning();
+    if (!updated) throw new AppError(409, "KYC was approved while uploading. Contact support before replacing approved evidence.");
+  } catch (error) { await deleteDocument(storageKey); throw error; }
 
   logger.info(`${TAG} Document uploaded — userId=${req.userId} key=${documentKey}`);
   res.json({ success: true, kyc: updated });
@@ -264,13 +268,19 @@ export async function handleUploadDocument(req: Request, res: Response) {
  */
 export async function handleServeDocument(req: Request, res: Response) {
   const { key, filename } = req.params;
-  const storageKey = `kyc/${req.userId!}/${key}.${filename.split(".").pop()}`;
+  const documentKey = key as DocumentKey;
+  if (!DOCUMENT_KEYS.includes(documentKey)) throw new AppError(400,"Invalid KYC document type");
+  const record = await db.query.kycDocuments.findFirst({where:eq(kycDocuments.userId,req.userId!)});
+  const storageKey = record ? asDocField(record[documentKey]).url : undefined;
+  if (!storageKey || !storageKey.startsWith(`kyc/${req.userId!}/`)) throw new AppError(404,"Document not found");
 
   try {
     const { buffer, contentType } = await downloadDocument(storageKey);
     res.set({
       "Content-Type": contentType,
-      "Content-Disposition": `inline; filename="${filename}"`,
+      "Content-Disposition": `inline; filename="${filename.replace(/[^a-zA-Z0-9._-]/g,"_")}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
       "Content-Length": String(buffer.length),
     });
     res.send(buffer);
@@ -451,13 +461,19 @@ export async function handleRejectDocument(req: Request, res: Response) {
  */
 export async function handleAdminServeDocument(req: Request, res: Response) {
   const { userId, key, filename } = req.params;
-  const storageKey = `kyc/${userId}/${key}.${filename.split(".").pop()}`;
+  const documentKey=key as DocumentKey;
+  if (!DOCUMENT_KEYS.includes(documentKey)) throw new AppError(400,"Invalid KYC document type");
+  const record=await db.query.kycDocuments.findFirst({where:eq(kycDocuments.userId,userId)});
+  const storageKey=record?asDocField(record[documentKey]).url:undefined;
+  if(!storageKey||!storageKey.startsWith(`kyc/${userId}/`))throw new AppError(404,"Document not found");
 
   try {
     const { buffer, contentType } = await downloadDocument(storageKey);
     res.set({
       "Content-Type": contentType,
-      "Content-Disposition": `inline; filename="${filename}"`,
+      "Content-Disposition": `inline; filename="${filename.replace(/[^a-zA-Z0-9._-]/g,"_")}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
       "Content-Length": String(buffer.length),
     });
     res.send(buffer);

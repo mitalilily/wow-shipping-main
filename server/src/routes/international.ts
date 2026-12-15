@@ -2,11 +2,12 @@ import {
   COMPLIANCE_DOCUMENT_KINDS,
   validateKycSubmission,
 } from "../services/internationalCompliance.js";
+import { storeInternationalDocument, readInternationalDocument, discardInternationalDocument } from "../services/internationalDocumentStorage.js";
 import {
   internationalReadiness,
   clearanceFingerprint,
 } from "../services/internationalReadiness.js";
-import { m5cBookingFor } from "./m5cSeller.js";
+import { m5cBookingFor, m5cOrderLabel } from "./m5cSeller.js";
 import {
   skynetBookingFor,
   skynetOrderLabel,
@@ -15,7 +16,6 @@ import {
 } from "./skynetSeller.js";
 import { skynetConfigured } from "../services/skynetAccount.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
-import { m5cPdf } from "../services/m5c.js";
 import { m5cConfigured } from "../services/m5cAccounts.js";
 import { Router } from "express";
 import multer from "multer";
@@ -308,7 +308,8 @@ internationalRouter.post(
     const name = req.file.originalname
       .replace(/[^\p{L}\p{N} ._-]/gu, "_")
       .slice(0, 150);
-    await db.transaction(async (tx) => {
+    let documentReference = "";
+    try { await db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${req.userId!}, 0))`,
       );
@@ -337,14 +338,15 @@ internationalRouter.post(
           400,
           "You can upload up to five files per document type",
         );
+      documentReference = await storeInternationalDocument(req.userId!,id,req.file!.buffer,!res.locals.isDemo);
       await tx.execute(
-        sql`INSERT INTO wowshipping_international_documents(id,user_id,kind,name,mime,size,encrypted_data) VALUES(${id}::uuid,${req.userId!}::uuid,${req.body.kind},${name},${req.file!.mimetype},${req.file!.size},${sealInternational(req.file!.buffer.toString("base64"), `${req.userId}:document:${id}`)})`,
+        sql`INSERT INTO wowshipping_international_documents(id,user_id,kind,name,mime,size,encrypted_data) VALUES(${id}::uuid,${req.userId!}::uuid,${req.body.kind},${name},${req.file!.mimetype},${req.file!.size},${documentReference})`,
       );
       // Changing evidence revokes an existing approval until the next review.
       await tx.execute(
         sql`UPDATE wowshipping_international_profiles SET status='draft',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section='kyc' AND ${["pan", "identity", "aadhaarFront", "aadhaarBack", "signature", "iec", "adCode", "addressProof", "businessRegistration", "authorisation", "gstCertificate"].includes(req.body.kind)}`,
       );
-    });
+    }); } catch(error) { await discardInternationalDocument(req.userId!,id,documentReference); throw error; }
     await internationalAudit(req.actorId!, req.userId!, "upload-document", id);
     res.status(201).json({
       id,
@@ -368,15 +370,7 @@ internationalRouter.get(
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     });
-    res.send(
-      Buffer.from(
-        openInternational(
-          doc.encrypted_data,
-          `${req.userId}:document:${doc.id}`,
-        ),
-        "base64",
-      ),
-    );
+    res.send(await readInternationalDocument(doc));
   }),
 );
 
@@ -467,13 +461,13 @@ internationalRouter.get(
           409,
           "M5C supplies the carrier label. Obtain customs invoice and packing list from your export documents.",
         );
-      const booking = await m5cBookingFor(req.userId!, row.id);
+      const pdf = await m5cOrderLabel(req.userId!,row.id);
       res.set({
         "Content-Type": "application/pdf",
         "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
         "Cache-Control": "no-store",
       });
-      res.send(m5cPdf(booking.result.shipmentDetails[0].PDF));
+      res.send(pdf);
       return;
     }
     if (kind === "label" && !row.demo_booking)
@@ -1073,15 +1067,7 @@ export function createInternationalAdminRouter(demo = false) {
         "Content-Disposition": `attachment; filename="${doc.name.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
         "Cache-Control": "no-store",
       });
-      res.send(
-        Buffer.from(
-          openInternational(
-            doc.encrypted_data,
-            `${doc.user_id}:document:${doc.id}`,
-          ),
-          "base64",
-        ),
-      );
+      res.send(await readInternationalDocument(doc));
     }),
   );
   adminInternationalRouter.put(

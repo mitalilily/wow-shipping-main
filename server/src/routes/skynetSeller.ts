@@ -31,6 +31,7 @@ import {
 import { validateInternationalOrder } from "../services/internationalValidation.js";
 import { requireClearanceReview } from "../services/internationalReadiness.js";
 import { requireLiveCourierBooking } from "../services/liveBookingGate.js";
+import { readInternationalDocument, cachedInternationalPdf } from "../services/internationalDocumentStorage.js";
 
 export const skynetDocumentRouter = Router();
 skynetDocumentRouter.get(
@@ -66,15 +67,7 @@ skynetDocumentRouter.get(
       "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
     });
-    res.send(
-      Buffer.from(
-        openInternational(
-          document.encrypted_data,
-          `${user}:document:${document.id}`,
-        ),
-        "base64",
-      ),
-    );
+    res.send(await readInternationalDocument(document));
   }),
 );
 
@@ -187,7 +180,7 @@ function expectSaved(order: any, input: any, complete: boolean) {
 }
 export async function skynetOrderLabel(user: string, id: string) {
   const booking = await skynetBookingFor(user, id);
-  return skynetLabel(booking.result);
+  return cachedInternationalPdf(user,id,"skynet-label",JSON.stringify(booking.result),()=>skynetLabel(booking.result));
 }
 export async function skynetOrderTracking(user: string, id: string) {
   const order = await skynetOrderFor(user, id);

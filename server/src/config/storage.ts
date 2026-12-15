@@ -28,6 +28,7 @@ export function getS3Bucket(): string {
 export function getS3KeyPrefix(): string {
   const prefix = (process.env.S3_KEY_PREFIX || "").replace(/^\/+|\/+$/g, "");
   if (!prefix) throw new Error("S3_KEY_PREFIX is not configured");
+  if (prefix.split("/").some(part => !/^[A-Za-z0-9_-]+$/.test(part))) throw new Error("S3_KEY_PREFIX must contain only folder names, letters, numbers, underscores and hyphens");
   return prefix;
 }
 
@@ -57,6 +58,8 @@ export function getS3Client(): S3Client {
         secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || "",
       },
       forcePathStyle: true, // Required for R2 / MinIO
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
     });
   }
   return _client;

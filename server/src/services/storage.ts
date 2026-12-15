@@ -23,9 +23,9 @@ function storageClient(): StorageClient {
  * Map a logical key (as stored in the DB) to its physical key in the bucket by
  * applying the app's S3_KEY_PREFIX. Idempotent — won't double-prefix.
  */
-function physicalKey(key: string): string {
+export function physicalKey(key: string): string {
   const prefix = getS3KeyPrefix();
-  if (!prefix) return key;
+  if (typeof key !== "string" || !key || key.length > 900 || /[\\\x00-\x1f\x7f:]/.test(key) || key.split("/").some(part => !part || part === "." || part === "..")) throw new Error("Invalid document storage key");
   return key.startsWith(`${prefix}/`) ? key : `${prefix}/${key}`;
 }
 
@@ -70,7 +70,10 @@ export async function downloadDocument(
     new GetObjectCommand({ Bucket: getS3Bucket(), Key: physicalKey(key) }),
   ) as { Body?: unknown; ContentType?: string };
   const chunks: Uint8Array[] = [];
+  let size = 0;
   for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+    size += chunk.length;
+    if (size > 64 * 1024 * 1024) throw new Error("Stored document exceeds the download limit");
     chunks.push(chunk);
   }
   return {

@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Upload,
@@ -63,6 +63,14 @@ export function DocumentUploadCard({
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const uploadMutation = useUploadKycDocument();
+
+  useEffect(() => {
+    setPreviewBlobUrl(null);
+    setShowPreview(false);
+  }, [field?.url]);
+  useEffect(() => () => {
+    if (previewBlobUrl) URL.revokeObjectURL(previewBlobUrl);
+  }, [previewBlobUrl]);
 
   /** Fetch document via authenticated API and create a blob URL */
   const openPreview = useCallback(async () => {

@@ -1,5 +1,6 @@
 import { requireClearanceReview } from "../services/internationalReadiness.js";
 import { requireLiveCourierBooking } from "../services/liveBookingGate.js";
+import { cachedInternationalPdf } from "../services/internationalDocumentStorage.js";
 import type { Request, Response, NextFunction } from "express";
 import { Router } from "express";
 import { eq, sql } from "drizzle-orm";
@@ -102,6 +103,10 @@ export async function m5cBookingFor(user: string, id: string) {
   if (!row || (row.value as any).state !== "booked")
     throw new AppError(409, "No confirmed M5C booking");
   return JSON.parse(openInternational((row.value as any).encrypted, key));
+}
+export async function m5cOrderLabel(user: string,id: string) {
+  const booking=await m5cBookingFor(user,id);
+  return cachedInternationalPdf(user,id,"m5c-label",JSON.stringify(booking.result),async()=>m5cPdf(booking.result.shipmentDetails[0].PDF));
 }
 m5cSellerRouter.get(
   "/services",
@@ -398,11 +403,11 @@ m5cSellerRouter.post(
 m5cSellerRouter.get(
   "/orders/:id/label",
   asyncHandler(async (req, res) => {
-    const booking = await m5cBookingFor(req.userId!, req.params.id);
-    const pdf = m5cPdf(booking.result.shipmentDetails[0].PDF);
+    const pdf = await m5cOrderLabel(req.userId!,req.params.id);
     res.set({
       "Content-Type": "application/pdf",
       "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
+      "Cache-Control": "private, no-store",
     });
     res.send(pdf);
   }),
