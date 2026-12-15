@@ -54,4 +54,18 @@ For an application rollback, first inspect the error and select an existing rele
 
 The initial superadmin uses the generated credentials delivered privately to the owner. Verify password login and refresh-cookie rotation over HTTPS. The seller authentication route preserves the existing onboarding and access checks; landing-page links do not grant access or bypass sign-in.
 
-Email OTP requires an SMTP provider or Brevo API key and a verified sender. The owner deferred this configuration during deployment, so new seller OTP delivery cannot be represented as working until mail settings are supplied. Password authentication for already provisioned accounts remains available. Google, payment, store and courier integrations likewise require their own valid production credentials. Provider templates contain no credentials. Public demo access and live courier purchasing start disabled; they are separate explicit settings and no deployment verification purchases a shipment or charges a wallet.
+Email OTP and application notifications use the shared mailer. The production mailbox is `admin@wowshippings.com` through Google Workspace SMTP (`smtp.gmail.com:587`, required STARTTLS). Keep its app password only in `/opt/wowshipping/shared/server.env` as `SMTP_PASS`, set `EMAIL_DRY_RUN=false`, and match `EMAIL_FROM` / `SMTP_USER`. Sender name is WOW Shipping and replies return to the same mailbox. Existing notification preferences and shipment digest schedules remain in effect. Password authentication for provisioned accounts also remains available. Google, payment, store and courier integrations likewise require their own valid production credentials. Provider templates contain no credentials. Public demo access and live courier purchasing start disabled; they are separate explicit settings and no deployment verification purchases a shipment or charges a wallet.
+
+
+## Verify email delivery
+
+After updating the private environment file, restart the API through the existing PM2 configuration with `--update-env`. Use the deployed test command with the same environment to verify SMTP and send the branded OTP template:
+
+```sh
+cd /opt/wowshipping/current/server
+DOTENV_CONFIG_PATH=/opt/wowshipping/shared/server.env /opt/wowshipping/runtime/bin/node -r dotenv/config dist/scripts/sendTestEmail.js recipient@example.com
+```
+
+The test subject is prefixed `[Test]`; its sample code is not a login credential. To test the actual authentication path, request a fresh code through `POST /api/auth/send-otp` with the intended recipient's email. Do not log OTP values or commit the app password. SMTP acceptance confirms handoff to the mail provider; check the recipient's inbox/spam folder for final placement.
+
+Provider reference: [Google Workspace SMTP setup](https://knowledge.workspace.google.com/admin/gmail/send-email-from-a-printer-scanner-or-app).

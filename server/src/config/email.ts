@@ -46,6 +46,8 @@ export const smtpConfig = {
   port: Number.isFinite(smtpPort) ? smtpPort : 587,
   /** Implicit TLS on 465; STARTTLS on 587/25. Override with SMTP_SECURE. */
   secure: env("SMTP_SECURE") ? env("SMTP_SECURE") === "true" : smtpPort === 465,
+  /** Require STARTTLS unless using implicit TLS; internal relays may opt out. */
+  requireTLS: env("SMTP_REQUIRE_TLS", "true") !== "false",
   user: smtpUser,
   pass: smtpPass,
   /** Set SMTP_ALLOW_SELF_SIGNED=true only for internal relays with a self-signed cert. */

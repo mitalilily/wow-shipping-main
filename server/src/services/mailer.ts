@@ -50,6 +50,10 @@ function getTransporter(): Transporter | null {
     host: smtpConfig.host,
     port: smtpConfig.port,
     secure: smtpConfig.secure,
+    requireTLS: !smtpConfig.secure && smtpConfig.requireTLS,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
     auth: { user: smtpConfig.user, pass: smtpConfig.pass },
     ...(smtpConfig.allowSelfSigned ? { tls: { rejectUnauthorized: false } } : {}),
   });

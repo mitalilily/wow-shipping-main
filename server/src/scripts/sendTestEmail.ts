@@ -29,7 +29,10 @@ async function main() {
   logger.info(`Reply-To  : ${sender.replyTo || "(none)"}`);
   logger.info(`Logo file : ${resolveLogoFile() ?? "(none found — header will show the initial badge)"}`);
 
-  await verifyMailer();
+  if (!(await verifyMailer()) && smtpConfig.enabled) {
+    logger.error("Test email stopped: mail transport verification failed.");
+    process.exit(1);
+  }
 
   const event = NOTIFICATION_EVENTS["auth.otp"];
   const data = {
