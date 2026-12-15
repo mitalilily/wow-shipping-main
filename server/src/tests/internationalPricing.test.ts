@@ -1,3 +1,4 @@
+import { originalShipmentDocument } from "../services/internationalOriginals.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -13,19 +14,25 @@ import {
   postcodeSearchInput,
   validateManualPostcode,
 } from "../services/globalPostcodes.js";
-import {
-  calculateManualCost,
-  validateManualRate,
-} from "../services/internationalManualRates.js";
+import { manualInternationalQuote } from "../services/internationalManualRates.js";
 
 test("international markup is explicit, rounded in minor units, and never defaults to 10%", () => {
-  const policy = { plan: "basic", id: "admin-choice", percent: 12.5 };
+  const policy = {
+    plan: "basic",
+    courierId: "11111111-1111-4111-8111-111111111111",
+    id: "admin-choice",
+    percent: 12.5,
+  };
   const price = internationalPrice("1000.05", policy);
   assert.equal(price.sellingTotalMinor, 112506);
   assert.equal(price.markupMinor, 12501);
   assert.equal(
-    internationalPrice(1000, { plan: "basic", id: "at-cost", percent: 0 })
-      .sellingTotalMinor,
+    internationalPrice(1000, {
+      plan: "basic",
+      courierId: "11111111-1111-4111-8111-111111111111",
+      id: "at-cost",
+      percent: 0,
+    }).sellingTotalMinor,
     100000,
   );
   for (const value of [undefined, null, "10", -1, 1.001, NaN, Infinity])
@@ -34,12 +41,22 @@ test("international markup is explicit, rounded in minor units, and never defaul
     assert.throws(() => internationalPrice(value, policy));
   assert.throws(() => internationalPrice(100, policy, "USD"));
   assert.throws(() =>
-    internationalPrice(100, { plan: "basic", id: "", percent: 0 }),
+    internationalPrice(100, {
+      plan: "basic",
+      courierId: "11111111-1111-4111-8111-111111111111",
+      id: "",
+      percent: 0,
+    }),
   );
 });
 
 test("booking rejects stale policy, legacy quotes, tampered totals, and unaccepted prices", () => {
-  const policy = { plan: "basic", id: "policy-1", percent: 7 };
+  const policy = {
+    plan: "basic",
+    courierId: "11111111-1111-4111-8111-111111111111",
+    id: "policy-1",
+    percent: 7,
+  };
   const price = internationalPrice(1000, policy);
   assert.equal(assertAcceptedPrice(price, 1070, policy), price);
   assert.throws(() => assertAcceptedPrice(undefined, 1070, policy));
@@ -56,42 +73,11 @@ test("booking rejects stale policy, legacy quotes, tampered totals, and unaccept
   );
 });
 
-test("manual rate sheets use per-box chargeable weight, increments and a maximum with no invented fallback", () => {
-  const rate = {
-    base_weight: 0.5,
-    base_cost: 700,
-    step_weight: 0.5,
-    step_cost: 300,
-    max_weight: 5,
-    divisor: 5000,
-  };
-  assert.equal(
-    calculateManualCost(rate, [
-      { weight: 0.5, length: 10, breadth: 10, height: 10 },
-    ]).cost,
-    700,
+test("M5C cannot invent a verified purchase quote", async () => {
+  await assert.rejects(
+    () => manualInternationalQuote("user", {}, "account"),
+    /verified courier cost quote/,
   );
-  assert.equal(
-    calculateManualCost(rate, [
-      { weight: 0.501, length: 10, breadth: 10, height: 10 },
-    ]).cost,
-    1000,
-  );
-  assert.equal(
-    calculateManualCost(rate, [
-      { weight: 0.5, length: 50, breadth: 20, height: 10 },
-    ]).cost,
-    1600,
-  );
-  assert.throws(
-    () =>
-      calculateManualCost(rate, [
-        { weight: 6, length: 10, breadth: 10, height: 10 },
-      ]),
-    /No configured/,
-  );
-  assert.throws(() => calculateManualCost(rate, []));
-  assert.throws(() => validateManualRate({ courierId: "bad" }));
 });
 
 test("manual postcode entry preserves international text codes and rejects invalid address records", () => {
@@ -140,6 +126,7 @@ test("manual postcode entry preserves international text codes and rejects inval
 test("seller quote projections never leak raw rates, costs, tax breakdowns or provider notes", () => {
   const price = internationalPrice(1000, {
     plan: "basic",
+    courierId: "11111111-1111-4111-8111-111111111111",
     id: "policy",
     percent: 17,
   });
@@ -204,5 +191,56 @@ test("global postcode master preserves text codes and marks source prefixes with
   assert.deepEqual(
     postcodeSearchInput({ country: "gb", search: " SW1A ", page: "2" }),
     { country: "GB", search: "SW1A", page: 2, limit: 50 },
+  );
+});
+
+test("original invoice downloads select only the owner's attached PDF and preserve its source", () => {
+  const original = {
+    id: "invoice",
+    user_id: "seller",
+    kind: "invoice",
+    mime: "application/pdf",
+    encrypted_data: "original-bytes-reference",
+  };
+  assert.equal(
+    originalShipmentDocument(
+      { documentIds: ["invoice"] },
+      [original],
+      "seller",
+      "invoice",
+    ),
+    original,
+  );
+  assert.throws(() =>
+    originalShipmentDocument(
+      { documentIds: ["invoice"] },
+      [original],
+      "other",
+      "invoice",
+    ),
+  );
+  assert.throws(() =>
+    originalShipmentDocument(
+      { documentIds: [] },
+      [original],
+      "seller",
+      "invoice",
+    ),
+  );
+  assert.throws(() =>
+    originalShipmentDocument(
+      { documentIds: ["invoice"] },
+      [{ ...original, mime: "image/png" }],
+      "seller",
+      "invoice",
+    ),
+  );
+  assert.throws(() =>
+    originalShipmentDocument(
+      { documentIds: ["invoice"] },
+      [original, original],
+      "seller",
+      "invoice",
+    ),
   );
 });

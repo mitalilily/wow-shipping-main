@@ -234,9 +234,9 @@ function SettingsForm({ section }: { section: string }) {
             </Notice>
           )}
           <Notice>
-            M5C live booking requires an enabled account and approved shipment
-            clearance pack. Other carrier demos produce simulated labels and
-            tracking.
+            Live international booking requires a priced courier and an approved
+            shipment clearance pack. Other carrier demos produce simulated
+            labels and tracking.
           </Notice>
         </Section>
       )}

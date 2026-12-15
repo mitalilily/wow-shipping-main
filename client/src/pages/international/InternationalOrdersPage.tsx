@@ -138,13 +138,17 @@ export function InternationalOrdersPage() {
                       <small>{o.data.products?.length || 0} product(s)</small>
                     </td>
                     <td>
-                      <CarrierLogo carrier={o.carrier} />
+                      <CarrierLogo
+                        carrier={o.carrier}
+                        name={o.courierName}
+                        logo={o.courierLogo}
+                      />
                     </td>
                     <td>
                       Prepaid
                       {o.shippingPrice != null && (
                         <small>
-                          Shipping: INR {o.shippingPrice.toFixed(2)} �{" "}
+                          Shipping: INR {o.shippingPrice.toFixed(2)} -{" "}
                           {o.billingStatus}
                         </small>
                       )}

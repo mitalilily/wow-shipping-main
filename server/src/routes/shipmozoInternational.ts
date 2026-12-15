@@ -1,5 +1,6 @@
 import {
   internationalMarkup,
+  internationalOfferRules,
   internationalPrice,
   sellerShipmozoOffer,
   assertAcceptedPrice,
@@ -57,7 +58,7 @@ shipmozoInternationalRouter.use(requireAuth, (req, res, next) => {
     if (
       !(await assignedInternationalCarriers(req.userId!)).includes("shipmozo")
     )
-      throw new AppError(403, "Shipmozo is not assigned to this seller");
+      throw new AppError(403, "courier is not assigned to this seller");
     res.setHeader("Cache-Control", "no-store");
   })()
     .then(() => next())
@@ -121,21 +122,37 @@ shipmozoInternationalRouter.post(
       throw new AppError(404, "Pickup address not found");
     const { client, account } = await shipmozoAccount();
     const destination = await shipmozoDestination(client, data);
-    const policy = await internationalMarkup("shipmozo", req.userId!);
+    const rules = await internationalOfferRules(
+      "shipmozo",
+      req.userId!,
+      account,
+    );
+    if (!rules.length)
+      throw new AppError(
+        409,
+        "No added courier has a configured rate on your plan",
+      );
     const offers = shipmozoArray(
       await client.call(
         "internationalRates",
         shipmozoInternationalRatePayload(data, pickup, destination.countryId),
       ),
     );
-    const pricedOffers = offers.map((offer) => ({
-      ...offer,
-      wowPrice: internationalPrice(
-        offer.total_charges,
-        policy,
-        offer.currency || "INR",
-      ),
-    }));
+    const pricedOffers = offers.flatMap((offer) => {
+      const rule = rules.find((r) => r.remoteId === String(offer.id));
+      return rule
+        ? [
+            {
+              ...offer,
+              wowPrice: internationalPrice(
+                offer.total_charges,
+                rule.policy,
+                offer.currency || "INR",
+              ),
+            },
+          ]
+        : [];
+    });
     await importShipmozoCouriers(offers, "international", account.accountId);
     const key = `shipmozo.quote.${order.id}`;
     const quote = {
@@ -217,7 +234,11 @@ shipmozoInternationalRouter.post(
     const price = assertAcceptedPrice(
       offer.wowPrice,
       req.body.acceptedTotal,
-      await internationalMarkup("shipmozo", req.userId!),
+      await internationalMarkup(
+        "shipmozo",
+        req.userId!,
+        offer.wowPrice?.courierId || "00000000-0000-0000-0000-000000000000",
+      ),
     );
     const destination = await shipmozoDestination(client, data);
     // Validate the complete payload before any live mutation.
@@ -349,7 +370,7 @@ shipmozoInternationalRouter.post(
         })
         .where(eq(platformSettings.key, key));
       await tx.execute(
-        sql`UPDATE wowshipping_international_orders SET status='booked',awb=${booking.awb},updated_at=now() WHERE id=${order.id}::uuid`,
+        sql`UPDATE wowshipping_international_orders SET status='booked',awb=${booking.awb},courier_name=${String(offer.name || "International courier")},courier_logo=(SELECT coalesce(b.logo_url,c.logo) FROM couriers c LEFT JOIN courier_brands b ON b.id=c.brand_id WHERE c.id=${price.courierId}::uuid LIMIT 1),updated_at=now() WHERE id=${order.id}::uuid`,
       );
     });
     await internationalAudit(

@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { platformSettings, wallets, plans } from "../db/schema.js";
+import { platformSettings, wallets } from "../db/schema.js";
 import { AppError } from "../utils/AppError.js";
 import { openInternational } from "./international.js";
 import {
@@ -9,9 +9,10 @@ import {
   TransactionType,
 } from "./wallet.js";
 
-export const INTERNATIONAL_PRICING_VERSION = 2;
+export const INTERNATIONAL_PRICING_VERSION = 3;
 export type InternationalPrice = {
-  version: 2;
+  version: 3;
+  courierId: string;
   plan: string;
   currency: "INR";
   providerCostMinor: number;
@@ -28,7 +29,7 @@ export function internationalPrice(
   currency = "INR",
 ): InternationalPrice {
   validateMarkup(policy.percent);
-  if (!policy.id || !policy.plan)
+  if (!policy.id || !policy.plan || !policy.courierId)
     throw new AppError(409, "Configure international pricing before quoting.");
   const text = String(value ?? "").trim();
   if (currency !== "INR" || !/^\d+(?:\.\d{1,6})?$/.test(text))
@@ -49,7 +50,8 @@ export function internationalPrice(
   const markup =
     (minor * BigInt(Math.round(policy.percent * 100)) + 5000n) / 10000n;
   return {
-    version: 2,
+    version: 3,
+    courierId: policy.courierId,
     plan: policy.plan,
     currency: "INR",
     providerCostMinor: Number(minor),
@@ -69,10 +71,12 @@ export function assertAcceptedPrice(
     !price ||
     price.policyId !== policy.id ||
     price.plan !== policy.plan ||
+    price.courierId !== policy.courierId ||
     price.markupPercent !== policy.percent ||
     price.version !== INTERNATIONAL_PRICING_VERSION ||
     internationalPrice(price.providerCostMinor / 100, {
       plan: price.plan,
+      courierId: price.courierId,
       percent: price.markupPercent,
       id: price.policyId,
     }).sellingTotalMinor !== price.sellingTotalMinor
@@ -116,7 +120,12 @@ export function sellerSkynetRate(rate: any, price: InternationalPrice) {
   };
 }
 
-export type MarkupPolicy = { id: string; percent: number; plan: string };
+export type MarkupPolicy = {
+  id: string;
+  percent: number;
+  plan: string;
+  courierId: string;
+};
 export function validateMarkup(percent: unknown): asserts percent is number {
   if (
     typeof percent !== "number" ||
@@ -131,40 +140,7 @@ export function validateMarkup(percent: unknown): asserts percent is number {
     );
 }
 export const INTERNATIONAL_PRICING_PROVIDERS = ["shipmozo", "skynet", "m5c"];
-export const markupKey = (carrier: string, plan: string) =>
-  `international.markup.plan:${plan}:${carrier}`;
-export async function internationalPlanMarkup(
-  carrier: string,
-  plan: string,
-  database: any = db,
-  lock = false,
-): Promise<MarkupPolicy> {
-  const planRow = (
-    await database.execute(
-      sql`SELECT slug,is_active FROM plans WHERE slug=${plan} ${lock ? sql`FOR SHARE` : sql``}`,
-    )
-  ).rows[0];
-  if (!planRow?.is_active)
-    throw new AppError(
-      409,
-      "The assigned pricing plan is unavailable. Contact your account manager.",
-    );
-  const row = (
-    await database.execute(
-      sql`SELECT value FROM platform_settings WHERE key=${markupKey(carrier, plan)} ${lock ? sql`FOR SHARE` : sql``}`,
-    )
-  ).rows[0];
-  const policy = row?.value as MarkupPolicy | undefined;
-  if (!policy?.id || policy.plan !== plan)
-    throw new AppError(
-      409,
-      "International prices are not configured for your assigned plan. Contact your account manager.",
-    );
-  validateMarkup(policy.percent);
-  return policy;
-}
-export async function internationalMarkup(
-  carrier: string,
+export async function internationalSellerPlan(
   userId: string,
   database: any = db,
   lock = false,
@@ -175,36 +151,174 @@ export async function internationalMarkup(
     )
   ).rows[0];
   if (!seller) throw new AppError(404, "Seller not found");
-  return internationalPlanMarkup(carrier, String(seller.plan), database, lock);
+  const active = (
+    await database.execute(
+      sql`SELECT slug FROM plans WHERE slug=${seller.plan} AND is_active=true ${lock ? sql`FOR SHARE` : sql``}`,
+    )
+  ).rows[0];
+  if (!active)
+    throw new AppError(
+      409,
+      "Your pricing plan is unavailable. Contact your account manager.",
+    );
+  return String(seller.plan);
+}
+function policyFromRow(row: any, plan: string): MarkupPolicy {
+  validateMarkup(Number(row.markup_percent));
+  const m = row.meta_data || {};
+  const binding = createHash("sha256")
+    .update(
+      JSON.stringify([
+        m.serviceProviderId,
+        m.courierId,
+        m.serviceCode,
+        m.accountCode,
+        m.customerCode,
+      ]),
+    )
+    .digest("hex");
+  return {
+    id: `${row.revision}.${binding}`,
+    percent: Number(row.markup_percent),
+    plan,
+    courierId: row.courier_id,
+  };
+}
+export async function internationalPlanMarkup(
+  carrier: string,
+  plan: string,
+  courierId: string,
+  database: any = db,
+  lock = false,
+): Promise<MarkupPolicy> {
+  const row = (
+    await database.execute(sql`SELECT r.*,c.meta_data FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id
+    JOIN plans p ON p.slug=r.plan_slug WHERE r.plan_slug=${plan} AND r.courier_id=${courierId}::uuid
+      AND c.service_provider=${carrier} AND c.is_enabled=true AND p.is_active=true AND r.markup_percent IS NOT NULL
+      ${lock ? sql`FOR SHARE OF r,c,p` : sql``}`)
+  ).rows[0];
+  if (!row)
+    throw new AppError(
+      409,
+      "This courier has no configured rate on your assigned plan. Contact your account manager.",
+    );
+  return policyFromRow(row, plan);
+}
+export async function internationalMarkup(
+  carrier: string,
+  userId: string,
+  courierId: string,
+  database: any = db,
+  lock = false,
+) {
+  return internationalPlanMarkup(
+    carrier,
+    await internationalSellerPlan(userId, database, lock),
+    courierId,
+    database,
+    lock,
+  );
+}
+export async function addInternationalPlanCourier(
+  plan: string,
+  courierId: string,
+  database: any = db,
+) {
+  if (!/^[a-f0-9-]{36}$/i.test(courierId || ""))
+    throw new AppError(400, "Select a courier");
+  await database.transaction(async (tx: any) => {
+    if (
+      !(
+        await tx.execute(
+          sql`SELECT id FROM plans WHERE slug=${plan} AND is_active=true FOR SHARE`,
+        )
+      ).rows.length
+    )
+      throw new AppError(400, "Select an active plan");
+    if (
+      !(
+        await tx.execute(
+          sql`SELECT id FROM couriers WHERE id=${courierId}::uuid AND business_type ? 'international' FOR SHARE`,
+        )
+      ).rows.length
+    )
+      throw new AppError(400, "Select an international courier");
+    await tx.execute(
+      sql`INSERT INTO wowshipping_international_plan_couriers(plan_slug,courier_id,revision) VALUES(${plan},${courierId}::uuid,${randomUUID()}::uuid) ON CONFLICT DO NOTHING`,
+    );
+  });
+  return { added: true };
+}
+export async function removeInternationalPlanCourier(
+  plan: string,
+  courierId: string,
+  database: any = db,
+) {
+  if (!/^[a-f0-9-]{36}$/i.test(courierId || ""))
+    throw new AppError(400, "Invalid courier");
+  await database.execute(
+    sql`DELETE FROM wowshipping_international_plan_couriers WHERE plan_slug=${plan} AND courier_id=${courierId}::uuid`,
+  );
+  return { removed: true };
 }
 export async function setInternationalMarkup(
   carrier: string,
   percent: unknown,
   plan: string,
+  courierId: string,
 ) {
-  if (!INTERNATIONAL_PRICING_PROVIDERS.includes(carrier))
-    throw new AppError(400, "Unsupported international provider");
-  if (typeof plan !== "string" || !/^[a-z0-9-]{1,64}$/.test(plan))
-    throw new AppError(400, "Select a pricing plan");
   validateMarkup(percent);
-  const policy = { id: randomUUID(), percent, plan };
-  await db.transaction(async (tx) => {
-    const active = (
-      await tx.execute(
-        sql`SELECT id FROM plans WHERE slug=${plan} AND is_active=true FOR SHARE`,
-      )
-    ).rows[0];
-    if (!active) throw new AppError(400, "Select an active pricing plan");
-    const key = markupKey(carrier, plan);
-    await tx
-      .insert(platformSettings)
-      .values({ key, value: policy })
-      .onConflictDoUpdate({
-        target: platformSettings.key,
-        set: { value: policy, updatedAt: new Date() },
-      });
-  });
-  return policy;
+  if (
+    !INTERNATIONAL_PRICING_PROVIDERS.includes(carrier) ||
+    !/^[a-f0-9-]{36}$/i.test(courierId || "")
+  )
+    throw new AppError(400, "Select an added courier");
+  const result =
+    await db.execute(sql`UPDATE wowshipping_international_plan_couriers r SET markup_percent=${percent},revision=${randomUUID()}::uuid,updated_at=now()
+    FROM couriers c,plans p WHERE r.plan_slug=${plan} AND r.courier_id=${courierId}::uuid AND c.id=r.courier_id AND c.service_provider=${carrier} AND p.slug=r.plan_slug AND p.is_active=true RETURNING r.courier_id`);
+  if (!result.rows.length)
+    throw new AppError(
+      409,
+      "Add this courier to the selected plan before setting its rate",
+    );
+  return { saved: true };
+}
+export async function internationalOfferRules(
+  carrier: string,
+  userId: string,
+  account: { accountId?: string; customerCode?: string },
+) {
+  const plan = await internationalSellerPlan(userId);
+  const rows = (
+    await db.execute(sql`SELECT r.*,c.meta_data FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id
+    WHERE r.plan_slug=${plan} AND c.service_provider=${carrier} AND c.is_enabled=true AND r.markup_percent IS NOT NULL`)
+  ).rows;
+  return rows
+    .filter((r: any) =>
+      carrier === "shipmozo"
+        ? r.meta_data?.serviceProviderId === account.accountId
+        : r.meta_data?.customerCode === account.customerCode,
+    )
+    .map((r: any) => ({
+      remoteId: String(
+        carrier === "shipmozo"
+          ? r.meta_data?.courierId
+          : r.meta_data?.serviceCode,
+      ),
+      policy: policyFromRow(r, plan),
+    }));
+}
+export async function hasInternationalPlanPricing(
+  carrier: string,
+  userId: string,
+) {
+  if (!["shipmozo", "skynet"].includes(carrier)) return false; // M5C has no verified purchase-quote API yet.
+  const plan = await internationalSellerPlan(userId);
+  return !!(
+    await db.execute(
+      sql`SELECT r.courier_id FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id WHERE r.plan_slug=${plan} AND c.service_provider=${carrier} AND c.is_enabled=true AND r.markup_percent IS NOT NULL LIMIT 1`,
+    )
+  ).rows.length;
 }
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -221,7 +335,13 @@ export async function reserveInternationalCharge(
   assertAcceptedPrice(
     input.price,
     input.price.sellingTotalMinor / 100,
-    await internationalMarkup(input.carrier, input.userId, tx, true),
+    await internationalMarkup(
+      input.carrier,
+      input.userId,
+      input.price.courierId,
+      tx,
+      true,
+    ),
   );
   const wallet = await tx.query.wallets.findFirst({
     where: eq(wallets.userId, input.userId),

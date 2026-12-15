@@ -1,3 +1,4 @@
+import { providerLogos } from "@/lib/providerLogos";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Switch } from "antd";
@@ -50,7 +51,14 @@ export default function ShipmozoCredentialCard({
     >
       {!compact && (
         <div>
-          <h2 className="text-lg font-bold">Shipmozo · Courier credentials</h2>
+          <h2 className="text-lg font-bold flex items-center gap-3">
+            <img
+              src={providerLogos.shipmozo}
+              alt=""
+              className="h-7 w-24 object-contain bg-white rounded px-1"
+            />
+            Shipmozo · Courier credentials
+          </h2>
           <p className="text-sm text-muted">
             One key pair for domestic, B2B and international APIs. Keys are
             encrypted and never returned. Leave both blank to keep the saved

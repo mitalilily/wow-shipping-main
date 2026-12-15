@@ -1,3 +1,4 @@
+import { originalShipmentDocument } from "../services/internationalOriginals.js";
 import { couriers } from "../db/schema.js";
 import {
   internationalPricingCatalog,
@@ -7,6 +8,9 @@ import {
 import {
   internationalOrderPricing,
   internationalPlanMarkup,
+  addInternationalPlanCourier,
+  removeInternationalPlanCourier,
+  hasInternationalPlanPricing,
   internationalMarkup,
   INTERNATIONAL_PRICING_PROVIDERS,
   setInternationalMarkup,
@@ -169,31 +173,32 @@ internationalRouter.get(
             let pricingConfigured = !!res.locals.isDemo;
             if (["shipmozo", "skynet", "m5c"].includes(id)) {
               try {
-                const policy = await internationalMarkup(id, req.userId!);
-                pricingConfigured = true;
-                if (id === "m5c") {
-                  const { account } = await m5cAccount();
-                  pricingConfigured = !!(
-                    await rows(
-                      sql`SELECT r.id FROM wowshipping_international_manual_rates r JOIN couriers c ON c.id=r.courier_id WHERE r.plan_slug=${policy.plan} AND c.service_provider='m5c' AND c.is_enabled=true AND c.meta_data->>'accountCode'=${account.accountCode} LIMIT 1`,
-                    )
-                  ).length;
-                }
+                pricingConfigured = await hasInternationalPlanPricing(
+                  id,
+                  req.userId!,
+                );
               } catch (error) {
                 if (![409, 503].includes((error as any).status)) throw error;
                 pricingConfigured = false;
               }
             }
+            const services =
+              pricingConfigured && !res.locals.isDemo
+                ? await rows(
+                    sql`SELECT c.id,c.name,coalesce(b.logo_url,c.logo) AS logo FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id LEFT JOIN courier_brands b ON b.id=c.brand_id JOIN users u ON coalesce(u.plan,'basic')=r.plan_slug WHERE u.id=${req.userId!}::uuid AND c.service_provider=${id} AND c.is_enabled=true AND r.markup_percent IS NOT NULL ORDER BY c.name`,
+                  )
+                : [];
             return {
               id,
+              services,
               pricingConfigured,
               name:
                 id === "shipmozo"
-                  ? "Shipmozo International"
+                  ? "International courier services"
                   : id === "skynet"
-                    ? "SkyNet Worldwide Express"
+                    ? "International courier services"
                     : id === "m5c"
-                      ? "M5C International"
+                      ? "International courier services"
                       : id === "dhl"
                         ? "DHL Express"
                         : id === "fedex"
@@ -446,6 +451,8 @@ function serializeOrder(row: any) {
     id: row.id,
     reference: row.reference,
     carrier: row.carrier,
+    courierName: row.courier_name || null,
+    courierLogo: row.courier_logo || null,
     status: row.status,
     awb: row.awb,
     booking: row.demo_booking || null,
@@ -514,6 +521,27 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!row) throw new AppError(404, "Order not found");
+    if (
+      !row.demo_booking &&
+      ["shipmozo", "skynet", "m5c"].includes(row.carrier) &&
+      kind !== "label"
+    ) {
+      const data = JSON.parse(
+        openInternational(row.encrypted_data, `${req.userId}:order:${row.id}`),
+      );
+      const ids = Array.isArray(data.documentIds) ? data.documentIds : [];
+      const docs = await rows(
+        sql`SELECT * FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid AND kind=${kind === "invoice" ? "invoice" : "packingList"} AND id::text IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`,
+      );
+      const original = originalShipmentDocument(data, docs, req.userId!, kind);
+      res.set({
+        "Content-Type": "application/pdf",
+        "Cache-Control": "private, no-store",
+        "Content-Disposition": `attachment; filename="original-${kind}.pdf"`,
+      });
+      res.send(await readInternationalDocument(original));
+      return;
+    }
     if (row.carrier === "shipmozo") {
       if (kind !== "label")
         throw new AppError(
@@ -536,7 +564,7 @@ internationalRouter.get(
       const pdf = await skynetOrderLabel(req.userId!, row.id);
       res.set({
         "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="SkyNet-label.pdf"',
+        "Content-Disposition": 'attachment; filename="shipping-label.pdf"',
       });
       res.send(pdf);
       return;
@@ -960,34 +988,46 @@ export function createInternationalAdminRouter(demo = false) {
   if (!demo) {
     adminInternationalRouter.post(
       "/pricing/manual",
+      asyncHandler(async () => {
+        throw new AppError(
+          410,
+          "Use Add Courier and set its margin percentage. Manual country/weight pricing is retired.",
+        );
+      }),
+    );
+    adminInternationalRouter.post(
+      "/pricing/couriers",
       asyncHandler(async (req, res) => {
-        const result = await saveManualInternationalRate(
+        const catalog = await internationalPricingCatalog();
+        if (!catalog.some((c) => c.id === req.body.courierId))
+          throw new AppError(400, "Select a configured international courier");
+        const result = await addInternationalPlanCourier(
           req.body.plan,
-          req.body,
+          req.body.courierId,
         );
         await internationalAudit(
           req.actorId!,
           req.actorId!,
-          "international-manual-rate-updated",
+          "international-plan-add-courier",
           `${req.body.plan}:${req.body.courierId}`,
         );
         res.json(result);
       }),
     );
     adminInternationalRouter.delete(
-      "/pricing/manual/:id",
+      "/pricing/couriers/:courierId",
       asyncHandler(async (req, res) => {
-        const result = await rows(
-          sql`DELETE FROM wowshipping_international_manual_rates WHERE id=${uuid(req.params.id)}::uuid RETURNING id`,
+        const result = await removeInternationalPlanCourier(
+          String(req.query.plan || ""),
+          req.params.courierId,
         );
-        if (!result.length) throw new AppError(404, "Manual rate not found");
         await internationalAudit(
           req.actorId!,
           req.actorId!,
-          "international-manual-rate-deleted",
-          req.params.id,
+          "international-plan-remove-courier",
+          `${req.query.plan}:${req.params.courierId}`,
         );
-        res.json({ deleted: true });
+        res.json(result);
       }),
     );
     adminInternationalRouter.get(
@@ -1003,24 +1043,23 @@ export function createInternationalAdminRouter(demo = false) {
         )[0];
         if (!selected) throw new AppError(404, "Pricing plan not found");
         res.setHeader("Cache-Control", "no-store");
-        const providers = await Promise.all(
-          INTERNATIONAL_PRICING_PROVIDERS.map(async (carrier) => {
-            try {
-              return {
-                carrier,
-                ...(await internationalPlanMarkup(carrier, plan)),
-              };
-            } catch (error) {
-              if ((error as any).status !== 409) throw error;
-              return { carrier, percent: null, plan };
-            }
-          }),
+        const catalog = await internationalPricingCatalog();
+        const added = await rows(
+          sql`SELECT courier_id,markup_percent,revision FROM wowshipping_international_plan_couriers WHERE plan_slug=${plan}`,
         );
+        const addedMap = new Map(added.map((r) => [r.courier_id, r]));
         res.json({
-          providers,
           plan: selected,
-          couriers: await internationalPricingCatalog(),
-          manualRates: await listManualInternationalRates(plan),
+          catalog,
+          couriers: catalog
+            .filter((c) => addedMap.has(c.id))
+            .map((c) => ({
+              ...c,
+              percent:
+                addedMap.get(c.id)!.markup_percent === null
+                  ? null
+                  : Number(addedMap.get(c.id)!.markup_percent),
+            })),
         });
       }),
     );
@@ -1031,6 +1070,7 @@ export function createInternationalAdminRouter(demo = false) {
           req.params.carrier,
           req.body.percent,
           req.body.plan,
+          req.body.courierId,
         );
         await internationalAudit(
           req.actorId!,
@@ -1192,7 +1232,7 @@ export function createInternationalAdminRouter(demo = false) {
         )
           throw new AppError(
             400,
-            "Select review status and record carrier clearance instructions (10�2000 characters)",
+            "Select review status and record carrier clearance instructions (10-2000 characters)",
           );
         const [order] = await rows(
           sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid`,

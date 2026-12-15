@@ -1,7 +1,30 @@
+import { providerLogos } from "@/lib/providerLogos";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Form, Input, Button, Switch, Spin, Typography, message, Alert, Select, Upload, AutoComplete } from "antd";
+import {
+  Form,
+  Input,
+  Button,
+  Switch,
+  Spin,
+  Typography,
+  message,
+  Alert,
+  Select,
+  Upload,
+  AutoComplete,
+} from "antd";
 import type { UploadProps } from "antd";
-import { Eye, EyeOff, Image as ImageIcon, Save, ShieldCheck, Link2, Trash2, Upload as UploadIcon, Plus } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  Save,
+  ShieldCheck,
+  Link2,
+  Trash2,
+  Upload as UploadIcon,
+  Plus,
+} from "lucide-react";
 import {
   useProviderCredentials,
   useUpdateCredentials,
@@ -13,11 +36,14 @@ import type {
   CredentialFieldDef,
   CredentialBlock,
 } from "../types";
-import { COMMON_FIELD_PRESETS, resolveBlockData, resolveLogoUrl, toFieldKey } from "../config";
+import {
+  COMMON_FIELD_PRESETS,
+  resolveBlockData,
+  resolveLogoUrl,
+  toFieldKey,
+} from "../config";
 
 const { Text } = Typography;
-
-
 
 interface Props {
   provider: ProviderListItem;
@@ -28,10 +54,16 @@ export default function ProviderCredentialsExpanded({ provider }: Props) {
   const updateCreds = useUpdateCredentials();
   const updateProvider = useUpdateProvider();
 
-  function handleSave(type: "b2c" | "b2b", credentials: Record<string, string>) {
+  function handleSave(
+    type: "b2c" | "b2b",
+    credentials: Record<string, string>,
+  ) {
     updateCreds.mutate(
       { id: provider.id, type, credentials },
-      { onSuccess: () => message.success(`${type.toUpperCase()} credentials updated`) },
+      {
+        onSuccess: () =>
+          message.success(`${type.toUpperCase()} credentials updated`),
+      },
     );
   }
 
@@ -40,7 +72,11 @@ export default function ProviderCredentialsExpanded({ provider }: Props) {
       { id: provider.id, b2bSameAsB2c: checked },
       {
         onSuccess: () =>
-          message.success(checked ? "B2B now uses B2C credentials" : "B2B credentials unlinked"),
+          message.success(
+            checked
+              ? "B2B now uses B2C credentials"
+              : "B2B credentials unlinked",
+          ),
       },
     );
   }
@@ -112,7 +148,8 @@ const LOGO_MAX_BYTES = 1 * 1024 * 1024; // 1 MB
 function LogoUploadCard({ provider }: { provider: ProviderListItem }) {
   const uploadLogo = useUploadProviderLogo();
   const [preview, setPreview] = useState<string | null>(null);
-  const currentLogo = resolveLogoUrl(provider.logoUrl);
+  const currentLogo =
+    resolveLogoUrl(provider.logoUrl) || providerLogos[provider.serviceProvider];
 
   const beforeUpload: UploadProps["beforeUpload"] = (file) => {
     if (file.size > LOGO_MAX_BYTES) {
@@ -132,8 +169,8 @@ function LogoUploadCard({ provider }: { provider: ProviderListItem }) {
         },
         onError: (err) => {
           const detail =
-            (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
-            (err as Error).message;
+            (err as { response?: { data?: { error?: string } } })?.response
+              ?.data?.error ?? (err as Error).message;
           message.error(detail || "Logo upload failed");
           setPreview(null);
         },
@@ -146,9 +183,17 @@ function LogoUploadCard({ provider }: { provider: ProviderListItem }) {
     <div className="border border-border-light rounded-xl p-4 bg-background-elevated flex items-center gap-4">
       <div className="w-16 h-16 rounded-lg bg-surface-muted border border-border-light flex items-center justify-center overflow-hidden shrink-0">
         {preview ? (
-          <img src={preview} alt="preview" className="w-full h-full object-cover" />
+          <img
+            src={preview}
+            alt="preview"
+            className="w-full h-full object-contain bg-white p-1"
+          />
         ) : currentLogo ? (
-          <img src={currentLogo} alt={provider.displayName} className="w-full h-full object-cover" />
+          <img
+            src={currentLogo}
+            alt={provider.displayName}
+            className="w-full h-full object-contain bg-white p-1"
+          />
         ) : (
           <ImageIcon size={22} className="text-muted" />
         )}
@@ -253,12 +298,18 @@ function CredentialCard({
     <div className="border border-border-light rounded-xl p-5 bg-background-elevated">
       {/* Header */}
       <div className="flex items-center gap-2.5 mb-4 pb-3 border-b border-border-light">
-        <div className={`w-7 h-7 rounded-lg ${iconBg} flex items-center justify-center`}>
+        <div
+          className={`w-7 h-7 rounded-lg ${iconBg} flex items-center justify-center`}
+        >
           {icon}
         </div>
         <div>
-          <Text strong className="text-sm !text-foreground">{title}</Text>
-          <Text className="text-muted block text-xs leading-tight">{description}</Text>
+          <Text strong className="text-sm !text-foreground">
+            {title}
+          </Text>
+          <Text className="text-muted block text-xs leading-tight">
+            {description}
+          </Text>
         </div>
       </div>
 
@@ -310,13 +361,20 @@ function CredentialCard({
                 }
                 rules={
                   field.required
-                    ? [{ required: true, message: `${field.label} is required` }]
+                    ? [
+                        {
+                          required: true,
+                          message: `${field.label} is required`,
+                        },
+                      ]
                     : []
                 }
                 className="!mb-3"
               >
                 {field.type === "password" ? (
-                  <PasswordInput placeholder={`Enter ${field.label.toLowerCase()}`} />
+                  <PasswordInput
+                    placeholder={`Enter ${field.label.toLowerCase()}`}
+                  />
                 ) : (
                   <Input placeholder={`Enter ${field.label.toLowerCase()}`} />
                 )}
@@ -357,7 +415,9 @@ function AddFieldControl({
   const [name, setName] = useState("");
   const [type, setType] = useState<"text" | "password">("text");
 
-  const suggestions = COMMON_FIELD_PRESETS.filter((p) => !existingKeys.has(p.key)).map((p) => ({
+  const suggestions = COMMON_FIELD_PRESETS.filter(
+    (p) => !existingKeys.has(p.key),
+  ).map((p) => ({
     value: p.label,
     type: p.type,
   }));
@@ -459,7 +519,9 @@ function extractErrorMessage(err: unknown): string {
   };
   const data = e.response?.data;
   if (data?.errors?.length) {
-    return data.errors.map((x) => `${x.path ?? ""} ${x.msg ?? ""}`.trim()).join("; ");
+    return data.errors
+      .map((x) => `${x.path ?? ""} ${x.msg ?? ""}`.trim())
+      .join("; ");
   }
   return data?.error ?? data?.message ?? e.message ?? "Unknown error";
 }

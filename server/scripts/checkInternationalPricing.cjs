@@ -11,7 +11,14 @@ const { sql, is, getTableName, eq } = require("drizzle-orm");
 const { PgTable } = require("drizzle-orm/pg-core");
 const root = path.resolve(__dirname, "..", "src");
 const cache = new Map();
-const ids = { seller: randomUUID(), other: randomUUID(), pickup: randomUUID() };
+const ids = {
+  seller: randomUUID(),
+  other: randomUUID(),
+  pickup: randomUUID(),
+  ship: randomUUID(),
+  sky: randomUUID(),
+  shipAccount: randomUUID(),
+};
 let driver,
   clearance,
   purchases = 0,
@@ -34,7 +41,10 @@ const rawRate = {
   note: "PRIVATE account cost 1000",
 };
 const client = {
-  rates: async () => [{ ...rawRate }],
+  rates: async () => [
+    { ...rawRate },
+    { ...rawRate, id: "not-added", serviceCode: "NOTADDED", total: 2000 },
+  ],
   authenticate: async () => ({}),
   createDocket: async (payload) => {
     purchases++;
@@ -50,7 +60,10 @@ const client = {
       return { shipmentDetails: [{ AwbNo: "QAM5C", Amount: 1000 }] };
     }
     if (action === "internationalRates")
-      return [{ id: "rate-1", name: "QA service", total_charges: 1000 }];
+      return [
+        { id: "rate-1", name: "QA service", total_charges: 1000 },
+        { id: "not-added", name: "Not on the plan", total_charges: 2000 },
+      ];
     if (action === "shipper") return { shipper_id: "shipper-1" };
     if (action === "internationalPush") {
       purchases++;
@@ -100,7 +113,10 @@ function load(filename) {
     return { requireClearanceReview: async () => clearance };
   if (name === "services/shipmozoAccount.ts")
     return {
-      shipmozoAccount: async () => ({ client, account: { accountId: "qa" } }),
+      shipmozoAccount: async () => ({
+        client,
+        account: { accountId: ids.shipAccount },
+      }),
       shipmozoWarehouse: async () => "warehouse",
       shipmozoFingerprint: fingerprint,
       importShipmozoCouriers: async () => {},
@@ -246,23 +262,36 @@ function load(filename) {
     await driver
       .insert(schema.serviceProviders)
       .values({ id: providerId, slug: "m5c", name: "M5C QA" });
-    await driver
-      .insert(schema.couriers)
-      .values({
-        id: courierId,
-        name: "QA M5C service",
-        serviceProvider: "m5c",
+    await driver.insert(schema.couriers).values({
+      id: courierId,
+      name: "QA M5C service",
+      serviceProvider: "m5c",
+      businessType: ["international"],
+      isEnabled: true,
+      metaData: {
+        serviceProviderId: providerId,
+        accountCode: "QA",
+        serviceCode: "QA",
+      },
+    });
+    await driver.insert(schema.couriers).values([
+      {
+        id: ids.ship,
+        name: "QA service",
+        serviceProvider: "shipmozo",
         businessType: ["international"],
         isEnabled: true,
-        metaData: {
-          serviceProviderId: providerId,
-          accountCode: "QA",
-          serviceCode: "QA",
-        },
-      });
-    await driver.execute(
-      sql`INSERT INTO wowshipping_international_manual_rates(id,plan_slug,courier_id,country,shipment_type,base_weight,base_cost,step_weight,step_cost,max_weight,divisor,revision) VALUES(${randomUUID()}::uuid,'basic',${courierId}::uuid,'US','goods',0.5,700,0.5,300,30,5000,${randomUUID()}::uuid)`,
-    );
+        metaData: { serviceProviderId: ids.shipAccount, courierId: "rate-1" },
+      },
+      {
+        id: ids.sky,
+        name: "QA service",
+        serviceProvider: "skynet",
+        businessType: ["international"],
+        isEnabled: true,
+        metaData: { customerCode: "QA", serviceCode: "QA" },
+      },
+    ]);
     const app = express();
     app.use(express.json());
     app.use("/m5c", load(root + "/routes/m5cSeller.ts").m5cSellerRouter);
@@ -355,11 +384,21 @@ function load(filename) {
         expected,
       );
     }
-    for (const carrier of ["shipmozo", "skynet", "m5c"]) {
+    for (const carrier of ["shipmozo", "skynet"]) {
       const row = await order(carrier);
       await quote(carrier, row, 409); // no default markup
-      const policy = await pricing.setInternationalMarkup(carrier, 13, "basic");
+      const local = carrier === "shipmozo" ? ids.ship : ids.sky;
+      await assert.rejects(
+        () => pricing.setInternationalMarkup(carrier, 13, "basic", local),
+        /Add this courier/,
+      );
+      await pricing.addInternationalPlanCourier("basic", local, driver);
+      await quote(carrier, row, 409); // Added without a rate is still unavailable.
+      await pricing.setInternationalMarkup(carrier, 13, "basic", local);
+      await pricing.addInternationalPlanCourier("basic", local, driver); // Idempotent add preserves rate.
+
       const q = await quote(carrier, row);
+      assert.equal((q.offers || q.rates).length, 1);
       assert.equal(q.total ?? (q.offers || q.rates)[0].total, 1130);
       assert.ok(!JSON.stringify(q).includes("1000"));
       assert.ok(!JSON.stringify(q).includes("wowPrice"));
@@ -382,34 +421,9 @@ function load(filename) {
         purchases,
         carrier === "shipmozo" ? 0 : carrier === "skynet" ? 1 : 2,
       );
-      await pricing.setInternationalMarkup(carrier, 17, "basic");
+      await pricing.setInternationalMarkup(carrier, 17, "basic", local);
       await book(carrier, row, q, 1130, 409);
       let fresh = await quote(carrier, row);
-      if (carrier === "m5c") {
-        await driver.execute(
-          sql`UPDATE wowshipping_international_manual_rates SET revision=${randomUUID()}::uuid WHERE courier_id=${courierId}::uuid`,
-        );
-        await book(carrier, row, fresh, 1170, 409);
-        fresh = await quote(carrier, row);
-        for (const [country, weight, expected] of [
-          ["US", 1, 1],
-          ["GB", 1, 0],
-          ["US", 31, 0],
-        ]) {
-          const params = new URLSearchParams({
-            country,
-            shipmentType: "goods",
-            packages: JSON.stringify([
-              { weight, length: 10, breadth: 10, height: 10 },
-            ]),
-          });
-          const response = await fetch(base + "/m5c/services?" + params, {
-            headers: { Authorization: "Bearer seller" },
-          });
-          assert.equal(response.status, 200);
-          assert.equal((await response.json()).services.length, expected);
-        }
-      }
       assert.equal(fresh.total ?? (fresh.offers || fresh.rates)[0].total, 1170);
       const attempt = () => book(carrier, row, fresh, 1170);
       const concurrent = await Promise.allSettled([attempt(), attempt()]);
@@ -440,12 +454,14 @@ function load(filename) {
       assert.equal(txs.length, 1);
       assert.ok(!JSON.stringify(txs).includes("providerCost"));
     }
-    assert.equal(purchases, 3);
+    assert.equal(purchases, 2);
     // A seller's chosen plan is authoritative; browser-supplied plan overrides cannot select it.
-    await pricing.setInternationalMarkup("shipmozo", 5, "gold");
+    await pricing.addInternationalPlanCourier("gold", ids.ship, driver);
+    await pricing.setInternationalMarkup("shipmozo", 5, "gold", ids.ship);
     const basicPolicy = await pricing.internationalMarkup(
       "shipmozo",
       ids.seller,
+      ids.ship,
     );
     assert.equal(basicPolicy.plan, "basic");
     assert.equal(basicPolicy.percent, 17);
@@ -454,24 +470,44 @@ function load(filename) {
       .set({ plan: "gold" })
       .where(eq(schema.users.id, ids.seller));
     assert.equal(
-      (await pricing.internationalMarkup("shipmozo", ids.seller)).percent,
+      (await pricing.internationalMarkup("shipmozo", ids.seller, ids.ship))
+        .percent,
       5,
     );
     await assert.rejects(
-      () => pricing.internationalMarkup("skynet", ids.seller),
-      /not configured/,
+      () => pricing.internationalMarkup("skynet", ids.seller, ids.sky),
+      /no configured/,
     );
     await driver
       .update(schema.users)
       .set({ plan: "basic" })
       .where(eq(schema.users.id, ids.seller));
 
+    // A configured margin for a provider without quotes cannot enable an unpriced purchase.
+    await pricing.addInternationalPlanCourier("basic", courierId, driver);
+    await pricing.setInternationalMarkup("m5c", 15, "basic", courierId);
+    assert.equal(
+      await pricing.hasInternationalPlanPricing("m5c", ids.seller),
+      false,
+    );
+    const blocked = await order("m5c");
+    await quote("m5c", blocked, 409);
+    assert.equal(purchases, 2);
+    // Removing one plan's courier invalidates that plan's quotes without affecting Gold.
+    const removed = await order("shipmozo"),
+      oldQuote = await quote("shipmozo", removed);
+    await pricing.removeInternationalPlanCourier("basic", ids.ship, driver);
+    await book("shipmozo", removed, oldQuote, 1170, 409);
+    await quote("shipmozo", removed, 409);
+    await pricing.addInternationalPlanCourier("basic", ids.ship, driver);
+    await pricing.setInternationalMarkup("shipmozo", 17, "basic", ids.ship);
+    await book("shipmozo", removed, oldQuote, 1170, 409);
     const pending = await order("shipmozo");
     const pendingQuote = await quote("shipmozo", pending);
     failPurchase = true;
     await book("shipmozo", pending, pendingQuote, 1170, 500);
     await book("shipmozo", pending, pendingQuote, 1170, 409);
-    assert.equal(purchases, 4);
+    assert.equal(purchases, 3);
     const pendingCharge = (
       await driver.execute(
         sql`SELECT status FROM wowshipping_international_charges WHERE order_id=${pending.id}::uuid`,
@@ -486,7 +522,7 @@ function load(filename) {
     const unfunded = await order("shipmozo");
     const ufq = await quote("shipmozo", unfunded);
     await book("shipmozo", unfunded, ufq, 1170, 400);
-    assert.equal(purchases, 4);
+    assert.equal(purchases, 3);
     assert.equal(
       (
         await driver.execute(
@@ -497,7 +533,7 @@ function load(filename) {
     );
     process.env.LIVE_COURIER_BOOKING_ENABLED = "false";
     await book("shipmozo", unfunded, ufq, 1170, 403);
-    assert.equal(purchases, 4);
+    assert.equal(purchases, 3);
     const postal = load(root + "/services/globalPostcodes.ts");
     await postal.ensureGlobalPostcodeSchema(driver);
     await driver.execute(

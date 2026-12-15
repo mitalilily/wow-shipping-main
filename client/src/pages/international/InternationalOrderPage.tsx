@@ -136,7 +136,17 @@ export function InternationalOrderPage() {
   const carriers = useQuery({
     queryKey: ["international-carriers"],
     queryFn: async () =>
-      (await api.get("/international/carriers")).data.carriers,
+      (await api.get("/international/carriers")).data.carriers.flatMap(
+        (c: any) =>
+          c.mode === "demo"
+            ? [c]
+            : (c.services || []).map((service: any) => ({
+                ...c,
+                name: service.name,
+                logo: service.logo,
+                entryId: service.id,
+              })),
+      ),
   });
   const saved = useQuery({
     queryKey: ["international-order", id],
@@ -370,13 +380,13 @@ export function InternationalOrderPage() {
                 <button
                   type="button"
                   className="wow-carrier-button"
-                  key={c.id}
+                  key={c.entryId || c.id}
                   onClick={() => {
                     update("carrier", c.id);
                     setSelected(true);
                   }}
                 >
-                  <CarrierLogo carrier={c.id} />
+                  <CarrierLogo carrier={c.id} name={c.name} logo={c.logo} />
                   <span>Continue with {c.name}</span>
                 </button>
               ))}
@@ -409,7 +419,11 @@ export function InternationalOrderPage() {
           <div className="wow-order-subnav">
             <strong>Single Order (E-Commerce)</strong>
             <div>
-              <CarrierLogo carrier={form.carrier} />
+              <CarrierLogo
+                carrier={form.carrier}
+                name={saved.data?.courierName}
+                logo={saved.data?.courierLogo}
+              />
               {!id && (
                 <button
                   className="wow-text-button"
@@ -662,7 +676,7 @@ export function InternationalOrderPage() {
                   {saved.data?.shippingPrice != null && (
                     <p>
                       Shipping price: INR {saved.data.shippingPrice.toFixed(2)}{" "}
-                      � {saved.data.billingStatus}
+                      - {saved.data.billingStatus}
                     </p>
                   )}
                   <p className="wow-description">
@@ -852,7 +866,11 @@ export function InternationalOrderPage() {
                   quote.data && (
                     <>
                       <div className="wow-row" style={{ marginTop: 24 }}>
-                        <CarrierLogo carrier={form.carrier} />
+                        <CarrierLogo
+                          carrier={form.carrier}
+                          name={saved.data?.courierName}
+                          logo={saved.data?.courierLogo}
+                        />
                         <span>{quote.data.quote.service}</span>
                       </div>
                       <div className="wow-totals">

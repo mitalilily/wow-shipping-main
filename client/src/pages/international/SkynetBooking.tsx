@@ -43,7 +43,7 @@ export function SkynetBooking({
         const url = URL.createObjectURL(data);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "SkyNet-label.pdf";
+        a.download = "shipping-label.pdf";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         return;
@@ -84,16 +84,16 @@ export function SkynetBooking({
   });
   if (pending)
     return (
-      <Section title="SkyNet booking reconciliation">
+      <Section title="courier booking reconciliation">
         <Notice>
-          This tracking number has been submitted to SkyNet. Your account
+          This tracking number has been submitted to courier. Your account
           manager must reconcile the result before any retry.
         </Notice>
       </Section>
     );
   return (
     <Section
-      title="SkyNet international service"
+      title="International courier service"
       description="Save the shipment, get live rates, choose a service and save again. Admin reviews the exporter and clearance pack before you confirm booking."
     >
       {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
@@ -101,7 +101,7 @@ export function SkynetBooking({
         <>
           <div className="wow-field-grid">
             <Field
-              label="SkyNet origin hub code"
+              label="courier origin hub code"
               hint="Use the carrier-assigned rating origin, for example DEL. This is separate from your pickup pincode."
             >
               <input
@@ -111,8 +111,8 @@ export function SkynetBooking({
               />
             </Field>
             <Field
-              label="Allocated SkyNet tracking number"
-              hint="Enter an unused tracking number allocated by SkyNet. This becomes the label number; do not invent a number."
+              label="Allocated courier tracking number"
+              hint="Enter an unused tracking number allocated by courier. This becomes the label number; do not invent a number."
             >
               <input
                 value={settings.trackingNo || ""}
@@ -120,7 +120,7 @@ export function SkynetBooking({
                 onChange={(e) => set("trackingNo", e.target.value)}
               />
             </Field>
-            <Field label="SkyNet delivery terms">
+            <Field label="courier delivery terms">
               <select
                 value={settings.termsOfTrade || ""}
                 onChange={(e) => set("termsOfTrade", e.target.value)}
@@ -132,8 +132,8 @@ export function SkynetBooking({
             </Field>
             {form.shipmentType !== "documents" && (
               <Field
-                label="SkyNet invoice type ID"
-                hint="Use the free-form invoice type ID confirmed by SkyNet for this shipment. This is distinct from the customs route."
+                label="courier invoice type ID"
+                hint="Use the free-form invoice type ID confirmed by courier for this shipment. This is distinct from the customs route."
               >
                 <input
                   type="number"
@@ -165,7 +165,7 @@ export function SkynetBooking({
                 </Field>
                 <Field
                   label={`Document declaration value (${form.preferences.currency})`}
-                  hint="Confirm SkyNet’s accepted value; enter explicit zero only if allowed."
+                  hint="Confirm courier’s accepted value; enter explicit zero only if allowed."
                 >
                   <input
                     type="number"
@@ -217,7 +217,7 @@ export function SkynetBooking({
           >
             {action.isPending && action.variables === "rates"
               ? "Loading rates…"
-              : "Get live SkyNet rates"}
+              : "Get live courier rates"}
           </button>
           {!id && (
             <Notice>Save this order as a draft to request live rates.</Notice>
@@ -230,13 +230,13 @@ export function SkynetBooking({
               </Notice>
               {!rates.rates.length && (
                 <Notice>
-                  No SkyNet rates are available for these shipment details.
+                  No courier rates are available for these shipment details.
                 </Notice>
               )}
               <div className="wow-table-scroll">
                 <table>
                   <caption className="text-left">
-                    SkyNet shipping prices
+                    courier shipping prices
                   </caption>
                   <thead>
                     <tr>
@@ -298,7 +298,7 @@ export function SkynetBooking({
               "Your account manager reviews carrier acceptance and any required manual customs filing."}
           </Notice>
           {/DHL/i.test(form.serviceCode || "") && (
-            <Field label="DHL OTP obtained through SkyNet">
+            <Field label="DHL OTP obtained through courier">
               <input
                 value={otp}
                 autoComplete="one-time-code"
@@ -313,7 +313,7 @@ export function SkynetBooking({
               checked={sharing}
               onChange={(e) => setSharing(e.target.checked)}
             />{" "}
-            I authorise sharing the exporter identity documents with SkyNet
+            I authorise sharing the exporter identity documents with courier
             using temporary protected links.
           </label>
           <label className="wow-check">
@@ -343,7 +343,7 @@ export function SkynetBooking({
             }
             onClick={() => action.mutate("book")}
           >
-            Book with SkyNet
+            Book shipment
           </button>
         </>
       )}
@@ -355,7 +355,7 @@ export function SkynetBooking({
             disabled={action.isPending}
             onClick={() => action.mutate("label")}
           >
-            Download SkyNet label
+            Download carrier label
           </button>
           <button
             type="button"
@@ -376,7 +376,7 @@ export function SkynetBooking({
         <>
           <p>{result.status}</p>
           {!result.available && (
-            <Notice>SkyNet has not returned tracking scans yet.</Notice>
+            <Notice>courier has not returned tracking scans yet.</Notice>
           )}
           <ol>
             {result.events.map((e: any, i: number) => (

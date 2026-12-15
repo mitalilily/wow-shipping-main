@@ -1,3 +1,4 @@
+import { providerLogos } from "@/lib/providerLogos";
 import { ShipmentReview, ReviewValues } from "./ShipmentReview";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -154,7 +155,7 @@ export default function InternationalManagementPage({
                 <label className="wow-carrier-button" key={id}>
                   <img
                     className="wow-carrier-logo"
-                    src={`/brand/${id}.svg`}
+                    src={providerLogos[id] || `/brand/${id}.svg`}
                     alt={names[id]}
                   />
                   <span>

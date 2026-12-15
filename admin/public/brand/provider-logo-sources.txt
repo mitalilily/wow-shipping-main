@@ -1,0 +1,4 @@
+m5c.svg: https://m5clogs.com/assets/images/m5-logo.svg
+shipmozo.avif: https://cdn.prod.website-files.com/648d4130ee8c1be65b60ae76/69aaac7e90aec45baa59c930_shipmozo.avif
+skynet.png: https://skylink.skynetww.com/images/backend/newui/images/logo.png
+Original provider trademarks, used unaltered for identification in the admin interface.

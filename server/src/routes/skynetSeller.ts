@@ -1,5 +1,6 @@
 import {
   internationalMarkup,
+  internationalOfferRules,
   internationalPrice,
   sellerSkynetRate,
   assertAcceptedPrice,
@@ -88,7 +89,7 @@ skynetSellerRouter.use(requireAuth, (req, res, next) => {
     if (res.locals.isDemo)
       throw new AppError(
         403,
-        "SkyNet live actions are unavailable in demo accounts",
+        "courier live actions are unavailable in demo accounts",
       );
     const actor = await db.query.users.findFirst({
       where: eq(users.id, req.actorId!),
@@ -110,7 +111,7 @@ skynetSellerRouter.use(requireAuth, (req, res, next) => {
         throw new AppError(403, "Insufficient order permissions");
     }
     if (!(await assignedInternationalCarriers(req.userId!)).includes("skynet"))
-      throw new AppError(403, "SkyNet is not assigned to your account");
+      throw new AppError(403, "courier is not assigned to your account");
     res.setHeader("Cache-Control", "no-store");
   })()
     .then(() => next())
@@ -142,12 +143,21 @@ skynetSellerRouter.post(
       })),
       skynet: { originCode: input.originCode },
     };
-    const { client } = await skynetAccount();
-    const policy = await internationalMarkup("skynet", req.userId!);
-    const rates = (await client.rates(skynetRateInput(data))).map((rate) => ({
-      ...rate,
-      wowPrice: internationalPrice(rate.total, policy),
-    }));
+    const { client, account } = await skynetAccount();
+    const rules = await internationalOfferRules("skynet", req.userId!, account);
+    if (!rules.length)
+      throw new AppError(
+        409,
+        "No added courier has a configured rate on your plan",
+      );
+    const rates = (await client.rates(skynetRateInput(data))).flatMap(
+      (rate) => {
+        const rule = rules.find((r) => r.remoteId === rate.serviceCode);
+        return rule
+          ? [{ ...rate, wowPrice: internationalPrice(rate.total, rule.policy) }]
+          : [];
+      },
+    );
     res.json({
       rates: rates.map((rate) => sellerSkynetRate(rate, rate.wowPrice)),
       currency: "INR",
@@ -161,7 +171,7 @@ export async function skynetOrderFor(user: string, id: string) {
   const [order] = await rows(
     sql`SELECT * FROM wowshipping_international_orders WHERE id=${id}::uuid AND user_id=${user}::uuid AND carrier='skynet'`,
   );
-  if (!order) throw new AppError(404, "SkyNet order not found");
+  if (!order) throw new AppError(404, "courier order not found");
   return order;
 }
 export async function skynetBookingFor(user: string, id: string) {
@@ -171,7 +181,7 @@ export async function skynetBookingFor(user: string, id: string) {
     where: eq(platformSettings.key, key),
   });
   if ((row?.value as any)?.state !== "booked")
-    throw new AppError(409, "No confirmed SkyNet booking");
+    throw new AppError(409, "No confirmed courier booking");
   return JSON.parse(openInternational((row!.value as any).encrypted, key));
 }
 const orderData = (order: any) =>
@@ -189,7 +199,7 @@ function expectSaved(order: any, input: any, complete: boolean) {
   )
     throw new AppError(
       409,
-      "Save the current order changes before continuing with SkyNet",
+      "Save the current order changes before continuing with courier",
     );
   return data;
 }
@@ -210,7 +220,7 @@ export async function skynetOrderTracking(user: string, id: string) {
   if (!account?.enabled || account.customerCode !== booking.customerCode)
     throw new AppError(
       409,
-      "The SkyNet account used for this shipment is unavailable",
+      "The courier account used for this shipment is unavailable",
     );
   return skynetTrackingView(
     await new SkynetClient(account).tracking(order.awb),
@@ -222,7 +232,7 @@ export async function reconcileSkynetBooking(id: string, actor: string) {
     sql`SELECT * FROM wowshipping_international_orders WHERE id=${id}::uuid AND carrier='skynet'`,
   );
   if (!order || order.status !== "booking_pending")
-    throw new AppError(409, "Only a pending SkyNet booking can be reconciled");
+    throw new AppError(409, "Only a pending courier booking can be reconciled");
   const key = `skynet.booking.${id}`;
   const journal = await db.query.platformSettings.findFirst({
     where: eq(platformSettings.key, key),
@@ -239,7 +249,7 @@ export async function reconcileSkynetBooking(id: string, actor: string) {
   if (account.customerCode !== snapshot.customerCode)
     throw new AppError(
       409,
-      "Restore the SkyNet account used for this submission",
+      "Restore the courier account used for this submission",
     );
   const awb = snapshot.shipmentSnapshot.skynet.trackingNo;
   const proof = await client.tracking(awb);
@@ -251,7 +261,7 @@ export async function reconcileSkynetBooking(id: string, actor: string) {
   )
     throw new AppError(
       409,
-      "SkyNet has not confirmed this tracking number and WOW order reference together; the booking remains pending",
+      "courier has not confirmed this tracking number and WOW order reference together; the booking remains pending",
     );
   snapshot.result = { success: true, data: { tracking_no: awb } };
   snapshot.trackingProof = proof;
@@ -290,7 +300,7 @@ export async function reconcileSkynetBooking(id: string, actor: string) {
   return {
     awb,
     message:
-      "SkyNet tracking confirms this shipment. The existing booking was reconciled without submitting another shipment.",
+      "courier tracking confirms this shipment. The existing booking was reconciled without submitting another shipment.",
   };
 }
 skynetSellerRouter.post(
@@ -301,11 +311,20 @@ skynetSellerRouter.post(
       throw new AppError(409, "Shipment already submitted");
     const data = expectSaved(order, req.body.expectedData, false);
     const { account, client } = await skynetAccount();
-    const policy = await internationalMarkup("skynet", req.userId!);
-    const rates = (await client.rates(skynetRateInput(data))).map((rate) => ({
-      ...rate,
-      wowPrice: internationalPrice(rate.total, policy),
-    }));
+    const rules = await internationalOfferRules("skynet", req.userId!, account);
+    if (!rules.length)
+      throw new AppError(
+        409,
+        "No added courier has a configured rate on your plan",
+      );
+    const rates = (await client.rates(skynetRateInput(data))).flatMap(
+      (rate) => {
+        const rule = rules.find((r) => r.remoteId === rate.serviceCode);
+        return rule
+          ? [{ ...rate, wowPrice: internationalPrice(rate.total, rule.policy) }]
+          : [];
+      },
+    );
     const quote = {
       id: randomUUID(),
       expiresAt: Date.now() + 15 * 60 * 1000,
@@ -339,13 +358,13 @@ skynetSellerRouter.post(
     if (req.body.confirmLive !== true || req.body.confirmKycSharing !== true)
       throw new AppError(
         400,
-        "Confirm live courier billing and sharing exporter KYC with SkyNet",
+        "Confirm live courier billing and sharing exporter KYC with courier",
       );
     const order = await skynetOrderFor(req.userId!, req.params.id);
     if (!["draft", "ready"].includes(order.status))
       throw new AppError(
         409,
-        "Shipment already submitted; reconcile with SkyNet before retrying",
+        "Shipment already submitted; reconcile with courier before retrying",
       );
     const data = expectSaved(order, req.body.expectedData, true);
     const clearance = await requireClearanceReview(req.userId!, order, data);
@@ -368,7 +387,7 @@ skynetSellerRouter.post(
     )
       throw new AppError(
         409,
-        "Request fresh SkyNet rates for the saved shipment before booking",
+        "Request fresh courier rates for the saved shipment before booking",
       );
     const rate = quote.rates.find(
       (r: any) =>
@@ -379,12 +398,16 @@ skynetSellerRouter.post(
     if (!rate)
       throw new AppError(
         409,
-        "Select an API-enabled service from the current SkyNet rates and save the order",
+        "Select an API-enabled service from the current courier rates and save the order",
       );
     const price = assertAcceptedPrice(
       rate.wowPrice,
       req.body.acceptedTotal,
-      await internationalMarkup("skynet", req.userId!),
+      await internationalMarkup(
+        "skynet",
+        req.userId!,
+        rate.wowPrice?.courierId || "00000000-0000-0000-0000-000000000000",
+      ),
     );
     const identity = skynetIdentity(clearance.kyc);
     const docs = await rows(
@@ -412,7 +435,7 @@ skynetSellerRouter.post(
     )
       throw new AppError(
         400,
-        "Upload both sides of Aadhaar or a complete combined identity document before SkyNet booking",
+        "Upload both sides of Aadhaar or a complete combined identity document before courier booking",
       );
     const kycDetails = identityDocs.map((d: any, i: number) => ({
       document_type: identity.type,
@@ -458,7 +481,7 @@ skynetSellerRouter.post(
       if (prior || used)
         throw new AppError(
           409,
-          "This order or SkyNet tracking number was already submitted. Reconcile before retrying.",
+          "This order or courier tracking number was already submitted. Reconcile before retrying.",
         );
       const locked = await tx.execute(
         sql`SELECT status,encrypted_data FROM wowshipping_international_orders WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid FOR UPDATE`,
@@ -546,7 +569,7 @@ skynetSellerRouter.post(
         })
         .where(eq(platformSettings.key, key));
       await tx.execute(
-        sql`UPDATE wowshipping_international_orders SET status='booked',awb=${result.awb},updated_at=now() WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid`,
+        sql`UPDATE wowshipping_international_orders SET status='booked',awb=${result.awb},courier_name=${String(rate.name || "International courier")},courier_logo=(SELECT coalesce(b.logo_url,c.logo) FROM couriers c LEFT JOIN courier_brands b ON b.id=c.brand_id WHERE c.id=${price.courierId}::uuid LIMIT 1),updated_at=now() WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid`,
       );
     });
     await internationalAudit(
@@ -560,7 +583,7 @@ skynetSellerRouter.post(
       sellingTotal: price.sellingTotalMinor / 100,
       currency: price.currency,
       message:
-        "SkyNet confirmed the shipment at the accepted shipping price. Final carrier adjustments may apply.",
+        "courier confirmed the shipment at the accepted shipping price. Final carrier adjustments may apply.",
     });
   }),
 );
@@ -570,7 +593,7 @@ skynetSellerRouter.get(
     const pdf = await skynetOrderLabel(req.userId!, req.params.id);
     res.set({
       "Content-Type": "application/pdf",
-      "Content-Disposition": 'attachment; filename="SkyNet-label.pdf"',
+      "Content-Disposition": 'attachment; filename="courier-label.pdf"',
     });
     res.send(pdf);
   }),

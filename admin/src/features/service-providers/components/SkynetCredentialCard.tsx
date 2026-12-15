@@ -1,3 +1,4 @@
+import { providerLogos } from "@/lib/providerLogos";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Input, Switch, Table } from "antd";
@@ -73,7 +74,12 @@ export default function SkynetCredentialCard({
     >
       {!compact && (
         <div>
-          <h2 className="text-lg font-bold">
+          <h2 className="text-lg font-bold flex items-center gap-3">
+            <img
+              src={providerLogos.skynet}
+              alt=""
+              className="h-7 w-24 object-contain bg-white rounded px-1"
+            />
             SkyNet Worldwide Express · Courier credentials
           </h2>
           <p className="text-sm text-muted">

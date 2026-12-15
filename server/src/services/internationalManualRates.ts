@@ -149,31 +149,19 @@ export const manualQuoteFingerprint = (data: any, pickup: any, account: any) =>
 
 /** Never invent a purchase quote: use the account/service-specific admin rate sheet. */
 export async function manualInternationalQuote(
-  userId: string,
-  data: any,
-  accountCode: string,
-  database: any = db,
-  lock = false,
-) {
-  const policy = await internationalMarkup("m5c", userId, database, lock);
-  const records = (
-    await database.execute(sql`SELECT r.* FROM wowshipping_international_manual_rates r JOIN couriers c ON c.id=r.courier_id
-    JOIN service_providers p ON p.id::text=c.meta_data->>'serviceProviderId' AND p.slug=c.service_provider
-    WHERE r.plan_slug=${policy.plan} AND r.country=${data.country} AND r.shipment_type=${data.shipmentType}
-      AND c.service_provider='m5c' AND c.is_enabled=true AND c.meta_data->>'accountCode'=${accountCode}
-      AND c.meta_data->>'serviceCode'=${data.serviceCode} ${lock ? sql`FOR SHARE OF r,c,p` : sql``}`)
-  ).rows;
-  if (records.length !== 1)
-    throw new AppError(
-      409,
-      "No manual country/weight rate is configured for this service on your plan. Contact your account manager.",
-    );
-  const rate = records[0];
-  const calculated = calculateManualCost(rate, data.packages);
-  return {
-    price: internationalPrice(calculated.cost, policy),
-    rateId: rate.id,
-    revision: rate.revision,
-    chargeableWeight: calculated.chargeableWeight,
-  };
+  _userId: string,
+  _data: any,
+  _accountCode: string,
+  _database: any = db,
+  _lock = false,
+): Promise<{
+  price: any;
+  rateId: string;
+  revision: string;
+  chargeableWeight: number;
+}> {
+  throw new AppError(
+    409,
+    "A verified courier cost quote is not available for this service yet. Contact your account manager before booking.",
+  );
 }

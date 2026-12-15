@@ -1,3 +1,4 @@
+import { providerLogos } from "@/lib/providerLogos";
 import { Tag } from "antd";
 import { getSpVariant } from "@/lib/constants";
 
@@ -12,12 +13,24 @@ interface ServiceProviderBadgeProps {
  * Consistent color-coded badge for service providers.
  * Uses Ant Design Tag with per-provider color variants.
  */
-export default function ServiceProviderBadge({ slug, label }: ServiceProviderBadgeProps) {
+export default function ServiceProviderBadge({
+  slug,
+  label,
+}: ServiceProviderBadgeProps) {
   const variant = getSpVariant(slug);
 
   return (
     <Tag bordered={false} color={variant.color}>
-      {label || variant.label}
+      <span className="inline-flex items-center gap-2">
+        {providerLogos[slug] && (
+          <img
+            src={providerLogos[slug]}
+            alt=""
+            className="h-5 w-16 object-contain bg-white rounded px-1"
+          />
+        )}
+        {label || variant.label}
+      </span>
     </Tag>
   );
 }

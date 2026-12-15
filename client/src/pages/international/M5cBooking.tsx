@@ -49,7 +49,7 @@ export function M5cBooking({
         const url = URL.createObjectURL(r.data);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "M5C-label.pdf";
+        a.download = "shipping-label.pdf";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         return;
@@ -86,17 +86,17 @@ export function M5cBooking({
   });
   if (pending)
     return (
-      <Section title="M5C submission pending">
+      <Section title="courier submission pending">
         <Notice>
-          This reference has been submitted. Check its status with M5C before
-          any retry; it is locked to prevent duplicate shipments.
+          This reference has been submitted. Check its status with courier
+          before any retry; it is locked to prevent duplicate shipments.
         </Notice>
       </Section>
     );
   return (
     <Section
-      title="M5C international service"
-      description="Choose your account’s live service, save the order, then submit it to M5C."
+      title="International courier service"
+      description="Choose your account’s live service, save the order, then submit it to courier."
     >
       {services.error && <Notice error>{errorMessage(services.error)}</Notice>}
       {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
@@ -136,7 +136,7 @@ export function M5cBooking({
             </Notice>
           )}
           {form.customsRoute === "CSB-V" && (
-            <Field label="Export type confirmed by M5C">
+            <Field label="Export type confirmed by courier">
               <input
                 value={form.exportType || ""}
                 onChange={(e) =>
@@ -151,7 +151,7 @@ export function M5cBooking({
                 {["igstPaid", "cess"].map((key) => (
                   <Field
                     key={key}
-                    label={`${product.name || `Product ${index + 1}`} � ${key === "igstPaid" ? "IGST paid" : "Cess"}`}
+                    label={`${product.name || `Product ${index + 1}`} - ${key === "igstPaid" ? "IGST paid" : "Cess"}`}
                   >
                     <input
                       type="number"
@@ -199,7 +199,7 @@ export function M5cBooking({
             />
           </Field>
           <Notice>
-            Save changes with Add Order before booking. M5C charges the
+            Save changes with Add Order before booking. courier charges the
             configured provider account. The API has no quote endpoint; no WOW
             wallet amount is calculated or debited here.
           </Notice>
@@ -237,7 +237,7 @@ export function M5cBooking({
               </button>
               {quote && (
                 <Notice>
-                  Shipping price: INR {quote.total.toFixed(2)} � {quote.message}{" "}
+                  Shipping price: INR {quote.total.toFixed(2)} - {quote.message}{" "}
                   Expires {new Date(quote.expiresAt).toLocaleTimeString()}.
                 </Notice>
               )}
@@ -262,7 +262,7 @@ export function M5cBooking({
                 }
                 onClick={() => action.mutate("book")}
               >
-                {action.isPending ? "Submitting…" : "Book with M5C"}
+                {action.isPending ? "Submitting…" : "Book shipment"}
               </button>
             </>
           )}
@@ -276,7 +276,7 @@ export function M5cBooking({
             disabled={action.isPending}
             onClick={() => action.mutate("label")}
           >
-            Download M5C label
+            Download carrier label
           </button>
           <button
             type="button"
@@ -284,7 +284,7 @@ export function M5cBooking({
             disabled={action.isPending}
             onClick={() => action.mutate("tracking")}
           >
-            Refresh M5C tracking
+            Refresh courier tracking
           </button>
         </div>
       )}

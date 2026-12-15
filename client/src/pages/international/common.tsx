@@ -4,9 +4,9 @@ import { HelpCircle } from "lucide-react";
 import { api } from "@/lib/api";
 
 export const carrierNames: Record<string, string> = {
-  shipmozo: "Shipmozo International",
-  skynet: "SkyNet Worldwide Express",
-  m5c: "M5C International",
+  shipmozo: "International courier services",
+  skynet: "International courier services",
+  m5c: "International courier services",
   aramex: "Aramex",
   dhl: "DHL Express",
   fedex: "FedEx",
@@ -144,13 +144,29 @@ export function errorMessage(error: any) {
     error?.response?.data?.error ||
     error?.message ||
     "Something went wrong. Please try again."
-  );
+  ).replace(/Shipmozo|M5C|SkyNet/gi, "courier");
 }
-export function CarrierLogo({ carrier }: { carrier: string }) {
+export function CarrierLogo({
+  carrier,
+  name,
+  logo,
+}: {
+  carrier: string;
+  name?: string;
+  logo?: string;
+}) {
+  if (name)
+    return (
+      <span className="inline-flex items-center gap-2">
+        {logo && <img src={logo} alt="" className="h-8 w-16 object-contain" />}
+        <strong>{name}</strong>
+      </span>
+    );
   if (carrier === "shipmozo")
     return <strong>International courier services</strong>;
-  if (carrier === "skynet") return <strong>SkyNet Worldwide Express</strong>;
-  if (carrier === "m5c") return <strong>M5C International</strong>;
+  if (carrier === "skynet")
+    return <strong>International courier services</strong>;
+  if (carrier === "m5c") return <strong>International courier services</strong>;
   return (
     <img
       src={`/brand/${carrier}.svg`}

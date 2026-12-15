@@ -1,3 +1,4 @@
+import { providerLogos } from "@/lib/providerLogos";
 import M5cCredentialCard from "./components/M5cCredentialCard";
 import SkynetCredentialCard from "./components/SkynetCredentialCard";
 import ShipmozoCredentialCard from "./components/ShipmozoCredentialCard";
@@ -47,9 +48,17 @@ function useDevMode(): boolean {
 
 const { Text } = Typography;
 
-function ProviderLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
+function ProviderLogo({
+  name,
+  logoUrl,
+  slug,
+}: {
+  name: string;
+  logoUrl?: string;
+  slug: string;
+}) {
   const [failed, setFailed] = useState(false);
-  const resolvedUrl = resolveLogoUrl(logoUrl);
+  const resolvedUrl = resolveLogoUrl(logoUrl) || providerLogos[slug];
 
   return (
     <div className="w-9 h-9 rounded-full bg-surface-muted border border-border-light flex items-center justify-center shrink-0 overflow-hidden">
@@ -57,7 +66,7 @@ function ProviderLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
         <img
           src={resolvedUrl}
           alt={name}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain bg-white p-1"
           onError={() => setFailed(true)}
         />
       ) : (
@@ -129,7 +138,11 @@ export default function ServiceProvidersPage() {
       key: "displayName",
       render: (name: string, record) => (
         <div className="flex items-center gap-3">
-          <ProviderLogo name={name} logoUrl={record.logoUrl} />
+          <ProviderLogo
+            name={name}
+            logoUrl={record.logoUrl}
+            slug={record.serviceProvider}
+          />
           <div className="min-w-0">
             <Text
               strong

@@ -1,3 +1,4 @@
+import { providerLogos } from "@/lib/providerLogos";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -80,7 +81,12 @@ export default function M5cCredentialCard({
     >
       {!compact && (
         <div>
-          <h2 className="text-lg font-bold">
+          <h2 className="text-lg font-bold flex items-center gap-3">
+            <img
+              src={providerLogos.m5c}
+              alt=""
+              className="h-7 w-24 object-contain bg-white rounded px-1"
+            />
             M5C International · Courier credentials
           </h2>
           <p className="text-sm text-muted">

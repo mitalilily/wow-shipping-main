@@ -65,13 +65,13 @@ export function InternationalRateCalculatorPage() {
           }}
         >
           <option value="demo">Demo estimates · Aramex / DHL / FedEx</option>
-          <option value="skynet">SkyNet · Live account rates</option>
+          <option value="skynet">Live courier shipping prices</option>
         </select>
       </Field>
       <div className="wow-row">
         <p className="wow-description">
           {provider === "skynet"
-            ? "Get live shipping prices for your assigned SkyNet services."
+            ? "Get live shipping prices for your assigned courier services."
             : "Compare illustrative demo estimates for Aramex, DHL and FedEx."}
         </p>
         <button
@@ -103,7 +103,7 @@ export function InternationalRateCalculatorPage() {
             <div className="wow-field-grid">
               {provider === "skynet" ? (
                 <>
-                  <Field label="SkyNet origin hub code">
+                  <Field label="courier origin hub code">
                     <input
                       required
                       value={skynet.originCode}
@@ -296,7 +296,7 @@ export function InternationalRateCalculatorPage() {
             ))}
             {quote.data.rates?.length === 0 && (
               <Notice>
-                No SkyNet rates were found for this route and weight.
+                No courier rates were found for this route and weight.
               </Notice>
             )}
           </div>

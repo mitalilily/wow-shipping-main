@@ -38,6 +38,9 @@ export async function ensureInternationalSchema(
     await tx.execute(
       sql`CREATE INDEX IF NOT EXISTS wowshipping_international_orders_user ON wowshipping_international_orders(user_id, created_at)`,
     );
+    await tx.execute(
+      sql`ALTER TABLE wowshipping_international_orders ADD COLUMN IF NOT EXISTS courier_name text, ADD COLUMN IF NOT EXISTS courier_logo text`,
+    );
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_rates (
       id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), carrier text NOT NULL, country text NOT NULL,
       service text NOT NULL, base_weight numeric NOT NULL, base_price numeric NOT NULL, step_weight numeric NOT NULL,
@@ -51,6 +54,10 @@ export async function ensureInternationalSchema(
     await tx.execute(
       sql`ALTER TABLE wowshipping_international_charges ADD COLUMN IF NOT EXISTS plan_slug text`,
     );
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_plan_couriers (
+      plan_slug text NOT NULL, courier_id uuid NOT NULL REFERENCES couriers(id) ON DELETE CASCADE,
+      markup_percent numeric CHECK(markup_percent>=0 AND markup_percent<=1000), revision uuid NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(plan_slug,courier_id))`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_manual_rates (
       id uuid PRIMARY KEY, plan_slug text NOT NULL, courier_id uuid NOT NULL REFERENCES couriers(id),
       country varchar(2) NOT NULL, shipment_type text NOT NULL CHECK(shipment_type IN ('documents','goods')),

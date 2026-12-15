@@ -62,7 +62,7 @@ m5cSellerRouter.use(
       if (res.locals.isDemo)
         throw new AppError(
           403,
-          "M5C live actions are unavailable in demo accounts",
+          "courier live actions are unavailable in demo accounts",
         );
       if (!actor?.isActive) throw new AppError(403, "Account inactive");
       if (actor.parentUserId) {
@@ -80,7 +80,7 @@ m5cSellerRouter.use(
       )
         throw new AppError(403, "Insufficient order permissions");
       if (!(await assignedInternationalCarriers(req.userId!)).includes("m5c"))
-        throw new AppError(403, "M5C is not assigned to your account");
+        throw new AppError(403, "courier is not assigned to your account");
       res.setHeader("Cache-Control", "no-store");
     })()
       .then(() => next())
@@ -93,7 +93,7 @@ async function orderFor(user: string, id: string) {
     sql`SELECT * FROM wowshipping_international_orders WHERE id=${id}::uuid AND user_id=${user}::uuid`,
   );
   if (!order || order.carrier !== "m5c")
-    throw new AppError(404, "M5C order not found");
+    throw new AppError(404, "courier order not found");
   return order;
 }
 async function profile(user: string) {
@@ -111,7 +111,7 @@ export async function m5cBookingFor(user: string, id: string) {
     where: eq(platformSettings.key, key),
   });
   if (!row || (row.value as any).state !== "booked")
-    throw new AppError(409, "No confirmed M5C booking");
+    throw new AppError(409, "No confirmed courier booking");
   return JSON.parse(openInternational((row.value as any).encrypted, key));
 }
 export async function m5cOrderLabel(user: string, id: string) {
@@ -221,7 +221,7 @@ m5cSellerRouter.post(
       currency: "INR",
       chargeableWeight: quote.chargeableWeight,
       message:
-        "Price from your assigned plan�s configured rate sheet. Courier acceptance and final adjustments require confirmation; this is not a live courier rate quote.",
+        "Price from your assigned plan’s configured rate sheet. Courier acceptance and final adjustments require confirmation; this is not a live courier rate quote.",
     });
   }),
 );
@@ -302,7 +302,10 @@ m5cSellerRouter.post(
     const { account, client } = await m5cAccount();
     const catalog = await client.call("services");
     if (!catalog.some((s: any) => s.code === data.serviceCode))
-      throw new AppError(400, "Select a service enabled on the M5C account");
+      throw new AppError(
+        400,
+        "Select a service enabled on the courier account",
+      );
     const pickup = await db.query.pickupAddresses.findFirst({
       where: eq(pickupAddresses.id, data.pickupAddressId),
     });
@@ -337,6 +340,7 @@ m5cSellerRouter.post(
       id: current.price.policyId,
       percent: current.price.markupPercent,
       plan: current.price.plan,
+      courierId: current.price.courierId,
     });
     if (
       current.revision !== quote.revision ||
@@ -421,7 +425,7 @@ m5cSellerRouter.post(
     )
       throw new AppError(
         400,
-        "M5C limits recipient name/address line to 35 and shipment content to 60 characters",
+        "courier limits recipient name/address line to 35 and shipment content to 60 characters",
       );
     if (data.csbv) {
       if (!kyc.iec || !kyc.adCode || !data.invoiceNumber || !data.exportType)
@@ -478,7 +482,7 @@ m5cSellerRouter.post(
       if (prior)
         throw new AppError(
           409,
-          "This reference was already submitted. Reconcile with M5C before retrying.",
+          "This reference was already submitted. Reconcile with courier before retrying.",
         );
       const locked = await tx.execute(
         sql`SELECT status,encrypted_data FROM wowshipping_international_orders WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid FOR UPDATE`,
@@ -578,7 +582,7 @@ m5cSellerRouter.get(
     const pdf = await m5cOrderLabel(req.userId!, req.params.id);
     res.set({
       "Content-Type": "application/pdf",
-      "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
+      "Content-Disposition": 'attachment; filename="courier-label.pdf"',
       "Cache-Control": "private, no-store",
     });
     res.send(pdf);
