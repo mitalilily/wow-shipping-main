@@ -73,6 +73,12 @@ export function ShipmentReview({
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: [basePath, "order", id] }),
   });
+  const reconcile = useMutation({
+    mutationFn: () => client.post(`${basePath}/orders/${id}/reconcile-skynet`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [basePath] });
+    },
+  });
   const download = async (doc: any) => {
     try {
       const { data } = await client.get(`${basePath}/documents/${doc.id}`, {
@@ -97,10 +103,10 @@ export function ShipmentReview({
         </button>
       </div>
       {detail.isLoading && <p>Loading shipment…</p>}
-      {(detail.error || review.error) && (
+      {(detail.error || review.error || reconcile.error) && (
         <p role="alert">
-          {(detail.error || (review.error as any))?.response?.data?.error ||
-            "Unable to complete review"}
+          {(detail.error || (review.error as any) || (reconcile.error as any))
+            ?.response?.data?.error || "Unable to complete review"}
         </p>
       )}
       {detail.data && (
@@ -108,6 +114,27 @@ export function ShipmentReview({
           <h3>
             {detail.data.reference} · {detail.data.status}
           </h3>
+          {!basePath.startsWith("/demo") &&
+            detail.data.carrier === "skynet" &&
+            detail.data.status === "booking_pending" && (
+              <div className="wow-notice">
+                <p>
+                  Check the original tracking number with SkyNet. This action
+                  only reconciles a confirmed shipment and never submits a new
+                  booking.
+                </p>
+                <button
+                  type="button"
+                  className="wow-secondary"
+                  disabled={reconcile.isPending}
+                  onClick={() => reconcile.mutate()}
+                >
+                  {reconcile.isPending
+                    ? "Checking SkyNet…"
+                    : "Reconcile SkyNet booking"}
+                </button>
+              </div>
+            )}
           <details open>
             <summary>Shipment information</summary>
             <ReviewValues data={detail.data.data} />

@@ -1,4 +1,5 @@
 import M5cCredentialCard from "./components/M5cCredentialCard";
+import SkynetCredentialCard from "./components/SkynetCredentialCard";
 import { useEffect, useState } from "react";
 import { Button, Switch, Tooltip, Typography, Empty } from "antd";
 import {
@@ -245,6 +246,7 @@ export default function ServiceProvidersPage() {
   return (
     <div className="space-y-6">
       <M5cCredentialCard />
+      <SkynetCredentialCard />
       <PageHeader
         icon={Truck}
         title="Service Providers"

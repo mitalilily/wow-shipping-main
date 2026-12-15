@@ -22,8 +22,30 @@ const initial = {
 };
 export function InternationalRateCalculatorPage() {
   const [form, setForm] = useState(initial);
+  const [provider, setProvider] = useState("demo");
+  const [skynet, setSkynet] = useState({
+    originCode: "",
+    bookingDate: new Date().toLocaleDateString("en-CA"),
+    shipmentType: "goods",
+  });
   const quote = useMutation({
-    mutationFn: async () => (await api.post("/international/rates", form)).data,
+    mutationFn: async () =>
+      provider === "skynet"
+        ? (
+            await api.post("/international/skynet/rates", {
+              ...skynet,
+              country: form.country,
+              packages: [
+                {
+                  weight: form.weight,
+                  length: form.length,
+                  breadth: form.breadth,
+                  height: form.height,
+                },
+              ],
+            })
+          ).data
+        : (await api.post("/international/rates", form)).data,
   });
   return (
     <div className="wow-international">
@@ -34,9 +56,23 @@ export function InternationalRateCalculatorPage() {
           International
         </Link>
       </nav>
+      <Field label="Rate source">
+        <select
+          value={provider}
+          onChange={(e) => {
+            setProvider(e.target.value);
+            quote.reset();
+          }}
+        >
+          <option value="demo">Demo estimates · Aramex / DHL / FedEx</option>
+          <option value="skynet">SkyNet · Live account rates</option>
+        </select>
+      </Field>
       <div className="wow-row">
         <p className="wow-description">
-          Compare illustrative demo estimates for Aramex, DHL and FedEx.
+          {provider === "skynet"
+            ? "Get live rates from your assigned SkyNet account."
+            : "Compare illustrative demo estimates for Aramex, DHL and FedEx."}
         </p>
         <button
           type="button"
@@ -65,18 +101,44 @@ export function InternationalRateCalculatorPage() {
             }}
           >
             <div className="wow-field-grid">
-              <Field label="Pickup Pincode">
-                <input
-                  required
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  placeholder="Enter 6 digit pickup area pincode"
-                  value={form.pincode}
-                  onChange={(e) =>
-                    setForm({ ...form, pincode: e.target.value })
-                  }
-                />
-              </Field>
+              {provider === "skynet" ? (
+                <>
+                  <Field label="SkyNet origin hub code">
+                    <input
+                      required
+                      value={skynet.originCode}
+                      maxLength={20}
+                      onChange={(e) =>
+                        setSkynet({ ...skynet, originCode: e.target.value })
+                      }
+                      placeholder="Carrier-assigned code, e.g. DEL"
+                    />
+                  </Field>
+                  <Field label="Booking date">
+                    <input
+                      required
+                      type="date"
+                      value={skynet.bookingDate}
+                      onChange={(e) =>
+                        setSkynet({ ...skynet, bookingDate: e.target.value })
+                      }
+                    />
+                  </Field>
+                </>
+              ) : (
+                <Field label="Pickup Pincode">
+                  <input
+                    required
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="Enter 6 digit pickup area pincode"
+                    value={form.pincode}
+                    onChange={(e) =>
+                      setForm({ ...form, pincode: e.target.value })
+                    }
+                  />
+                </Field>
+              )}
               <Field label="Destination Country">
                 <select
                   value={form.country}
@@ -103,16 +165,30 @@ export function InternationalRateCalculatorPage() {
                   ))}
                 </select>
               </Field>
-              <Field label="Shipment Type">
-                <select
-                  value={form.shipmentType}
-                  onChange={(e) =>
-                    setForm({ ...form, shipmentType: e.target.value })
-                  }
-                >
-                  <option>Ecommerce</option>
-                </select>
-              </Field>
+              {provider === "skynet" ? (
+                <Field label="Shipment type">
+                  <select
+                    value={skynet.shipmentType}
+                    onChange={(e) =>
+                      setSkynet({ ...skynet, shipmentType: e.target.value })
+                    }
+                  >
+                    <option value="goods">Non-document goods</option>
+                    <option value="documents">Documents</option>
+                  </select>
+                </Field>
+              ) : (
+                <Field label="Shipment Type">
+                  <select
+                    value={form.shipmentType}
+                    onChange={(e) =>
+                      setForm({ ...form, shipmentType: e.target.value })
+                    }
+                  >
+                    <option>Ecommerce</option>
+                  </select>
+                </Field>
+              )}
               {[
                 ["weight", "Actual Weight (Kg)"],
                 ["length", "Length (cm)"],
@@ -183,7 +259,7 @@ export function InternationalRateCalculatorPage() {
         <Section title="Available Courier Rates">
           <Notice>{quote.data.message}</Notice>
           <div className="wow-carrier-grid">
-            {quote.data.quotes.map((q: any) => (
+            {(quote.data.quotes || []).map((q: any) => (
               <div
                 className="wow-rate-result"
                 key={`${q.carrier}-${q.service}`}
@@ -201,6 +277,34 @@ export function InternationalRateCalculatorPage() {
                 </Link>
               </div>
             ))}
+            {(quote.data.rates || []).map((r: any) => (
+              <div className="wow-rate-result" key={r.id}>
+                <CarrierLogo carrier="skynet" />
+                <h3>{r.name}</h3>
+                <strong>₹{r.total.toFixed(2)}</strong>
+                <p>
+                  Freight ₹{r.rate.toFixed(2)} · Fuel/other ₹
+                  {(r.fuel + r.other).toFixed(2)} · Tax ₹
+                  {(r.igst + r.cgst + r.sgst).toFixed(2)}
+                </p>
+                {r.note && <p>{r.note}</p>}
+                {r.bookable ? (
+                  <Link
+                    className="wow-primary"
+                    to="/international/orders/create?carrier=skynet"
+                  >
+                    Create Order
+                  </Link>
+                ) : (
+                  <p>API booking is unavailable for this offer.</p>
+                )}
+              </div>
+            ))}
+            {quote.data.rates?.length === 0 && (
+              <Notice>
+                No SkyNet rates were found for this route and weight.
+              </Notice>
+            )}
           </div>
         </Section>
       )}
@@ -295,11 +399,17 @@ export function InternationalTrackingPage() {
           <p>AWB: {tracking.data.order.awb}</p>
           <Notice>{tracking.data.message}</Notice>
           <ol className="wow-demo-timeline">
-            {tracking.data.events?.map((event: any) => (
-              <li key={event.stage}>
+            {tracking.data.events?.map((event: any, index: number) => (
+              <li key={event.stage ?? index}>
                 <strong>{event.title}</strong>
                 <p>{event.description}</p>
-                <time>{new Date(event.occurred_at).toLocaleString()}</time>
+                {event.occurred_at && (
+                  <time>
+                    {Number.isNaN(Date.parse(event.occurred_at))
+                      ? event.occurred_at
+                      : new Date(event.occurred_at).toLocaleString()}
+                  </time>
+                )}
               </li>
             ))}
           </ol>

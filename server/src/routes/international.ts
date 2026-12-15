@@ -7,6 +7,13 @@ import {
   clearanceFingerprint,
 } from "../services/internationalReadiness.js";
 import { m5cBookingFor } from "./m5cSeller.js";
+import {
+  skynetBookingFor,
+  skynetOrderLabel,
+  skynetOrderTracking,
+  reconcileSkynetBooking,
+} from "./skynetSeller.js";
+import { skynetConfigured } from "../services/skynetAccount.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
 import { m5cPdf } from "../services/m5c.js";
 import { m5cConfigured } from "../services/m5cAccounts.js";
@@ -130,24 +137,30 @@ internationalRouter.get(
     res.json({
       carriers: await Promise.all(
         (await assignedInternationalCarriers(req.userId!))
-          .filter((id) => id !== "m5c" || !res.locals.isDemo)
+          .filter((id) => !["m5c", "skynet"].includes(id) || !res.locals.isDemo)
           .map(async (id) => ({
             id,
             name:
-              id === "m5c"
-                ? "M5C International"
-                : id === "dhl"
-                  ? "DHL Express"
-                  : id === "fedex"
-                    ? "FedEx"
-                    : "Aramex",
+              id === "skynet"
+                ? "SkyNet Worldwide Express"
+                : id === "m5c"
+                  ? "M5C International"
+                  : id === "dhl"
+                    ? "DHL Express"
+                    : id === "fedex"
+                      ? "FedEx"
+                      : "Aramex",
             bookingAvailable:
-              id === "m5c"
+              id === "skynet"
                 ? !res.locals.isDemo &&
                   process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
-                  (await m5cConfigured())
-                : demoEnabled(),
-            mode: id === "m5c" ? "live" : "demo",
+                  (await skynetConfigured())
+                : id === "m5c"
+                  ? !res.locals.isDemo &&
+                    process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
+                    (await m5cConfigured())
+                  : demoEnabled(),
+            mode: ["m5c", "skynet"].includes(id) ? "live" : "demo",
           })),
       ),
     });
@@ -329,7 +342,7 @@ internationalRouter.post(
       );
       // Changing evidence revokes an existing approval until the next review.
       await tx.execute(
-        sql`UPDATE wowshipping_international_profiles SET status='draft',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section='kyc' AND ${["pan", "identity", "aadhaarFront", "aadhaarBack", "signature", "iec", "adCode"].includes(req.body.kind)}`,
+        sql`UPDATE wowshipping_international_profiles SET status='draft',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section='kyc' AND ${["pan", "identity", "aadhaarFront", "aadhaarBack", "signature", "iec", "adCode", "addressProof", "businessRegistration", "authorisation", "gstCertificate"].includes(req.body.kind)}`,
       );
     });
     await internationalAudit(req.actorId!, req.userId!, "upload-document", id);
@@ -434,6 +447,20 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!row) throw new AppError(404, "Order not found");
+    if (row.carrier === "skynet") {
+      if (kind !== "label")
+        throw new AppError(
+          409,
+          "Use your export documents for the customs invoice and packing list",
+        );
+      const pdf = await skynetOrderLabel(req.userId!, row.id);
+      res.set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'attachment; filename="SkyNet-label.pdf"',
+      });
+      res.send(pdf);
+      return;
+    }
     if (row.carrier === "m5c" && row.awb) {
       if (kind !== "label")
         throw new AppError(
@@ -560,10 +587,10 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!order) throw new AppError(404, "Order not found");
-    if (order.carrier === "m5c")
+    if (["m5c", "skynet"].includes(order.carrier))
       throw new AppError(
         409,
-        "M5C has no quote endpoint. Use the live M5C booking section.",
+        "Use this courier’s live booking section for service selection and quotes.",
       );
     if (
       !(await assignedInternationalCarriers(req.userId!)).includes(
@@ -608,8 +635,8 @@ internationalRouter.post(
         )) as any
       ).rows[0];
       if (!order) throw new AppError(404, "Order not found");
-      if (order.carrier === "m5c")
-        throw new AppError(409, "Use the live M5C booking section");
+      if (["m5c", "skynet"].includes(order.carrier))
+        throw new AppError(409, "Use the live courier booking section");
       if (order.demo_booking) return order;
       if (order.status !== "ready")
         throw new AppError(
@@ -716,7 +743,7 @@ internationalRouter.post(
     );
     const assigned = await assignedInternationalCarriers(req.userId!);
     const quotes = assigned
-      .filter((carrier) => carrier !== "m5c")
+      .filter((carrier) => !["m5c", "skynet"].includes(carrier))
       .map((carrier) =>
         demoQuote(carrier, {
           weight,
@@ -747,6 +774,19 @@ internationalRouter.get(
         404,
         "No international shipment with this AWB was found in your account",
       );
+    if (order.carrier === "skynet") {
+      const result = await skynetOrderTracking(req.userId!, order.id);
+      res.json({
+        order: { ...order, status: result.status },
+        events: result.events,
+        mode: "live",
+        canAdvance: false,
+        message: result.available
+          ? "Live tracking from SkyNet"
+          : "SkyNet has not returned tracking scans yet.",
+      });
+      return;
+    }
     if (order.carrier === "m5c") {
       const booking = await m5cBookingFor(req.userId!, order.id);
       const { client } = await m5cAccount(booking.accountCode);
@@ -898,6 +938,11 @@ export function createInternationalAdminRouter(demo = false) {
       );
       let snapshot: any = null;
       let pickupSnapshot: any = null;
+      if (order.carrier === "skynet" && order.awb) {
+        const booking = await skynetBookingFor(order.user_id, order.id);
+        snapshot = booking.exporterSnapshot || null;
+        pickupSnapshot = booking.pickupSnapshot || null;
+      }
       if (order.carrier === "m5c" && order.awb) {
         const booking = await m5cBookingFor(order.user_id, order.id);
         snapshot = booking.exporterSnapshot || null;
@@ -934,6 +979,15 @@ export function createInternationalAdminRouter(demo = false) {
       });
     }),
   );
+  if (!demo)
+    adminInternationalRouter.post(
+      "/orders/:id/reconcile-skynet",
+      asyncHandler(async (req, res) => {
+        res.json(
+          await reconcileSkynetBooking(uuid(req.params.id), req.actorId!),
+        );
+      }),
+    );
   if (!demo)
     adminInternationalRouter.put(
       "/orders/:id/clearance",

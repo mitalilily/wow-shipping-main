@@ -99,7 +99,7 @@ export async function requireClearanceReview(
   )
     throw new AppError(
       409,
-      "Admin must approve this shipment’s current customs document pack and M5C handling before booking",
+      "Admin must approve this shipment’s current customs document pack and carrier handling before booking",
     );
   return state;
 }

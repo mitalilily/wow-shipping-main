@@ -5,6 +5,7 @@ import type { AxiosInstance } from "axios";
 import { api } from "@/lib/api";
 
 const names: Record<string, string> = {
+  skynet: "SkyNet Worldwide Express",
   m5c: "M5C International",
   aramex: "Aramex",
   dhl: "DHL Express",
@@ -392,7 +393,7 @@ export default function InternationalManagementPage({
                 .filter((o: any) => !seller || o.user_id === seller)
                 .map((o: any) => (
                   <tr key={o.id}>
-                    <td><button type="button" className="wow-text-button" onClick={()=>setOrderReview(o.id)}>{o.reference} · Review details</button></td>
+                    <td><button type="button" className="wow-text-button" onClick={()=>setOrderReview(o.id)}>{o.reference} Â· Review details</button></td>
                     <td>
                       {overview.data.sellers.find(
                         (s: any) => s.id === o.user_id,

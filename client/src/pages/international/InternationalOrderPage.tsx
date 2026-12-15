@@ -4,6 +4,7 @@ import {
   ShipmentCompliance,
 } from "./ShipmentCompliance";
 import { M5cBooking } from "./M5cBooking";
+import { SkynetBooking } from "./SkynetBooking";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -712,6 +713,7 @@ export function InternationalOrderPage() {
                 clearance={saved.data?.clearance}
               />
             )}
+            {form.carrier === "skynet" && <SkynetBooking form={form} setForm={setForm} id={id} booked={!!saved.data?.awb} pending={saved.data?.status === "booking_pending"} clearance={saved.data?.clearance} />}
             <div className="wow-sticky-actions">
               <Link className="wow-secondary" to="/international/orders">
                 Back to Orders
@@ -738,7 +740,7 @@ export function InternationalOrderPage() {
                     className="wow-secondary"
                     type="button"
                     disabled={
-                      form.carrier === "m5c" || save.isPending || ship.isPending
+                      ["m5c", "skynet"].includes(form.carrier) || save.isPending || ship.isPending
                     }
                     onClick={reviewShipment}
                   >

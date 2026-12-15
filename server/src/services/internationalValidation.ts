@@ -6,6 +6,7 @@ export const INTERNATIONAL_CARRIERS = [
   "dhl",
   "fedex",
   "m5c",
+  "skynet",
 ] as const;
 export type InternationalCarrier = (typeof INTERNATIONAL_CARRIERS)[number];
 export const PROFILE_FIELDS: Record<string, string[]> = {
@@ -237,6 +238,64 @@ export function validateInternationalOrder(value: any, complete = true) {
     throw new AppError(400, "Invalid goods type");
 
   internationalExtras(value, data, complete);
+  if (data.carrier === "skynet") {
+    const source = value.skynet || {};
+    if (typeof source !== "object" || Array.isArray(source))
+      throw new AppError(400, "Invalid SkyNet shipment settings");
+    data.skynet = {};
+    for (const field of [
+      "originCode",
+      "trackingNo",
+      "termsOfTrade",
+      "rateId",
+    ]) {
+      if (source[field] === undefined) continue;
+      if (typeof source[field] !== "string" || source[field].length > 100)
+        throw new AppError(400, `Invalid SkyNet ${field}`);
+      data.skynet[field] = source[field].trim();
+    }
+    for (const field of ["invoiceTypeId", "documentValue"])
+      if (source[field] !== undefined && source[field] !== "")
+        data.skynet[field] = positiveNumber(source[field], field, 0, 10000000);
+    if (
+      data.skynet.invoiceTypeId !== undefined &&
+      !Number.isInteger(data.skynet.invoiceTypeId)
+    )
+      throw new AppError(400, "SkyNet invoice type ID must be a whole number");
+    for (let i = 0; i < data.products.length; i++)
+      if (
+        value.products[i].unitWeight !== undefined &&
+        value.products[i].unitWeight !== ""
+      )
+        data.products[i].unitWeight = positiveNumber(
+          value.products[i].unitWeight,
+          "unit weight",
+          0.000001,
+          1000,
+        );
+    if (
+      complete &&
+      (!data.serviceCode ||
+        data.serviceCode.length > 100 ||
+        !data.skynet.rateId ||
+        !/^[A-Za-z0-9_-]{2,20}$/.test(data.skynet.originCode || "") ||
+        !/^[A-Za-z0-9]{1,40}$/.test(data.skynet.trackingNo || "") ||
+        !["DDU", "DDP"].includes(data.skynet.termsOfTrade))
+    )
+      throw new AppError(
+        400,
+        "Complete SkyNet service, allocated tracking number, origin code and delivery terms",
+      );
+    if (complete) {
+      if (!data.address2 || !data.invoiceNumber || !data.invoiceDate) throw new AppError(400, "SkyNet requires recipient address line 2 and invoice/reference number and date");
+      if (data.shipmentType === "documents") {
+        if (data.skynet.documentValue === undefined) throw new AppError(400, "Enter the SkyNet document declaration value, including explicit zero if permitted");
+      } else {
+        if (!data.skynet.invoiceTypeId) throw new AppError(400, "Enter the invoice type ID confirmed by SkyNet");
+        if (data.products.some((p: any) => p.unitWeight === undefined || p.igstPaid === undefined || !Number.isInteger(p.quantity))) throw new AppError(400, "SkyNet needs unit weight, whole-number quantity and explicit IGST amount for each invoice line");
+      }
+    }
+  }
   if (!complete) return data;
   for (const field of [
     "pickupAddressId",
@@ -310,6 +369,7 @@ export function validateInternationalOrder(value: any, complete = true) {
           "Enter IGST paid and cess for each CSB-V product, including explicit zero where applicable",
         );
       return {
+        ...(p.unitWeight !== undefined ? { unitWeight: p.unitWeight } : {}),
         ...(p.igstPaid !== undefined ? { igstPaid: p.igstPaid } : {}),
         ...(p.cess !== undefined ? { cess: p.cess } : {}),
         name: p.name.slice(0, 500),
