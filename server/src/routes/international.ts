@@ -1,6 +1,14 @@
+import { couriers } from "../db/schema.js";
+import {
+  internationalPricingCatalog,
+  listManualInternationalRates,
+  saveManualInternationalRate,
+} from "../services/internationalManualRates.js";
 import {
   internationalOrderPricing,
+  internationalPlanMarkup,
   internationalMarkup,
+  INTERNATIONAL_PRICING_PROVIDERS,
   setInternationalMarkup,
 } from "../services/internationalPricing.js";
 import {
@@ -157,36 +165,60 @@ internationalRouter.get(
             (id) =>
               !["m5c", "skynet", "shipmozo"].includes(id) || !res.locals.isDemo,
           )
-          .map(async (id) => ({
-            id,
-            name:
-              id === "shipmozo"
-                ? "Shipmozo International"
-                : id === "skynet"
-                  ? "SkyNet Worldwide Express"
-                  : id === "m5c"
-                    ? "M5C International"
-                    : id === "dhl"
-                      ? "DHL Express"
-                      : id === "fedex"
-                        ? "FedEx"
-                        : "Aramex",
-            bookingAvailable:
-              id === "shipmozo"
-                ? !res.locals.isDemo &&
-                  process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
-                  (await shipmozoConfigured())
-                : id === "skynet"
+          .map(async (id) => {
+            let pricingConfigured = !!res.locals.isDemo;
+            if (["shipmozo", "skynet", "m5c"].includes(id)) {
+              try {
+                const policy = await internationalMarkup(id, req.userId!);
+                pricingConfigured = true;
+                if (id === "m5c") {
+                  const { account } = await m5cAccount();
+                  pricingConfigured = !!(
+                    await rows(
+                      sql`SELECT r.id FROM wowshipping_international_manual_rates r JOIN couriers c ON c.id=r.courier_id WHERE r.plan_slug=${policy.plan} AND c.service_provider='m5c' AND c.is_enabled=true AND c.meta_data->>'accountCode'=${account.accountCode} LIMIT 1`,
+                    )
+                  ).length;
+                }
+              } catch (error) {
+                if (![409, 503].includes((error as any).status)) throw error;
+                pricingConfigured = false;
+              }
+            }
+            return {
+              id,
+              pricingConfigured,
+              name:
+                id === "shipmozo"
+                  ? "Shipmozo International"
+                  : id === "skynet"
+                    ? "SkyNet Worldwide Express"
+                    : id === "m5c"
+                      ? "M5C International"
+                      : id === "dhl"
+                        ? "DHL Express"
+                        : id === "fedex"
+                          ? "FedEx"
+                          : "Aramex",
+              bookingAvailable:
+                pricingConfigured &&
+                (id === "shipmozo"
                   ? !res.locals.isDemo &&
                     process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
-                    (await skynetConfigured())
-                  : id === "m5c"
+                    (await shipmozoConfigured())
+                  : id === "skynet"
                     ? !res.locals.isDemo &&
                       process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
-                      (await m5cConfigured())
-                    : demoEnabled(),
-            mode: ["m5c", "skynet", "shipmozo"].includes(id) ? "live" : "demo",
-          })),
+                      (await skynetConfigured())
+                    : id === "m5c"
+                      ? !res.locals.isDemo &&
+                        process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
+                        (await m5cConfigured())
+                      : demoEnabled()),
+              mode: ["m5c", "skynet", "shipmozo"].includes(id)
+                ? "live"
+                : "demo",
+            };
+          }),
       ),
     });
   }),
@@ -926,21 +958,70 @@ export function createInternationalAdminRouter(demo = false) {
     });
   } else adminInternationalRouter.use(requireSuperadminAuth);
   if (!demo) {
+    adminInternationalRouter.post(
+      "/pricing/manual",
+      asyncHandler(async (req, res) => {
+        const result = await saveManualInternationalRate(
+          req.body.plan,
+          req.body,
+        );
+        await internationalAudit(
+          req.actorId!,
+          req.actorId!,
+          "international-manual-rate-updated",
+          `${req.body.plan}:${req.body.courierId}`,
+        );
+        res.json(result);
+      }),
+    );
+    adminInternationalRouter.delete(
+      "/pricing/manual/:id",
+      asyncHandler(async (req, res) => {
+        const result = await rows(
+          sql`DELETE FROM wowshipping_international_manual_rates WHERE id=${uuid(req.params.id)}::uuid RETURNING id`,
+        );
+        if (!result.length) throw new AppError(404, "Manual rate not found");
+        await internationalAudit(
+          req.actorId!,
+          req.actorId!,
+          "international-manual-rate-deleted",
+          req.params.id,
+        );
+        res.json({ deleted: true });
+      }),
+    );
     adminInternationalRouter.get(
       "/pricing",
-      asyncHandler(async (_req, res) => {
+      asyncHandler(async (req, res) => {
+        const plan = String(req.query.plan || "");
+        if (!/^[a-z0-9-]{1,64}$/.test(plan))
+          throw new AppError(400, "Select a pricing plan");
+        const selected = (
+          await rows(
+            sql`SELECT slug,name,is_active FROM plans WHERE slug=${plan}`,
+          )
+        )[0];
+        if (!selected) throw new AppError(404, "Pricing plan not found");
         res.setHeader("Cache-Control", "no-store");
         const providers = await Promise.all(
-          ["shipmozo", "skynet"].map(async (carrier) => {
+          INTERNATIONAL_PRICING_PROVIDERS.map(async (carrier) => {
             try {
-              return { carrier, ...(await internationalMarkup(carrier)) };
+              return {
+                carrier,
+                ...(await internationalPlanMarkup(carrier, plan)),
+              };
             } catch (error) {
               if ((error as any).status !== 409) throw error;
-              return { carrier, percent: null };
+              return { carrier, percent: null, plan };
             }
           }),
         );
-        res.json({ providers });
+        res.json({
+          providers,
+          plan: selected,
+          couriers: await internationalPricingCatalog(),
+          manualRates: await listManualInternationalRates(plan),
+        });
       }),
     );
     adminInternationalRouter.put(
@@ -949,6 +1030,7 @@ export function createInternationalAdminRouter(demo = false) {
         const policy = await setInternationalMarkup(
           req.params.carrier,
           req.body.percent,
+          req.body.plan,
         );
         await internationalAudit(
           req.actorId!,
@@ -1240,6 +1322,11 @@ export function createInternationalAdminRouter(demo = false) {
   adminInternationalRouter.post(
     "/sellers/:id/rates",
     asyncHandler(async (req, res) => {
+      if (!demo)
+        throw new AppError(
+          410,
+          "International pricing is managed by plan under Rate Card > International Pricing.",
+        );
       const seller = uuid(req.params.id);
       const v = req.body;
       if (

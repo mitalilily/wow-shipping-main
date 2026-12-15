@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth, requireSuperadminAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import {
+  addManualPostcode,
   globalPostcodeCountries,
   searchGlobalPostcodes,
 } from "../services/globalPostcodes.js";
@@ -32,3 +33,11 @@ export const adminGlobalPostcodesRouter = directoryRouter(
   requireSuperadminAuth,
 );
 export const sellerGlobalPostcodesRouter = directoryRouter(requireAuth);
+
+adminGlobalPostcodesRouter.post(
+  "/",
+  asyncHandler(async (req, res) => {
+    const result = await addManualPostcode(req.body, req.actorId!);
+    res.status(result.created ? 201 : 200).json(result);
+  }),
+);

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { platformSettings, wallets } from "../db/schema.js";
+import { platformSettings, wallets, plans } from "../db/schema.js";
 import { AppError } from "../utils/AppError.js";
 import { openInternational } from "./international.js";
 import {
@@ -9,9 +9,10 @@ import {
   TransactionType,
 } from "./wallet.js";
 
-export const INTERNATIONAL_PRICING_VERSION = 1;
+export const INTERNATIONAL_PRICING_VERSION = 2;
 export type InternationalPrice = {
-  version: 1;
+  version: 2;
+  plan: string;
   currency: "INR";
   providerCostMinor: number;
   markupMinor: number;
@@ -27,7 +28,7 @@ export function internationalPrice(
   currency = "INR",
 ): InternationalPrice {
   validateMarkup(policy.percent);
-  if (!policy.id)
+  if (!policy.id || !policy.plan)
     throw new AppError(409, "Configure international pricing before quoting.");
   const text = String(value ?? "").trim();
   if (currency !== "INR" || !/^\d+(?:\.\d{1,6})?$/.test(text))
@@ -48,7 +49,8 @@ export function internationalPrice(
   const markup =
     (minor * BigInt(Math.round(policy.percent * 100)) + 5000n) / 10000n;
   return {
-    version: 1,
+    version: 2,
+    plan: policy.plan,
     currency: "INR",
     providerCostMinor: Number(minor),
     markupMinor: Number(markup),
@@ -66,9 +68,11 @@ export function assertAcceptedPrice(
   if (
     !price ||
     price.policyId !== policy.id ||
+    price.plan !== policy.plan ||
     price.markupPercent !== policy.percent ||
     price.version !== INTERNATIONAL_PRICING_VERSION ||
     internationalPrice(price.providerCostMinor / 100, {
+      plan: price.plan,
       percent: price.markupPercent,
       id: price.policyId,
     }).sellingTotalMinor !== price.sellingTotalMinor
@@ -112,7 +116,7 @@ export function sellerSkynetRate(rate: any, price: InternationalPrice) {
   };
 }
 
-export type MarkupPolicy = { id: string; percent: number };
+export type MarkupPolicy = { id: string; percent: number; plan: string };
 export function validateMarkup(percent: unknown): asserts percent is number {
   if (
     typeof percent !== "number" ||
@@ -126,37 +130,80 @@ export function validateMarkup(percent: unknown): asserts percent is number {
       "Enter a markup percentage from 0 to 1000 with at most two decimals.",
     );
 }
-export async function internationalMarkup(
+export const INTERNATIONAL_PRICING_PROVIDERS = ["shipmozo", "skynet", "m5c"];
+export const markupKey = (carrier: string, plan: string) =>
+  `international.markup.plan:${plan}:${carrier}`;
+export async function internationalPlanMarkup(
   carrier: string,
+  plan: string,
+  database: any = db,
+  lock = false,
 ): Promise<MarkupPolicy> {
-  const row = await db.query.platformSettings.findFirst({
-    where: eq(platformSettings.key, `international.markup.${carrier}`),
-  });
-  const policy = row?.value as MarkupPolicy | undefined;
-  if (!policy?.id)
+  const planRow = (
+    await database.execute(
+      sql`SELECT slug,is_active FROM plans WHERE slug=${plan} ${lock ? sql`FOR SHARE` : sql``}`,
+    )
+  ).rows[0];
+  if (!planRow?.is_active)
     throw new AppError(
       409,
-      "International selling prices are not configured. Ask your account manager to configure pricing.",
+      "The assigned pricing plan is unavailable. Contact your account manager.",
+    );
+  const row = (
+    await database.execute(
+      sql`SELECT value FROM platform_settings WHERE key=${markupKey(carrier, plan)} ${lock ? sql`FOR SHARE` : sql``}`,
+    )
+  ).rows[0];
+  const policy = row?.value as MarkupPolicy | undefined;
+  if (!policy?.id || policy.plan !== plan)
+    throw new AppError(
+      409,
+      "International prices are not configured for your assigned plan. Contact your account manager.",
     );
   validateMarkup(policy.percent);
   return policy;
 }
+export async function internationalMarkup(
+  carrier: string,
+  userId: string,
+  database: any = db,
+  lock = false,
+) {
+  const seller = (
+    await database.execute(
+      sql`SELECT coalesce(plan,'basic') AS plan FROM users WHERE id=${userId}::uuid ${lock ? sql`FOR SHARE` : sql``}`,
+    )
+  ).rows[0];
+  if (!seller) throw new AppError(404, "Seller not found");
+  return internationalPlanMarkup(carrier, String(seller.plan), database, lock);
+}
 export async function setInternationalMarkup(
   carrier: string,
   percent: unknown,
+  plan: string,
 ) {
-  if (!["shipmozo", "skynet"].includes(carrier))
-    throw new AppError(400, "Unsupported live quote provider");
+  if (!INTERNATIONAL_PRICING_PROVIDERS.includes(carrier))
+    throw new AppError(400, "Unsupported international provider");
+  if (typeof plan !== "string" || !/^[a-z0-9-]{1,64}$/.test(plan))
+    throw new AppError(400, "Select a pricing plan");
   validateMarkup(percent);
-  const key = `international.markup.${carrier}`;
-  const policy = { id: randomUUID(), percent };
-  await db
-    .insert(platformSettings)
-    .values({ key, value: policy })
-    .onConflictDoUpdate({
-      target: platformSettings.key,
-      set: { value: policy, updatedAt: new Date() },
-    });
+  const policy = { id: randomUUID(), percent, plan };
+  await db.transaction(async (tx) => {
+    const active = (
+      await tx.execute(
+        sql`SELECT id FROM plans WHERE slug=${plan} AND is_active=true FOR SHARE`,
+      )
+    ).rows[0];
+    if (!active) throw new AppError(400, "Select an active pricing plan");
+    const key = markupKey(carrier, plan);
+    await tx
+      .insert(platformSettings)
+      .values({ key, value: policy })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: { value: policy, updatedAt: new Date() },
+      });
+  });
   return policy;
 }
 
@@ -171,15 +218,10 @@ export async function reserveInternationalCharge(
     price: InternationalPrice;
   },
 ) {
-  const policyRow = (
-    await tx.execute(
-      sql`SELECT value FROM platform_settings WHERE key=${`international.markup.${input.carrier}`} FOR SHARE`,
-    )
-  ).rows[0];
   assertAcceptedPrice(
     input.price,
     input.price.sellingTotalMinor / 100,
-    (policyRow?.value || {}) as MarkupPolicy,
+    await internationalMarkup(input.carrier, input.userId, tx, true),
   );
   const wallet = await tx.query.wallets.findFirst({
     where: eq(wallets.userId, input.userId),
@@ -192,9 +234,9 @@ export async function reserveInternationalCharge(
   // This is committed together with the existing single-submission booking journal.
   // A timeout keeps the debit pending for reconciliation, never an automatic retry/refund.
   await tx.execute(sql`INSERT INTO wowshipping_international_charges
-    (order_id,user_id,carrier,quote_id,provider_cost,selling_price,markup_percent,status)
+    (order_id,user_id,carrier,quote_id,provider_cost,selling_price,markup_percent,status,plan_slug)
     VALUES(${input.orderId}::uuid,${input.userId}::uuid,${input.carrier},${input.quoteId},
-      ${input.price.providerCostMinor / 100},${input.price.sellingTotalMinor / 100},${input.price.markupPercent},'reserved')`);
+      ${input.price.providerCostMinor / 100},${input.price.sellingTotalMinor / 100},${input.price.markupPercent},'reserved',${input.price.plan})`);
   await createWalletTransactionInTransaction(tx, {
     walletId: wallet.id,
     amount: input.price.sellingTotalMinor / 100,
@@ -225,7 +267,7 @@ export async function internationalOrderPricing(
 ) {
   const charge = (
     await db.execute(
-      sql`SELECT provider_cost,selling_price,markup_percent,status,quote_id FROM wowshipping_international_charges WHERE order_id=${orderId}::uuid`,
+      sql`SELECT provider_cost,selling_price,markup_percent,status,quote_id,plan_slug FROM wowshipping_international_charges WHERE order_id=${orderId}::uuid`,
     )
   ).rows[0];
   if (charge) return { accepted: charge };

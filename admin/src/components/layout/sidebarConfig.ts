@@ -75,6 +75,7 @@ export const sidebarConfig: SidebarEntry[] = [
       item("Serviceability / PIN Codes", "/serviceability", MapPin),
       item("B2C Pricing", "/pricing/b2c", CreditCard),
       item("B2B Pricing", "/pricing/b2b", CreditCard),
+      item("International Pricing", "/pricing/international", CreditCard),
     ],
   },
   {

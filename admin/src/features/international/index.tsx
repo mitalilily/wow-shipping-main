@@ -1,4 +1,3 @@
-import { LivePricingSettings } from "./LivePricingSettings";
 import { ShipmentReview, ReviewValues } from "./ShipmentReview";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -126,7 +125,6 @@ export default function InternationalManagementPage({
           {sample.error && <p role="alert">{message(sample.error)}</p>}
         </div>
       )}
-      {!basePath.startsWith("/demo") && <LivePricingSettings />}
       <section className="wow-section">
         <label className="wow-field">
           <span>Seller</span>
@@ -274,107 +272,109 @@ export default function InternationalManagementPage({
             </div>
             {!detail.data.documents.length && <p>No documents uploaded.</p>}
           </section>
-          <section className="wow-section">
-            <h2>International Rate Card</h2>
-            <p className="wow-description">
-              Enter your agreed freight rates in INR. No sample rates are
-              preloaded.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                saveRate.mutate();
-              }}
-            >
-              <div className="wow-field-grid">
-                <label className="wow-field">
-                  <span>Courier</span>
-                  <select
-                    value={rate.carrier}
-                    onChange={(e) =>
-                      setRate({ ...rate, carrier: e.target.value })
-                    }
-                  >
-                    {Object.entries(names).map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {[
-                  ["country", "Destination ISO Country Code"],
-                  ["service", "Service Name"],
-                  ["baseWeight", "Base Weight (kg)"],
-                  ["basePrice", "Base Freight (INR)"],
-                  ["stepWeight", "Weight Increment (kg)"],
-                  ["stepPrice", "Additional Freight per Increment (INR)"],
-                  ["maxWeight", "Maximum Weight (kg)"],
-                  ["transitDays", "Transit Time"],
-                ].map(([key, label]) => (
-                  <label className="wow-field" key={key}>
-                    <span>{label}</span>
-                    <input
-                      value={rate[key as keyof typeof rate]}
-                      required={key !== "transitDays"}
-                      type={
-                        ["country", "service", "transitDays"].includes(key)
-                          ? "text"
-                          : "number"
-                      }
-                      step="any"
-                      min="0"
-                      maxLength={100}
+          {basePath.startsWith("/demo") && (
+            <section className="wow-section">
+              <h2>International Rate Card</h2>
+              <p className="wow-description">
+                Enter your agreed freight rates in INR. No sample rates are
+                preloaded.
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveRate.mutate();
+                }}
+              >
+                <div className="wow-field-grid">
+                  <label className="wow-field">
+                    <span>Courier</span>
+                    <select
+                      value={rate.carrier}
                       onChange={(e) =>
-                        setRate({
-                          ...rate,
-                          [key]:
-                            key === "country"
-                              ? e.target.value.toUpperCase()
-                              : e.target.value,
-                        })
+                        setRate({ ...rate, carrier: e.target.value })
                       }
-                    />
+                    >
+                      {Object.entries(names).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
                   </label>
-                ))}
-              </div>
-              <div className="wow-form-actions" style={{ marginTop: 20 }}>
-                <button className="wow-primary" disabled={saveRate.isPending}>
-                  Save Rate
-                </button>
-              </div>
-            </form>
-            <div className="wow-table-scroll">
-              <table className="wow-table">
-                <thead>
-                  <tr>
-                    <th>Courier</th>
-                    <th>Country</th>
-                    <th>Service</th>
-                    <th>Base</th>
-                    <th>Increment</th>
-                    <th>Max Weight</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.data.rates.map((r: any) => (
-                    <tr key={r.id}>
-                      <td>{names[r.carrier]}</td>
-                      <td>{r.country}</td>
-                      <td>{r.service}</td>
-                      <td>
-                        ₹{r.base_price} / {r.base_weight} kg
-                      </td>
-                      <td>
-                        ₹{r.step_price} / {r.step_weight} kg
-                      </td>
-                      <td>{r.max_weight} kg</td>
-                    </tr>
+                  {[
+                    ["country", "Destination ISO Country Code"],
+                    ["service", "Service Name"],
+                    ["baseWeight", "Base Weight (kg)"],
+                    ["basePrice", "Base Freight (INR)"],
+                    ["stepWeight", "Weight Increment (kg)"],
+                    ["stepPrice", "Additional Freight per Increment (INR)"],
+                    ["maxWeight", "Maximum Weight (kg)"],
+                    ["transitDays", "Transit Time"],
+                  ].map(([key, label]) => (
+                    <label className="wow-field" key={key}>
+                      <span>{label}</span>
+                      <input
+                        value={rate[key as keyof typeof rate]}
+                        required={key !== "transitDays"}
+                        type={
+                          ["country", "service", "transitDays"].includes(key)
+                            ? "text"
+                            : "number"
+                        }
+                        step="any"
+                        min="0"
+                        maxLength={100}
+                        onChange={(e) =>
+                          setRate({
+                            ...rate,
+                            [key]:
+                              key === "country"
+                                ? e.target.value.toUpperCase()
+                                : e.target.value,
+                          })
+                        }
+                      />
+                    </label>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                </div>
+                <div className="wow-form-actions" style={{ marginTop: 20 }}>
+                  <button className="wow-primary" disabled={saveRate.isPending}>
+                    Save Rate
+                  </button>
+                </div>
+              </form>
+              <div className="wow-table-scroll">
+                <table className="wow-table">
+                  <thead>
+                    <tr>
+                      <th>Courier</th>
+                      <th>Country</th>
+                      <th>Service</th>
+                      <th>Base</th>
+                      <th>Increment</th>
+                      <th>Max Weight</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.data.rates.map((r: any) => (
+                      <tr key={r.id}>
+                        <td>{names[r.carrier]}</td>
+                        <td>{r.country}</td>
+                        <td>{r.service}</td>
+                        <td>
+                          ₹{r.base_price} / {r.base_weight} kg
+                        </td>
+                        <td>
+                          ₹{r.step_price} / {r.step_weight} kg
+                        </td>
+                        <td>{r.max_weight} kg</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </>
       )}
       {orderReview && (

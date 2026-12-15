@@ -1,3 +1,13 @@
+import { randomUUID } from "node:crypto";
+import {
+  assertAcceptedPrice,
+  reserveInternationalCharge,
+  confirmInternationalCharge,
+} from "../services/internationalPricing.js";
+import {
+  manualInternationalQuote,
+  manualQuoteFingerprint,
+} from "../services/internationalManualRates.js";
 import { requireClearanceReview } from "../services/internationalReadiness.js";
 import { requireLiveCourierBooking } from "../services/liveBookingGate.js";
 import { cachedInternationalPdf } from "../services/internationalDocumentStorage.js";
@@ -104,15 +114,115 @@ export async function m5cBookingFor(user: string, id: string) {
     throw new AppError(409, "No confirmed M5C booking");
   return JSON.parse(openInternational((row.value as any).encrypted, key));
 }
-export async function m5cOrderLabel(user: string,id: string) {
-  const booking=await m5cBookingFor(user,id);
-  return cachedInternationalPdf(user,id,"m5c-label",JSON.stringify(booking.result),async()=>m5cPdf(booking.result.shipmentDetails[0].PDF));
+export async function m5cOrderLabel(user: string, id: string) {
+  const booking = await m5cBookingFor(user, id);
+  return cachedInternationalPdf(
+    user,
+    id,
+    "m5c-label",
+    JSON.stringify(booking.result),
+    async () => m5cPdf(booking.result.shipmentDetails[0].PDF),
+  );
 }
 m5cSellerRouter.get(
   "/services",
-  asyncHandler(async (_req, res) => {
-    const { client } = await m5cAccount();
-    res.json({ services: await client.call("services") });
+  asyncHandler(async (req, res) => {
+    let packages: any;
+    try {
+      packages = JSON.parse(String(req.query.packages || "[]"));
+    } catch {
+      throw new AppError(400, "Enter valid packages");
+    }
+    const data = {
+      country: String(req.query.country || ""),
+      shipmentType: String(req.query.shipmentType || ""),
+      packages: Array.isArray(packages)
+        ? packages.map((p: any) => ({
+            weight: Number(p?.weight),
+            length: Number(p?.length),
+            breadth: Number(p?.breadth),
+            height: Number(p?.height),
+          }))
+        : [],
+    };
+    const { client, account } = await m5cAccount();
+    const services: any[] = [];
+    for (const service of await client.call("services")) {
+      try {
+        await manualInternationalQuote(
+          req.userId!,
+          { ...data, serviceCode: service.code },
+          account.accountCode,
+        );
+        services.push(service);
+      } catch (error) {
+        if (![400, 409].includes((error as any).status)) throw error;
+      }
+    }
+    res.json({ services });
+  }),
+);
+m5cSellerRouter.post(
+  "/orders/:id/quote",
+  asyncHandler(async (req, res) => {
+    const order = await orderFor(req.userId!, req.params.id);
+    if (!["draft", "ready"].includes(order.status))
+      throw new AppError(409, "Shipment was already submitted");
+    const data = validateInternationalOrder(
+      JSON.parse(
+        openInternational(
+          order.encrypted_data,
+          `${req.userId}:order:${order.id}`,
+        ),
+      ),
+      true,
+    );
+    if (
+      JSON.stringify(
+        validateInternationalOrder(req.body.expectedData, true),
+      ) !== JSON.stringify(data)
+    )
+      throw new AppError(409, "Save the current shipment before quoting");
+    const pickup = await db.query.pickupAddresses.findFirst({
+      where: eq(pickupAddresses.id, data.pickupAddressId),
+    });
+    if (!pickup?.isActive || pickup.userId !== req.userId)
+      throw new AppError(400, "Select an active pickup address");
+    const { account } = await m5cAccount();
+    const calculated = await manualInternationalQuote(
+      req.userId!,
+      data,
+      account.accountCode,
+    );
+    const quote = {
+      id: randomUUID(),
+      expiresAt: Date.now() + 15 * 60 * 1000,
+      fingerprint: manualQuoteFingerprint(data, pickup, account),
+      ...calculated,
+    };
+    const key = `m5c.quote.${order.id}`;
+    await db
+      .insert(platformSettings)
+      .values({
+        key,
+        value: { encrypted: sealInternational(JSON.stringify(quote), key) },
+      })
+      .onConflictDoUpdate({
+        target: platformSettings.key,
+        set: {
+          value: { encrypted: sealInternational(JSON.stringify(quote), key) },
+          updatedAt: new Date(),
+        },
+      });
+    res.json({
+      quoteId: quote.id,
+      expiresAt: quote.expiresAt,
+      total: quote.price.sellingTotalMinor / 100,
+      currency: "INR",
+      chargeableWeight: quote.chargeableWeight,
+      message:
+        "Price from your assigned plan�s configured rate sheet. Courier acceptance and final adjustments require confirmation; this is not a live courier rate quote.",
+    });
   }),
 );
 m5cSellerRouter.post(
@@ -198,6 +308,41 @@ m5cSellerRouter.post(
     });
     if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
       throw new AppError(400, "Select your active pickup address");
+    const quoteKey = `m5c.quote.${order.id}`;
+    const savedQuote = await db.query.platformSettings.findFirst({
+      where: eq(platformSettings.key, quoteKey),
+    });
+    const quote = savedQuote
+      ? JSON.parse(
+          openInternational((savedQuote.value as any).encrypted, quoteKey),
+        )
+      : null;
+    if (
+      !quote ||
+      quote.id !== req.body.quoteId ||
+      !Number.isFinite(quote.expiresAt) ||
+      quote.expiresAt <= Date.now() ||
+      quote.fingerprint !== manualQuoteFingerprint(data, pickup, account)
+    )
+      throw new AppError(
+        409,
+        "Load a fresh price for the saved shipment before booking",
+      );
+    const current = await manualInternationalQuote(
+      req.userId!,
+      data,
+      account.accountCode,
+    );
+    const price = assertAcceptedPrice(quote.price, req.body.acceptedTotal, {
+      id: current.price.policyId,
+      percent: current.price.markupPercent,
+      plan: current.price.plan,
+    });
+    if (
+      current.revision !== quote.revision ||
+      current.price.sellingTotalMinor !== price.sellingTotalMinor
+    )
+      throw new AppError(409, "The rate sheet changed. Request a fresh price");
     const kyc = await profile(req.userId!);
     const shipment: any = {
       ReferenceNumber: order.reference,
@@ -345,6 +490,29 @@ m5cSellerRouter.post(
         );
       if (!["draft", "ready"].includes(String(locked.rows[0]?.status)))
         throw new AppError(409, "Order is no longer available for booking");
+      const lockedPrice = await manualInternationalQuote(
+        req.userId!,
+        data,
+        account.accountCode,
+        tx,
+        true,
+      );
+      if (
+        lockedPrice.revision !== quote.revision ||
+        lockedPrice.price.policyId !== price.policyId ||
+        lockedPrice.price.sellingTotalMinor !== price.sellingTotalMinor
+      )
+        throw new AppError(
+          409,
+          "Pricing changed during booking. Request a fresh price",
+        );
+      await reserveInternationalCharge(tx, {
+        orderId: order.id,
+        userId: req.userId!,
+        carrier: "m5c",
+        quoteId: quote.id,
+        price,
+      });
       await tx.insert(platformSettings).values({
         key,
         value: {
@@ -362,6 +530,7 @@ m5cSellerRouter.post(
     });
     const detail = result.shipmentDetails[0];
     await db.transaction(async (tx) => {
+      await confirmInternationalCharge(tx, order.id);
       await tx
         .update(platformSettings)
         .set({
@@ -369,6 +538,8 @@ m5cSellerRouter.post(
             state: "booked",
             encrypted: sealInternational(
               JSON.stringify({
+                pricing: price,
+                manualRate: { id: quote.rateId, revision: quote.revision },
                 accountCode: account.accountCode,
                 result,
                 exporterSnapshot: clearance.kyc,
@@ -394,16 +565,17 @@ m5cSellerRouter.post(
     );
     res.json({
       awb: detail.AwbNo,
-      providerAmount: detail.Amount,
+      sellingTotal: price.sellingTotalMinor / 100,
+      currency: "INR",
       message:
-        "Shipment booked with M5C. Charges are billed to the configured M5C account.",
+        "Shipment booked at the accepted shipping price. Final carrier adjustments may apply.",
     });
   }),
 );
 m5cSellerRouter.get(
   "/orders/:id/label",
   asyncHandler(async (req, res) => {
-    const pdf = await m5cOrderLabel(req.userId!,req.params.id);
+    const pdf = await m5cOrderLabel(req.userId!, req.params.id);
     res.set({
       "Content-Type": "application/pdf",
       "Content-Disposition": 'attachment; filename="M5C-label.pdf"',

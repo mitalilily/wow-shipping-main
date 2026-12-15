@@ -364,24 +364,27 @@ export function InternationalOrderPage() {
             </div>
           </div>
           <div className="wow-carrier-grid">
-            {carriers.data?.map((c: any) => (
-              <button
-                type="button"
-                className="wow-carrier-button"
-                key={c.id}
-                onClick={() => {
-                  update("carrier", c.id);
-                  setSelected(true);
-                }}
-              >
-                <CarrierLogo carrier={c.id} />
-                <span>Continue with {c.name}</span>
-              </button>
-            ))}
+            {carriers.data
+              ?.filter((c: any) => c.pricingConfigured !== false)
+              .map((c: any) => (
+                <button
+                  type="button"
+                  className="wow-carrier-button"
+                  key={c.id}
+                  onClick={() => {
+                    update("carrier", c.id);
+                    setSelected(true);
+                  }}
+                >
+                  <CarrierLogo carrier={c.id} />
+                  <span>Continue with {c.name}</span>
+                </button>
+              ))}
           </div>
-          {!carriers.data?.length && (
+          {!carriers.data?.filter((c: any) => c.pricingConfigured !== false)
+            .length && (
             <Notice>
-              No couriers have been assigned to this account.{" "}
+              No priced couriers are available on your assigned plan.{" "}
               <Link to="/support">Contact support</Link>
             </Notice>
           )}

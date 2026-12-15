@@ -121,7 +121,7 @@ shipmozoInternationalRouter.post(
       throw new AppError(404, "Pickup address not found");
     const { client, account } = await shipmozoAccount();
     const destination = await shipmozoDestination(client, data);
-    const policy = await internationalMarkup("shipmozo");
+    const policy = await internationalMarkup("shipmozo", req.userId!);
     const offers = shipmozoArray(
       await client.call(
         "internationalRates",
@@ -217,7 +217,7 @@ shipmozoInternationalRouter.post(
     const price = assertAcceptedPrice(
       offer.wowPrice,
       req.body.acceptedTotal,
-      await internationalMarkup("shipmozo"),
+      await internationalMarkup("shipmozo", req.userId!),
     );
     const destination = await shipmozoDestination(client, data);
     // Validate the complete payload before any live mutation.

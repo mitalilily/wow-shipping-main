@@ -143,7 +143,7 @@ skynetSellerRouter.post(
       skynet: { originCode: input.originCode },
     };
     const { client } = await skynetAccount();
-    const policy = await internationalMarkup("skynet");
+    const policy = await internationalMarkup("skynet", req.userId!);
     const rates = (await client.rates(skynetRateInput(data))).map((rate) => ({
       ...rate,
       wowPrice: internationalPrice(rate.total, policy),
@@ -301,7 +301,7 @@ skynetSellerRouter.post(
       throw new AppError(409, "Shipment already submitted");
     const data = expectSaved(order, req.body.expectedData, false);
     const { account, client } = await skynetAccount();
-    const policy = await internationalMarkup("skynet");
+    const policy = await internationalMarkup("skynet", req.userId!);
     const rates = (await client.rates(skynetRateInput(data))).map((rate) => ({
       ...rate,
       wowPrice: internationalPrice(rate.total, policy),
@@ -384,7 +384,7 @@ skynetSellerRouter.post(
     const price = assertAcceptedPrice(
       rate.wowPrice,
       req.body.acceptedTotal,
-      await internationalMarkup("skynet"),
+      await internationalMarkup("skynet", req.userId!),
     );
     const identity = skynetIdentity(clearance.kyc);
     const docs = await rows(

@@ -1,6 +1,11 @@
+import InternationalPricingPage from "@/features/international-pricing";
 import { Routes, Route, Navigate } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { ProtectedRoute, SuperadminRoute, PermissionRoute } from "@/components/auth/ProtectedRoute";
+import {
+  ProtectedRoute,
+  SuperadminRoute,
+  PermissionRoute,
+} from "@/components/auth/ProtectedRoute";
 import LoginPage from "@/features/auth/LoginPage";
 import DashboardPage from "@/features/dashboard";
 import ComingSoon from "@/components/common/ComingSoon";
@@ -40,8 +45,8 @@ import WebhookDeliveriesPage from "@/features/webhooks";
 import OperationsPage from "@/features/operations";
 import OperationalSettingsPage from "@/features/operations/SettingsPage";
 import OrderWorkflowPage from "@/features/operations/OrderWorkflowPage";
-import SingleBookingPage from '@/features/operations/SingleBookingPage';
-import RolesPage from '@/features/admin-staff/RolesPage';
+import SingleBookingPage from "@/features/operations/SingleBookingPage";
+import RolesPage from "@/features/admin-staff/RolesPage";
 
 import InternationalManagementPage from "@/features/international";
 import { AdminDemoPage } from "@/features/international/AdminDemoPage";
@@ -53,22 +58,79 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
 
       {/* Protected admin routes */}
-      <Route element={<ProtectedRoute><AdminLayout /></ProtectedRoute>}>
+      <Route
+        element={
+          <ProtectedRoute>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
         {/* Dashboard */}
         <Route index element={<DashboardPage />} />
-        <Route path="recipients" element={<OperationsPage key="recipients" resource="recipients" />} />
-        <Route path="operational-settings" element={<SuperadminRoute><OperationalSettingsPage /></SuperadminRoute>} />
-        <Route path="warehouses" element={<OperationsPage key="warehouses" resource="warehouses" />} />
-        <Route path="pickup-requests" element={<OperationsPage key="pickups" resource="pickups" />} />
-        <Route path="contact-enquiries" element={<SuperadminRoute><OperationsPage key="enquiries" resource="enquiries" /></SuperadminRoute>} />
-        <Route path="recharge-requests" element={<PermissionRoute permission="wallet.view"><OperationsPage key="recharges" resource="recharges" /></PermissionRoute>} />
+        <Route
+          path="recipients"
+          element={<OperationsPage key="recipients" resource="recipients" />}
+        />
+        <Route
+          path="operational-settings"
+          element={
+            <SuperadminRoute>
+              <OperationalSettingsPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="warehouses"
+          element={<OperationsPage key="warehouses" resource="warehouses" />}
+        />
+        <Route
+          path="pickup-requests"
+          element={<OperationsPage key="pickups" resource="pickups" />}
+        />
+        <Route
+          path="contact-enquiries"
+          element={
+            <SuperadminRoute>
+              <OperationsPage key="enquiries" resource="enquiries" />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="recharge-requests"
+          element={
+            <PermissionRoute permission="wallet.view">
+              <OperationsPage key="recharges" resource="recharges" />
+            </PermissionRoute>
+          }
+        />
 
         {/* Orders & Reports */}
         <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/create" element={<PermissionRoute permission="order.update_status"><SingleBookingPage /></PermissionRoute>} />
-        <Route path="orders/bulk-create" element={<PermissionRoute permission="order.update_status"><OrderWorkflowPage /></PermissionRoute>} />
+        <Route
+          path="orders/create"
+          element={
+            <PermissionRoute permission="order.update_status">
+              <SingleBookingPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="orders/bulk-create"
+          element={
+            <PermissionRoute permission="order.update_status">
+              <OrderWorkflowPage />
+            </PermissionRoute>
+          }
+        />
         <Route path="orders/:id" element={<OrderDetailPage />} />
-        <Route path="reports" element={<PermissionRoute permission="report.preview"><ReportsPage /></PermissionRoute>} />
+        <Route
+          path="reports"
+          element={
+            <PermissionRoute permission="report.preview">
+              <ReportsPage />
+            </PermissionRoute>
+          }
+        />
 
         {/* Operations */}
         <Route path="ops/ndr" element={<NdrPage />} />
@@ -77,57 +139,238 @@ export default function App() {
         {/* Management */}
         <Route path="users-management" element={<UsersPage />} />
         <Route path="users-management/:id" element={<UserDetailPage />} />
-        <Route path="plans" element={<SuperadminRoute><PlansPage /></SuperadminRoute>} />
+        <Route
+          path="plans"
+          element={
+            <SuperadminRoute>
+              <PlansPage />
+            </SuperadminRoute>
+          }
+        />
 
         {/* Team members (staff admins & their permissions) — superadmin only */}
-        <Route path="team-members" element={<SuperadminRoute><AdminStaffPage /></SuperadminRoute>} />
-        <Route path="staff-roles" element={<SuperadminRoute><RolesPage /></SuperadminRoute>} />
-        <Route path="team-members/new" element={<SuperadminRoute><AdminStaffCreatePage /></SuperadminRoute>} />
-        <Route path="team-members/:id" element={<SuperadminRoute><AdminStaffDetailPage /></SuperadminRoute>} />
+        <Route
+          path="team-members"
+          element={
+            <SuperadminRoute>
+              <AdminStaffPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="staff-roles"
+          element={
+            <SuperadminRoute>
+              <RolesPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="team-members/new"
+          element={
+            <SuperadminRoute>
+              <AdminStaffCreatePage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="team-members/:id"
+          element={
+            <SuperadminRoute>
+              <AdminStaffDetailPage />
+            </SuperadminRoute>
+          }
+        />
 
         {/* Insights */}
-        <Route path="activity-log" element={<SuperadminRoute><ActivityLogPage /></SuperadminRoute>} />
-        <Route path="webhooks" element={<SuperadminRoute><WebhookDeliveriesPage /></SuperadminRoute>} />
+        <Route
+          path="activity-log"
+          element={
+            <SuperadminRoute>
+              <ActivityLogPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="webhooks"
+          element={
+            <SuperadminRoute>
+              <WebhookDeliveriesPage />
+            </SuperadminRoute>
+          }
+        />
 
         {/* Shipping Management — superadmin only */}
-        <Route path="international" element={<SuperadminRoute><InternationalManagementPage /></SuperadminRoute>} />
-        <Route path="couriers" element={<SuperadminRoute><CouriersPage /></SuperadminRoute>} />
-        <Route path="courier-brands" element={<SuperadminRoute><CourierBrandsPage /></SuperadminRoute>} />
-        <Route path="service-providers" element={<SuperadminRoute><ServiceProvidersPage /></SuperadminRoute>} />
-        <Route path="serviceability" element={<SuperadminRoute><ServiceabilityPage /></SuperadminRoute>} />
-        <Route path="pricing/b2c" element={<SuperadminRoute><B2cPricingPage /></SuperadminRoute>} />
-        <Route path="pricing/b2b" element={<SuperadminRoute><B2bPricingPage /></SuperadminRoute>} />
+        <Route
+          path="international"
+          element={
+            <SuperadminRoute>
+              <InternationalManagementPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="couriers"
+          element={
+            <SuperadminRoute>
+              <CouriersPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="courier-brands"
+          element={
+            <SuperadminRoute>
+              <CourierBrandsPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="service-providers"
+          element={
+            <SuperadminRoute>
+              <ServiceProvidersPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="serviceability"
+          element={
+            <SuperadminRoute>
+              <ServiceabilityPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="pricing/b2c"
+          element={
+            <SuperadminRoute>
+              <B2cPricingPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="pricing/international"
+          element={
+            <SuperadminRoute>
+              <InternationalPricingPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="pricing/b2b"
+          element={
+            <SuperadminRoute>
+              <B2bPricingPage />
+            </SuperadminRoute>
+          }
+        />
 
         {/* Billing — each gated on the same permission the API enforces */}
-        <Route path="billing-invoices" element={<PermissionRoute permission="invoice.view"><BillingInvoicesPage /></PermissionRoute>} />
-        <Route path="cod-remittance" element={<PermissionRoute permission="codremittance.view"><CodRemittancePage /></PermissionRoute>} />
-        <Route path="credit-billing" element={<PermissionRoute permission="codremittance.view"><CreditBillingPage /></PermissionRoute>} />
-        <Route path="wallet" element={<PermissionRoute permission="wallet.view"><WalletsPage /></PermissionRoute>} />
+        <Route
+          path="billing-invoices"
+          element={
+            <PermissionRoute permission="invoice.view">
+              <BillingInvoicesPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="cod-remittance"
+          element={
+            <PermissionRoute permission="codremittance.view">
+              <CodRemittancePage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="credit-billing"
+          element={
+            <PermissionRoute permission="codremittance.view">
+              <CreditBillingPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="wallet"
+          element={
+            <PermissionRoute permission="wallet.view">
+              <WalletsPage />
+            </PermissionRoute>
+          }
+        />
 
         {/* Reconciliation */}
-        <Route path="weight-management" element={<Navigate to="/weight-discrepancies" replace />} />
-        <Route path="weight-discrepancies" element={<PermissionRoute permission="weight.view"><WeightDiscrepanciesPage /></PermissionRoute>} />
-        <Route path="weight-freezes" element={<PermissionRoute permission="weight.view"><WeightFreezesPage /></PermissionRoute>} />
+        <Route
+          path="weight-management"
+          element={<Navigate to="/weight-discrepancies" replace />}
+        />
+        <Route
+          path="weight-discrepancies"
+          element={
+            <PermissionRoute permission="weight.view">
+              <WeightDiscrepanciesPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="weight-freezes"
+          element={
+            <PermissionRoute permission="weight.view">
+              <WeightFreezesPage />
+            </PermissionRoute>
+          }
+        />
 
         {/* Tools */}
         <Route path="rate-calculator" element={<RateCalculatorPage />} />
         <Route path="order-tracking" element={<OrderTrackingPage />} />
-        <Route path="api-integration" element={<ComingSoon title="API Integration" />} />
+        <Route
+          path="api-integration"
+          element={<ComingSoon title="API Integration" />}
+        />
 
         {/* Blogs — superadmin only */}
-        <Route path="blogs" element={<SuperadminRoute><BlogsListPage /></SuperadminRoute>} />
-        <Route path="create-blog" element={<SuperadminRoute><BlogEditorPage /></SuperadminRoute>} />
-        <Route path="blogs/:id/edit" element={<SuperadminRoute><BlogEditorPage /></SuperadminRoute>} />
+        <Route
+          path="blogs"
+          element={
+            <SuperadminRoute>
+              <BlogsListPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="create-blog"
+          element={
+            <SuperadminRoute>
+              <BlogEditorPage />
+            </SuperadminRoute>
+          }
+        />
+        <Route
+          path="blogs/:id/edit"
+          element={
+            <SuperadminRoute>
+              <BlogEditorPage />
+            </SuperadminRoute>
+          }
+        />
 
         {/* Support */}
         <Route path="support-tickets" element={<SupportTicketsPage />} />
-        <Route path="support-tickets/:id" element={<SupportTicketDetailPage />} />
+        <Route
+          path="support-tickets/:id"
+          element={<SupportTicketDetailPage />}
+        />
         <Route path="support" element={<SupportTicketsPage />} />
 
         {/* Settings — available to every admin */}
         <Route path="account" element={<AccountSettingsPage />} />
         <Route path="notifications" element={<NotificationsInboxPage />} />
-        <Route path="notifications/settings" element={<NotificationSettingsPage />} />
+        <Route
+          path="notifications/settings"
+          element={<NotificationSettingsPage />}
+        />
       </Route>
     </Routes>
   );

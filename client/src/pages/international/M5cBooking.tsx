@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { errorMessage, Field, Notice, Section } from "./common";
@@ -22,10 +22,23 @@ export function M5cBooking({
   const [shipperKyc, setShipperKyc] = useState<any>();
   const [confirmed, setConfirmed] = useState(false);
   const [result, setResult] = useState<any>();
+  const [quote, setQuote] = useState<any>();
+  useEffect(() => {
+    setQuote(undefined);
+    setConfirmed(false);
+  }, [form]);
   const services = useQuery({
-    queryKey: ["m5c-services"],
+    queryKey: ["m5c-services", form.country, form.shipmentType, form.packages],
     queryFn: async () =>
-      (await api.get("/international/m5c/services")).data.services,
+      (
+        await api.get("/international/m5c/services", {
+          params: {
+            country: form.country,
+            shipmentType: form.shipmentType,
+            packages: JSON.stringify(form.packages),
+          },
+        })
+      ).data.services,
   });
   const action = useMutation({
     mutationFn: async (kind: string) => {
@@ -47,13 +60,26 @@ export function M5cBooking({
         await api.post(
           `/international/m5c/orders/${id}/${kind}`,
           kind === "book"
-            ? { expectedData: form, confirmLive: confirmed, otp, shipperKyc }
-            : { confirmSend: true },
+            ? {
+                expectedData: form,
+                confirmLive: confirmed,
+                otp,
+                shipperKyc,
+                quoteId: quote?.quoteId,
+                acceptedTotal: quote?.total,
+              }
+            : kind === "quote"
+              ? { expectedData: form }
+              : { confirmSend: true },
         )
       ).data;
     },
-    onSuccess: (r) => {
-      setResult(r);
+    onSuccess: (r, kind) => {
+      if (kind === "quote") {
+        setQuote(r);
+        setConfirmed(false);
+        return;
+      } else setResult(r);
       qc.invalidateQueries({ queryKey: ["international-orders"] });
       qc.invalidateQueries({ queryKey: ["international-order", id] });
     },
@@ -102,6 +128,13 @@ export function M5cBooking({
               ))}
             </select>
           </Field>
+          {services.data?.length === 0 && (
+            <Notice>
+              No priced services are available for this destination, shipment
+              type and weight on your plan. Complete package details or ask your
+              account manager to configure rates.
+            </Notice>
+          )}
           {form.customsRoute === "CSB-V" && (
             <Field label="Export type confirmed by M5C">
               <input
@@ -194,19 +227,34 @@ export function M5cBooking({
               >
                 Request DHL OTP
               </button>
+              <button
+                type="button"
+                className="wow-secondary"
+                disabled={action.isPending}
+                onClick={() => action.mutate("quote")}
+              >
+                Load plan price
+              </button>
+              {quote && (
+                <Notice>
+                  Shipping price: INR {quote.total.toFixed(2)} � {quote.message}{" "}
+                  Expires {new Date(quote.expiresAt).toLocaleTimeString()}.
+                </Notice>
+              )}
               <label className="block my-4">
                 <input
                   type="checkbox"
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />{" "}
-                I confirm live booking and charges to the configured M5C
-                account.
+                I confirm the displayed shipping price and its reservation from
+                my WOW wallet.
               </label>
               <button
                 type="button"
                 className="wow-primary"
                 disabled={
+                  !quote ||
                   !confirmed ||
                   action.isPending ||
                   clearance?.status !== "approved" ||

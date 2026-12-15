@@ -48,6 +48,17 @@ export async function ensureInternationalSchema(
       carrier text NOT NULL, quote_id text NOT NULL, provider_cost numeric(14,2) NOT NULL CHECK(provider_cost>0),
       selling_price numeric(14,2) NOT NULL CHECK(selling_price>0), markup_percent numeric NOT NULL CHECK(markup_percent>=0),
       status text NOT NULL CHECK(status IN ('reserved','confirmed')), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(
+      sql`ALTER TABLE wowshipping_international_charges ADD COLUMN IF NOT EXISTS plan_slug text`,
+    );
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_manual_rates (
+      id uuid PRIMARY KEY, plan_slug text NOT NULL, courier_id uuid NOT NULL REFERENCES couriers(id),
+      country varchar(2) NOT NULL, shipment_type text NOT NULL CHECK(shipment_type IN ('documents','goods')),
+      base_weight numeric NOT NULL CHECK(base_weight>0), base_cost numeric NOT NULL CHECK(base_cost>0),
+      step_weight numeric NOT NULL CHECK(step_weight>0), step_cost numeric NOT NULL CHECK(step_cost>=0),
+      max_weight numeric NOT NULL CHECK(max_weight>=base_weight), divisor numeric NOT NULL CHECK(divisor>0),
+      revision uuid NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(plan_slug,courier_id,country,shipment_type))`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_audit (
       id bigserial PRIMARY KEY, actor_id uuid NOT NULL REFERENCES users(id), seller_id uuid NOT NULL REFERENCES users(id),
       action text NOT NULL, resource text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);

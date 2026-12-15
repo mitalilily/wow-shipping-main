@@ -1,6 +1,16 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Alert, Input, Select, Table, Tag } from "antd";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Alert,
+  Input,
+  Select,
+  Table,
+  Tag,
+  Button,
+  Modal,
+  Form,
+  message,
+} from "antd";
 import { api } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
 
@@ -8,8 +18,29 @@ const coverageLabels: Record<string, string> = {
   available: "Available source data",
   partial: "Partial source coverage",
   not_loaded: "No directory data loaded",
+  manual: "Manually added addresses",
 };
 export function InternationalPostcodes() {
+  const qc = useQueryClient();
+  const [addOpen, setAddOpen] = useState(false);
+  const [form] = Form.useForm();
+  const create = useMutation({
+    mutationFn: async (values: any) =>
+      (await api.post("/global-postcodes", values)).data,
+    onSuccess: (data) => {
+      message.success(
+        data.created ? "Postcode added" : "This address record already exists",
+      );
+      setAddOpen(false);
+      setPage(1);
+      qc.invalidateQueries({ queryKey: ["global-postcodes"] });
+      qc.invalidateQueries({ queryKey: ["global-postcode-countries"] });
+    },
+    onError: (error: any) =>
+      message.error(
+        error?.response?.data?.error || "Unable to add postcode. Retry.",
+      ),
+  });
   const [country, setCountry] = useState("US"),
     [search, setSearch] = useState(""),
     [page, setPage] = useState(1);
@@ -73,6 +104,17 @@ export function InternationalPostcodes() {
               }}
             />
           </label>
+          <Button
+            type="primary"
+            className="self-end"
+            onClick={() => {
+              form.resetFields();
+              form.setFieldsValue({ country });
+              setAddOpen(true);
+            }}
+          >
+            Add postcode
+          </Button>
         </div>
         {selected && (
           <p>
@@ -126,6 +168,13 @@ export function InternationalPostcodes() {
             { title: "State / province", dataIndex: "region" },
             { title: "District", dataIndex: "district" },
             {
+              title: "Source",
+              dataIndex: "source",
+              render: (v: string) => (
+                <Tag color={v === "Manual" ? "purple" : "default"}>{v}</Tag>
+              ),
+            },
+            {
               title: "Record type",
               dataIndex: "precision",
               render: (v: string) =>
@@ -149,6 +198,63 @@ export function InternationalPostcodes() {
           }}
         />
       </div>
+      <Modal
+        title="Add international postcode"
+        open={addOpen}
+        onCancel={() => setAddOpen(false)}
+        onOk={() => form.submit()}
+        confirmLoading={create.isPending}
+        destroyOnClose
+        okText="Add postcode"
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(values) => create.mutate(values)}
+        >
+          <Form.Item
+            name="country"
+            label="Country / territory"
+            rules={[{ required: true }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={countries.data?.countries.map((c: any) => ({
+                value: c.code,
+                label: c.name,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="postcode"
+            label="Postcode"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input
+              maxLength={32}
+              placeholder="Preserve leading zeros, letters and spaces"
+            />
+          </Form.Item>
+          <Form.Item
+            name="locality"
+            label="City / locality"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input maxLength={300} />
+          </Form.Item>
+          <Form.Item name="region" label="State / province (optional)">
+            <Input maxLength={300} />
+          </Form.Item>
+          <Form.Item name="district" label="District (optional)">
+            <Input maxLength={300} />
+          </Form.Item>
+        </Form>
+        <p className="text-xs text-muted">
+          Saved as a manual address record. Courier coverage is checked
+          separately. Directory imports preserve manual entries.
+        </p>
+      </Modal>
       <p className="text-sm text-muted">
         Postcode and country data:{" "}
         <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">
