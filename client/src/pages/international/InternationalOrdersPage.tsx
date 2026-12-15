@@ -142,6 +142,12 @@ export function InternationalOrdersPage() {
                     </td>
                     <td>
                       Prepaid
+                      {o.shippingPrice != null && (
+                        <small>
+                          Shipping: INR {o.shippingPrice.toFixed(2)} �{" "}
+                          {o.billingStatus}
+                        </small>
+                      )}
                       <small>
                         {o.data.preferences?.currency}{" "}
                         {o.data.products

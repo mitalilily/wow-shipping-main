@@ -1,3 +1,11 @@
+import {
+  internationalMarkup,
+  internationalPrice,
+  sellerShipmozoOffer,
+  assertAcceptedPrice,
+  reserveInternationalCharge,
+  confirmInternationalCharge,
+} from "../services/internationalPricing.js";
 import { Router } from "express";
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -113,19 +121,28 @@ shipmozoInternationalRouter.post(
       throw new AppError(404, "Pickup address not found");
     const { client, account } = await shipmozoAccount();
     const destination = await shipmozoDestination(client, data);
+    const policy = await internationalMarkup("shipmozo");
     const offers = shipmozoArray(
       await client.call(
         "internationalRates",
         shipmozoInternationalRatePayload(data, pickup, destination.countryId),
       ),
     );
+    const pricedOffers = offers.map((offer) => ({
+      ...offer,
+      wowPrice: internationalPrice(
+        offer.total_charges,
+        policy,
+        offer.currency || "INR",
+      ),
+    }));
     await importShipmozoCouriers(offers, "international", account.accountId);
     const key = `shipmozo.quote.${order.id}`;
     const quote = {
       id: randomUUID(),
       expires: Date.now() + 15 * 60 * 1000,
       fingerprint: shipmozoFingerprint([order.encrypted_data, pickup, account]),
-      offers,
+      offers: pricedOffers,
     };
     const value = { encrypted: sealInternational(JSON.stringify(quote), key) };
     await db
@@ -138,15 +155,9 @@ shipmozoInternationalRouter.post(
     res.json({
       quoteId: quote.id,
       expiresAt: new Date(quote.expires).toISOString(),
-      offers: offers.map((r) => ({
-        id: String(r.id),
-        name: r.name,
-        total: r.total_charges,
-        automaticPickup: r.pickups_automatically_scheduled,
-        estimatedDelivery: r.estimated_delivery,
-      })),
+      offers: pricedOffers.map((r) => sellerShipmozoOffer(r, r.wowPrice)),
       billing:
-        "Charged to the configured carrier account; final carrier adjustments may apply",
+        "The displayed shipping price is reserved from your WOW wallet when booking. Carrier adjustments and duties may apply.",
     });
   }),
 );
@@ -193,7 +204,8 @@ shipmozoInternationalRouter.post(
     if (
       !quote ||
       quote.id !== req.body.quoteId ||
-      quote.expires < Date.now() ||
+      !Number.isFinite(quote.expires) ||
+      quote.expires <= Date.now() ||
       quote.fingerprint !==
         shipmozoFingerprint([order.encrypted_data, pickup, account])
     )
@@ -202,6 +214,11 @@ shipmozoInternationalRouter.post(
       (r: any) => String(r.id) === String(req.body.courierId),
     );
     if (!offer) throw new AppError(400, "Select a courier from this quote");
+    const price = assertAcceptedPrice(
+      offer.wowPrice,
+      req.body.acceptedTotal,
+      await internationalMarkup("shipmozo"),
+    );
     const destination = await shipmozoDestination(client, data);
     // Validate the complete payload before any live mutation.
     shipmozoInternationalPayload(
@@ -234,16 +251,21 @@ shipmozoInternationalRouter.post(
           409,
           "Shipment was changed or already submitted. Reconcile before retrying.",
         );
-      await tx
-        .insert(platformSettings)
-        .values({
-          key,
-          value: {
-            state: "submitted",
-            accountId: account.accountId,
-            at: new Date().toISOString(),
-          },
-        });
+      await reserveInternationalCharge(tx, {
+        orderId: order.id,
+        userId: req.userId!,
+        carrier: "shipmozo",
+        quoteId: quote.id,
+        price,
+      });
+      await tx.insert(platformSettings).values({
+        key,
+        value: {
+          state: "submitted",
+          accountId: account.accountId,
+          at: new Date().toISOString(),
+        },
+      });
       await tx.execute(
         sql`UPDATE wowshipping_international_orders SET status='booking_pending',updated_at=now() WHERE id=${order.id}::uuid`,
       );
@@ -310,10 +332,12 @@ shipmozoInternationalRouter.post(
       pickupSnapshot: pickup,
       quote,
       selectedOffer: offer,
+      pricing: price,
       assignment: assignment.data,
       orderData: data,
     };
     await db.transaction(async (tx) => {
+      await confirmInternationalCharge(tx, order.id);
       await tx
         .update(platformSettings)
         .set({
@@ -334,7 +358,12 @@ shipmozoInternationalRouter.post(
       "shipmozo-book",
       order.id,
     );
-    res.json({ booked: true, awb: booking.awb });
+    res.json({
+      booked: true,
+      awb: booking.awb,
+      sellingTotal: price.sellingTotalMinor / 100,
+      currency: price.currency,
+    });
   }),
 );
 shipmozoInternationalRouter.get(

@@ -71,7 +71,7 @@ export function InternationalRateCalculatorPage() {
       <div className="wow-row">
         <p className="wow-description">
           {provider === "skynet"
-            ? "Get live rates from your assigned SkyNet account."
+            ? "Get live shipping prices for your assigned SkyNet services."
             : "Compare illustrative demo estimates for Aramex, DHL and FedEx."}
         </p>
         <button
@@ -282,12 +282,6 @@ export function InternationalRateCalculatorPage() {
                 <CarrierLogo carrier="skynet" />
                 <h3>{r.name}</h3>
                 <strong>₹{r.total.toFixed(2)}</strong>
-                <p>
-                  Freight ₹{r.rate.toFixed(2)} · Fuel/other ₹
-                  {(r.fuel + r.other).toFixed(2)} · Tax ₹
-                  {(r.igst + r.cgst + r.sgst).toFixed(2)}
-                </p>
-                {r.note && <p>{r.note}</p>}
                 {r.bookable ? (
                   <Link
                     className="wow-primary"

@@ -43,6 +43,11 @@ export async function ensureInternationalSchema(
       service text NOT NULL, base_weight numeric NOT NULL, base_price numeric NOT NULL, step_weight numeric NOT NULL,
       step_price numeric NOT NULL, max_weight numeric NOT NULL, transit_days text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),
       UNIQUE(user_id, carrier, country, service))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_charges (
+      order_id uuid PRIMARY KEY REFERENCES wowshipping_international_orders(id), user_id uuid NOT NULL REFERENCES users(id),
+      carrier text NOT NULL, quote_id text NOT NULL, provider_cost numeric(14,2) NOT NULL CHECK(provider_cost>0),
+      selling_price numeric(14,2) NOT NULL CHECK(selling_price>0), markup_percent numeric NOT NULL CHECK(markup_percent>=0),
+      status text NOT NULL CHECK(status IN ('reserved','confirmed')), created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_audit (
       id bigserial PRIMARY KEY, actor_id uuid NOT NULL REFERENCES users(id), seller_id uuid NOT NULL REFERENCES users(id),
       action text NOT NULL, resource text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);

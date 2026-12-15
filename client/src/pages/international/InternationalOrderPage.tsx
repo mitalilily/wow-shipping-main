@@ -1,3 +1,4 @@
+import { PostcodeSuggestions } from "./PostcodeSuggestions";
 import { useAuth } from "@/contexts/AuthContext";
 import { ShipmozoBooking } from "./ShipmozoBooking";
 import {
@@ -530,6 +531,17 @@ export function InternationalOrderPage() {
                   {input("name", "Full Name")}
                   {input("email", "Email Id", { type: "email" })}
                 </div>
+                <PostcodeSuggestions
+                  form={form}
+                  onSelect={(row) =>
+                    setForm({
+                      ...form,
+                      postalCode: row.postcode,
+                      city: row.locality,
+                      state: row.region || form.state,
+                    })
+                  }
+                />
                 <details className="wow-details">
                   <summary>Buyer company details (where applicable)</summary>
                   <div className="wow-field-grid">
@@ -644,6 +656,12 @@ export function InternationalOrderPage() {
                   </button>
                   <h3>Payment Details</h3>
                   <p>Prepaid</p>
+                  {saved.data?.shippingPrice != null && (
+                    <p>
+                      Shipping price: INR {saved.data.shippingPrice.toFixed(2)}{" "}
+                      � {saved.data.billingStatus}
+                    </p>
+                  )}
                   <p className="wow-description">
                     Payment method for international orders is prepaid.
                   </p>
@@ -714,8 +732,26 @@ export function InternationalOrderPage() {
                 clearance={saved.data?.clearance}
               />
             )}
-            {form.carrier === "skynet" && <SkynetBooking form={form} setForm={setForm} id={id} booked={!!saved.data?.awb} pending={saved.data?.status === "booking_pending"} clearance={saved.data?.clearance} />}
-            {form.carrier === "shipmozo" && <ShipmozoBooking form={form} setForm={setForm} id={id} booked={!!saved.data?.awb} pending={saved.data?.status === "booking_pending"} clearance={saved.data?.clearance} />}
+            {form.carrier === "skynet" && (
+              <SkynetBooking
+                form={form}
+                setForm={setForm}
+                id={id}
+                booked={!!saved.data?.awb}
+                pending={saved.data?.status === "booking_pending"}
+                clearance={saved.data?.clearance}
+              />
+            )}
+            {form.carrier === "shipmozo" && (
+              <ShipmozoBooking
+                form={form}
+                setForm={setForm}
+                id={id}
+                booked={!!saved.data?.awb}
+                pending={saved.data?.status === "booking_pending"}
+                clearance={saved.data?.clearance}
+              />
+            )}
             <div className="wow-sticky-actions">
               <Link className="wow-secondary" to="/international/orders">
                 Back to Orders
@@ -742,7 +778,9 @@ export function InternationalOrderPage() {
                     className="wow-secondary"
                     type="button"
                     disabled={
-                      ["m5c", "skynet", "shipmozo"].includes(form.carrier) || save.isPending || ship.isPending
+                      ["m5c", "skynet", "shipmozo"].includes(form.carrier) ||
+                      save.isPending ||
+                      ship.isPending
                     }
                     onClick={reviewShipment}
                   >

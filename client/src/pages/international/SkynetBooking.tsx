@@ -59,6 +59,7 @@ export function SkynetBooking({
             : {
                 expectedData: form,
                 quoteId: rates?.id,
+                acceptedTotal: selected?.total,
                 confirmLive: confirmed,
                 confirmKycSharing: sharing,
                 otp,
@@ -234,14 +235,14 @@ export function SkynetBooking({
               )}
               <div className="wow-table-scroll">
                 <table>
-                  <caption className="text-left">SkyNet account rates</caption>
+                  <caption className="text-left">
+                    SkyNet shipping prices
+                  </caption>
                   <thead>
                     <tr>
                       <th>Select</th>
                       <th>Service</th>
-                      <th>Freight</th>
-                      <th>Fuel / other</th>
-                      <th>Tax</th>
+
                       <th>Total (INR)</th>
                     </tr>
                   </thead>
@@ -272,11 +273,7 @@ export function SkynetBooking({
                           {!r.bookable && (
                             <small> · API booking unavailable</small>
                           )}
-                          {r.note && <p>{r.note}</p>}
                         </td>
-                        <td>{r.rate.toFixed(2)}</td>
-                        <td>{(r.fuel + r.other).toFixed(2)}</td>
-                        <td>{(r.igst + r.cgst + r.sgst).toFixed(2)}</td>
                         <td>{r.total.toFixed(2)}</td>
                       </tr>
                     ))}
@@ -327,9 +324,10 @@ export function SkynetBooking({
             />{" "}
             I confirm live booking
             {selected
-              ? ` at the quoted account rate of INR ${selected.total.toFixed(2)}`
+              ? ` at the shipping price of INR ${selected.total.toFixed(2)}`
               : ""}
-            , provider account billing and possible final carrier adjustments.
+            , reserved from my WOW wallet, with possible final adjustments and
+            duties.
           </label>
           <button
             type="button"

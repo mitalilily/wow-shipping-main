@@ -1,3 +1,11 @@
+import {
+  internationalMarkup,
+  internationalPrice,
+  sellerSkynetRate,
+  assertAcceptedPrice,
+  reserveInternationalCharge,
+  confirmInternationalCharge,
+} from "../services/internationalPricing.js";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { eq, sql } from "drizzle-orm";
@@ -31,7 +39,10 @@ import {
 import { validateInternationalOrder } from "../services/internationalValidation.js";
 import { requireClearanceReview } from "../services/internationalReadiness.js";
 import { requireLiveCourierBooking } from "../services/liveBookingGate.js";
-import { readInternationalDocument, cachedInternationalPdf } from "../services/internationalDocumentStorage.js";
+import {
+  readInternationalDocument,
+  cachedInternationalPdf,
+} from "../services/internationalDocumentStorage.js";
 
 export const skynetDocumentRouter = Router();
 skynetDocumentRouter.get(
@@ -132,12 +143,16 @@ skynetSellerRouter.post(
       skynet: { originCode: input.originCode },
     };
     const { client } = await skynetAccount();
-    const rates = await client.rates(skynetRateInput(data));
+    const policy = await internationalMarkup("skynet");
+    const rates = (await client.rates(skynetRateInput(data))).map((rate) => ({
+      ...rate,
+      wowPrice: internationalPrice(rate.total, policy),
+    }));
     res.json({
-      rates,
+      rates: rates.map((rate) => sellerSkynetRate(rate, rate.wowPrice)),
       currency: "INR",
       message:
-        "Live SkyNet account rates use actual weight. Final billing may include volumetric weight, additional surcharges and duties. Request a fresh quote on the saved order before booking.",
+        "Shipping prices use the courier quote for actual weight. Final billing may include volumetric weight, additional surcharges and duties. Request a fresh quote on the saved order before booking.",
     });
   }),
 );
@@ -180,7 +195,13 @@ function expectSaved(order: any, input: any, complete: boolean) {
 }
 export async function skynetOrderLabel(user: string, id: string) {
   const booking = await skynetBookingFor(user, id);
-  return cachedInternationalPdf(user,id,"skynet-label",JSON.stringify(booking.result),()=>skynetLabel(booking.result));
+  return cachedInternationalPdf(
+    user,
+    id,
+    "skynet-label",
+    JSON.stringify(booking.result),
+    () => skynetLabel(booking.result),
+  );
 }
 export async function skynetOrderTracking(user: string, id: string) {
   const order = await skynetOrderFor(user, id);
@@ -247,6 +268,7 @@ export async function reconcileSkynetBooking(id: string, actor: string) {
         409,
         "Shipment state changed; reload before reconciling",
       );
+    await confirmInternationalCharge(tx, order.id);
     await tx
       .update(platformSettings)
       .set({
@@ -279,7 +301,11 @@ skynetSellerRouter.post(
       throw new AppError(409, "Shipment already submitted");
     const data = expectSaved(order, req.body.expectedData, false);
     const { account, client } = await skynetAccount();
-    const rates = await client.rates(skynetRateInput(data));
+    const policy = await internationalMarkup("skynet");
+    const rates = (await client.rates(skynetRateInput(data))).map((rate) => ({
+      ...rate,
+      wowPrice: internationalPrice(rate.total, policy),
+    }));
     const quote = {
       id: randomUUID(),
       expiresAt: Date.now() + 15 * 60 * 1000,
@@ -297,10 +323,12 @@ skynetSellerRouter.post(
         set: { value, updatedAt: new Date() },
       });
     res.json({
-      ...quote,
-      fingerprint: undefined,
+      id: quote.id,
+      expiresAt: quote.expiresAt,
+      currency: quote.currency,
+      rates: rates.map((rate) => sellerSkynetRate(rate, rate.wowPrice)),
       message:
-        "SkyNet account rates use actual weight. Volumetric weight, remote-area fees, duties and final billing must be confirmed with the carrier.",
+        "The displayed shipping price is reserved from your WOW wallet when booking. Volumetric weight, remote-area fees and duties may change final billing.",
     });
   }),
 );
@@ -334,7 +362,8 @@ skynetSellerRouter.post(
     if (
       !quote ||
       quote.id !== req.body.quoteId ||
-      quote.expiresAt < Date.now() ||
+      !Number.isFinite(quote.expiresAt) ||
+      quote.expiresAt <= Date.now() ||
       quote.fingerprint !== skynetQuoteFingerprint(data, account)
     )
       throw new AppError(
@@ -352,6 +381,11 @@ skynetSellerRouter.post(
         409,
         "Select an API-enabled service from the current SkyNet rates and save the order",
       );
+    const price = assertAcceptedPrice(
+      rate.wowPrice,
+      req.body.acceptedTotal,
+      await internationalMarkup("skynet"),
+    );
     const identity = skynetIdentity(clearance.kyc);
     const docs = await rows(
       sql`SELECT id,kind,name FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid ORDER BY created_at DESC`,
@@ -371,7 +405,15 @@ skynetSellerRouter.post(
       const identityDoc = docs.find((d) => d.kind === "identity");
       if (identityDoc) identityDocs.push(identityDoc);
     }
-    if (identity.type === "Aadhaar Number" && identityDocs.length === 1 && identityDocs[0].kind !== "identity") throw new AppError(400, "Upload both sides of Aadhaar or a complete combined identity document before SkyNet booking");
+    if (
+      identity.type === "Aadhaar Number" &&
+      identityDocs.length === 1 &&
+      identityDocs[0].kind !== "identity"
+    )
+      throw new AppError(
+        400,
+        "Upload both sides of Aadhaar or a complete combined identity document before SkyNet booking",
+      );
     const kycDetails = identityDocs.map((d: any, i: number) => ({
       document_type: identity.type,
       document_no: identity.number,
@@ -396,6 +438,7 @@ skynetSellerRouter.post(
       documentsSnapshot: clearance.documents,
       shipmentSnapshot: data,
       quote: rate,
+      pricing: price,
     };
     await db.transaction(async (tx) => {
       await tx.execute(
@@ -460,6 +503,13 @@ skynetSellerRouter.post(
           409,
           "Clearance approval changed during booking; obtain a fresh review",
         );
+      await reserveInternationalCharge(tx, {
+        orderId: order.id,
+        userId: req.userId!,
+        carrier: "skynet",
+        quoteId: quote.id,
+        price,
+      });
       await tx.insert(platformSettings).values([
         {
           key,
@@ -483,6 +533,7 @@ skynetSellerRouter.post(
       key,
     );
     await db.transaction(async (tx) => {
+      await confirmInternationalCharge(tx, order.id);
       await tx
         .update(platformSettings)
         .set({
@@ -506,9 +557,10 @@ skynetSellerRouter.post(
     );
     res.json({
       awb: result.awb,
-      providerAmount: rate.total,
+      sellingTotal: price.sellingTotalMinor / 100,
+      currency: price.currency,
       message:
-        "SkyNet confirmed the shipment. Charges are billed to the configured SkyNet account; final carrier adjustments may apply.",
+        "SkyNet confirmed the shipment at the accepted shipping price. Final carrier adjustments may apply.",
     });
   }),
 );

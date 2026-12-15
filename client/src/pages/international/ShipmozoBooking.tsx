@@ -68,6 +68,9 @@ export function ShipmozoBooking({
             ? {
                 quoteId: quote?.quoteId,
                 courierId,
+                acceptedTotal: quote?.offers.find(
+                  (offer: any) => offer.id === courierId,
+                )?.total,
                 expectedData: form,
                 confirmLive: confirmed,
               }
@@ -88,7 +91,7 @@ export function ShipmozoBooking({
   return (
     <Section
       title="International courier booking"
-      description="Complete the courier filing details, save the order, and load the current account offers."
+      description="Complete the courier filing details, save the order, and load the current shipping offers."
     >
       {(action.error || countries.error || states.error) && (
         <Notice error>
@@ -241,8 +244,8 @@ export function ShipmozoBooking({
                   checked={confirmed}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                I authorise this live shipment and the displayed carrier-account
-                charge.
+                I authorise this live shipment and reservation of the displayed
+                shipping price from my WOW wallet.
               </label>
               <button
                 type="button"

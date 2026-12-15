@@ -1,3 +1,5 @@
+import { Tabs } from "antd";
+import { InternationalPostcodes } from "./InternationalPostcodes";
 import { useState } from "react";
 import {
   Table,
@@ -22,7 +24,10 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/common/PageHeader";
 import CollapsibleFilters from "@/components/common/CollapsibleFilters";
-import DatePresetFilter, { hasActiveDateFilter, resolveDatePresetRange } from "@/components/common/DatePresetFilter";
+import DatePresetFilter, {
+  hasActiveDateFilter,
+  resolveDatePresetRange,
+} from "@/components/common/DatePresetFilter";
 import type { ColumnsType } from "antd/es/table";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useDeferredFilters } from "@/hooks/useDeferredFilters";
@@ -37,7 +42,7 @@ import type { LocationListItem, LocationTag } from "./types";
 import AddLocationModal from "./components/AddLocationModal";
 import ImportCsvModal from "./components/ImportCsvModal";
 
-export default function ServiceabilityPage() {
+function DomesticPostcodes() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(100);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
@@ -57,7 +62,11 @@ export default function ServiceabilityPage() {
     () => setPage(1),
   );
   const debouncedSearch = useDebounce(filters.applied.search, 400);
-  const appliedDateRange = resolveDatePresetRange(filters.applied.datePreset, filters.applied.dateFrom, filters.applied.dateTo);
+  const appliedDateRange = resolveDatePresetRange(
+    filters.applied.datePreset,
+    filters.applied.dateFrom,
+    filters.applied.dateTo,
+  );
 
   const { data, isLoading } = useLocations({
     search: debouncedSearch || undefined,
@@ -204,18 +213,43 @@ export default function ServiceabilityPage() {
         stats={
           stats
             ? [
-              { icon: Globe, iconColor: "text-indigo-500", value: stats.total, label: "total" },
-              { icon: CheckCircle, iconColor: "text-emerald-500", value: stats.active, label: "active" },
-              { icon: XCircle, iconColor: "text-red-400", value: stats.inactive, label: "inactive" },
-            ]
+                {
+                  icon: Globe,
+                  iconColor: "text-indigo-500",
+                  value: stats.total,
+                  label: "total",
+                },
+                {
+                  icon: CheckCircle,
+                  iconColor: "text-emerald-500",
+                  value: stats.active,
+                  label: "active",
+                },
+                {
+                  icon: XCircle,
+                  iconColor: "text-red-400",
+                  value: stats.inactive,
+                  label: "inactive",
+                },
+              ]
             : undefined
         }
         filters={
           <CollapsibleFilters
             activeCount={
-              [filters.draft.state, filters.draft.tag, filters.draft.isActive].filter(Boolean).length +
+              [
+                filters.draft.state,
+                filters.draft.tag,
+                filters.draft.isActive,
+              ].filter(Boolean).length +
               (filters.draft.search ? 1 : 0) +
-              (hasActiveDateFilter(filters.draft.datePreset, filters.draft.dateFrom, filters.draft.dateTo) ? 1 : 0)
+              (hasActiveDateFilter(
+                filters.draft.datePreset,
+                filters.draft.dateFrom,
+                filters.draft.dateTo,
+              )
+                ? 1
+                : 0)
             }
             onApply={filters.apply}
             onClearAll={filters.clearAll}
@@ -229,7 +263,9 @@ export default function ServiceabilityPage() {
                     prefix={<Search size={14} className="text-muted" />}
                     placeholder="Pincode, city, state..."
                     value={filters.draft.search}
-                    onChange={(e) => filters.setFilter("search", e.target.value)}
+                    onChange={(e) =>
+                      filters.setFilter("search", e.target.value)
+                    }
                     allowClear
                     className="w-full"
                     size="middle"
@@ -246,12 +282,16 @@ export default function ServiceabilityPage() {
                     showSearch
                     placeholder="All states"
                     value={filters.draft.state}
-                    onChange={(val) => filters.setFilter("state", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("state", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
                     options={STATE_OPTIONS}
                     filterOption={(input, option) =>
-                      (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+                      (option?.label ?? "")
+                        .toLowerCase()
+                        .includes(input.toLowerCase())
                     }
                   />
                 ),
@@ -267,7 +307,9 @@ export default function ServiceabilityPage() {
                     allowClear
                     placeholder="All tags"
                     value={filters.draft.tag}
-                    onChange={(val) => filters.setFilter("tag", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("tag", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
                     options={TAG_OPTIONS}
@@ -283,7 +325,9 @@ export default function ServiceabilityPage() {
                     allowClear
                     placeholder="All"
                     value={filters.draft.isActive}
-                    onChange={(val) => filters.setFilter("isActive", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("isActive", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
                     options={[
@@ -388,22 +432,22 @@ export default function ServiceabilityPage() {
           pagination={
             pagination
               ? {
-                current: pagination.page,
-                pageSize: pagination.limit,
-                position: ['topRight'],
-                total: pagination.total,
-                pageSizeOptions: [50, 100, 200, 500],
-                showSizeChanger: true,
-                onChange: (p, size) => {
-                  if (size !== pageSize) {
-                    setPageSize(size);
-                    setPage(1);
-                  } else {
-                    setPage(p);
-                  }
-                  setSelectedRowKeys([]);
-                },
-              }
+                  current: pagination.page,
+                  pageSize: pagination.limit,
+                  position: ["topRight"],
+                  total: pagination.total,
+                  pageSizeOptions: [50, 100, 200, 500],
+                  showSizeChanger: true,
+                  onChange: (p, size) => {
+                    if (size !== pageSize) {
+                      setPageSize(size);
+                      setPage(1);
+                    } else {
+                      setPage(p);
+                    }
+                    setSelectedRowKeys([]);
+                  },
+                }
               : false
           }
           locale={{ emptyText: "No locations found" }}
@@ -424,5 +468,24 @@ export default function ServiceabilityPage() {
         onClose={() => setImportModalOpen(false)}
       />
     </div>
+  );
+}
+
+export default function ServiceabilityPage() {
+  return (
+    <Tabs
+      items={[
+        {
+          key: "domestic",
+          label: "Domestic PIN codes",
+          children: <DomesticPostcodes />,
+        },
+        {
+          key: "international",
+          label: "International postcodes",
+          children: <InternationalPostcodes />,
+        },
+      ]}
+    />
   );
 }

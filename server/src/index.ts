@@ -1,3 +1,4 @@
+import { ensureGlobalPostcodeSchema } from "./services/globalPostcodes.js";
 import "./boot.js";
 import express from "express";
 import { createServer } from "http";
@@ -19,8 +20,8 @@ import { ensureInternationalSchema } from "./services/international.js";
 import { seedAdminUser } from "./seeds/adminUser.js";
 import { seedAdminRolePresets } from "./seeds/rolePresets.js";
 import { seedPlans } from "./services/plan.js";
-import { seedReferenceData } from './services/referenceData.js';
-import { applyAdditiveMigrations } from './services/additiveMigrations.js';
+import { seedReferenceData } from "./services/referenceData.js";
+import { applyAdditiveMigrations } from "./services/additiveMigrations.js";
 import { startAllCrons } from "./cron/index.js";
 import { logShopifyConfigStatus } from "./config/shopify.js";
 import { initRealtime } from "./services/realtime.js";
@@ -48,16 +49,22 @@ const PORT = Number(process.env.PORT);
 const morganStream = { write: (msg: string) => logger.http(msg.trimEnd()) };
 
 app.use(helmet());
-app.use(morgan(":method :url :status :res[content-length] – :response-time ms", { stream: morganStream }));
+app.use(
+  morgan(":method :url :status :res[content-length] – :response-time ms", {
+    stream: morganStream,
+  }),
+);
 
 app.use(cors(getCorsOptions()));
 
-app.use(express.json({
-  limit: "5mb",
-  verify: (req, _res, buf) => {
-    (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
-  },
-}));
+app.use(
+  express.json({
+    limit: "5mb",
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  }),
+);
 app.use(cookieParser());
 
 // Publicly served brand assets (e.g. the logo used in HTML emails). Emails are
@@ -79,10 +86,13 @@ app.use("/api", routes);
 async function start() {
   assertRuntimeConfig();
   await connectDB();
-  logger.info('[Migrations] ' + JSON.stringify(await applyAdditiveMigrations()));
+  logger.info(
+    "[Migrations] " + JSON.stringify(await applyAdditiveMigrations()),
+  );
   await ensureOperationsSchema();
   await loadStatusOverrides();
   await ensureInternationalSchema();
+  await ensureGlobalPostcodeSchema();
   await ensureLabelDownloadSchema();
   await ensureBookingProtectionSchema();
   await ensureCourierPrioritySchema();
@@ -93,7 +103,7 @@ async function start() {
   await seedAdminRolePresets();
   await seedPlans();
   await ensureCommercialVersions();
-  logger.info('[ReferenceData] ' + JSON.stringify(await seedReferenceData()));
+  logger.info("[ReferenceData] " + JSON.stringify(await seedReferenceData()));
   startAllCrons();
   logShopifyConfigStatus();
   // Non-blocking: a bad SMTP config should surface in the logs, not stop boot.

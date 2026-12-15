@@ -1,3 +1,7 @@
+import {
+  adminGlobalPostcodesRouter,
+  sellerGlobalPostcodesRouter,
+} from "./globalPostcodes.js";
 import { m5cSellerRouter } from "./m5cSeller.js";
 import { skynetSellerRouter, skynetDocumentRouter } from "./skynetSeller.js";
 import { shipmozoAdminRouter, shipmozoSellerRouter } from "./shipmozo.js";
@@ -7,7 +11,9 @@ import { m5cAdminRouter } from "./m5c.js";
 import { Router } from "express";
 import ratesRouter from "./rates.js";
 import authRouter from "./auth.js";
-import serviceProvidersRouter, { publicServiceProvidersRouter } from "./serviceProviders.js";
+import serviceProvidersRouter, {
+  publicServiceProvidersRouter,
+} from "./serviceProviders.js";
 import couriersRouter from "./couriers.js";
 import usersRouter from "./users.js";
 import locationsRouter from "./locations.js";
@@ -24,10 +30,16 @@ import labelSettingsRouter from "./labelSettings.js";
 import kycRouter from "./kyc.js";
 import adminKycRouter from "./adminKyc.js";
 import courierWebhooksRouter from "./courierWebhooks.js";
-import { customerCodRemittanceRouter, adminCodRemittanceRouter } from "./codRemittance.js";
+import {
+  customerCodRemittanceRouter,
+  adminCodRemittanceRouter,
+} from "./codRemittance.js";
 import { customerInvoiceRouter, adminInvoiceRouter } from "./billingInvoice.js";
 import profileRouter from "./profile.js";
-import { customerBankAccountRouter, adminBankAccountRouter } from "./bankAccounts.js";
+import {
+  customerBankAccountRouter,
+  adminBankAccountRouter,
+} from "./bankAccounts.js";
 import dashboardRouter from "./dashboard.js";
 import adminDashboardRouter from "./adminDashboard.js";
 import b2bAdminRouter from "./b2bAdmin.js";
@@ -42,9 +54,14 @@ import adminStaffRouter from "./adminStaff.js";
 import adminAuditLogsRouter from "./adminAuditLogs.js";
 import adminRolePresetsRouter from "./adminRolePresets.js";
 import publicToolsRouter from "./publicTools.js";
-import storeIntegrationsRouter, { publicStoreIntegrationRouter } from "./storeIntegrations.js";
+import storeIntegrationsRouter, {
+  publicStoreIntegrationRouter,
+} from "./storeIntegrations.js";
 import storeWebhooksRouter from "./storeWebhooks.js";
-import { sellerWeightManagementRouter, adminWeightManagementRouter } from "./weightManagement.js";
+import {
+  sellerWeightManagementRouter,
+  adminWeightManagementRouter,
+} from "./weightManagement.js";
 import creditBillingRouter from "./creditBilling.js";
 import adminWebhooksRouter from "./adminWebhooks.js";
 import apiDocsRouter from "./apiDocs.js";
@@ -52,10 +69,21 @@ import sellerCouriersRouter from "./sellerCouriers.js";
 import courierPrioritiesRouter from "./courierPriorities.js";
 
 import { brand } from "../config/brand.js";
-import adminPortalRouter from './adminPortal.js';
-import { adminOperationsRouter, sellerOperationsRouter, publicEnquiryRouter } from "./operations.js";
-import { adminOperationalSettingsRouter, sellerPackageDefaultsRouter } from "./operationalSettings.js";
-import { internationalRouter, adminInternationalRouter, demoInternationalAdminRouter } from "./international.js";
+import adminPortalRouter from "./adminPortal.js";
+import {
+  adminOperationsRouter,
+  sellerOperationsRouter,
+  publicEnquiryRouter,
+} from "./operations.js";
+import {
+  adminOperationalSettingsRouter,
+  sellerPackageDefaultsRouter,
+} from "./operationalSettings.js";
+import {
+  internationalRouter,
+  adminInternationalRouter,
+  demoInternationalAdminRouter,
+} from "./international.js";
 import demoRouter from "./demo.js";
 import { demoWorkspaceRouter } from "./demoWorkspace.js";
 
@@ -95,7 +123,7 @@ router.use("/service-providers", publicServiceProvidersRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/pickup-addresses", pickupAddressesRouter);
 router.use("/operations", sellerOperationsRouter);
-router.use("/package-defaults",sellerPackageDefaultsRouter);
+router.use("/package-defaults", sellerPackageDefaultsRouter);
 router.use("/couriers", sellerCouriersRouter);
 router.use("/courier-priorities", courierPrioritiesRouter);
 router.use("/orders", ordersRouter);
@@ -123,15 +151,17 @@ router.use("/weight-management", sellerWeightManagementRouter);
 // Admin routes
 router.use("/admin/auth", adminAuthRouter);
 router.use("/admin/operations", adminOperationsRouter);
-router.use("/admin/operational-settings",adminOperationalSettingsRouter);
+router.use("/admin/operational-settings", adminOperationalSettingsRouter);
 router.use("/admin/dashboard", adminDashboardRouter);
-router.use('/admin/portal', adminPortalRouter);
+router.use("/admin/portal", adminPortalRouter);
 router.use("/admin/service-providers/m5c", m5cAdminRouter);
 router.use("/admin/service-providers/skynet", skynetAdminRouter);
 router.use("/admin/service-providers", serviceProvidersRouter);
 router.use("/admin/couriers", couriersRouter);
 router.use("/admin/users", usersRouter);
 router.use("/admin/locations", locationsRouter);
+router.use("/admin/global-postcodes", adminGlobalPostcodesRouter);
+router.use("/global-postcodes", sellerGlobalPostcodesRouter);
 router.use("/admin/b2c-zones", b2cZonesRouter);
 router.use("/admin/b2c-pricing", b2cPricingRouter);
 router.use("/admin/orders", adminOrdersRouter);

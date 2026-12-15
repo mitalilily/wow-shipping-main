@@ -114,6 +114,40 @@ export function ShipmentReview({
           <h3>
             {detail.data.reference} · {detail.data.status}
           </h3>
+          {detail.data.pricing && (
+            <section aria-label="Internal shipment pricing">
+              <h3>Internal pricing � Admin only</h3>
+              {detail.data.pricing.accepted ? (
+                <p>
+                  Courier cost: INR {detail.data.pricing.accepted.provider_cost}{" "}
+                  � Selling price: INR{" "}
+                  {detail.data.pricing.accepted.selling_price} � Markup:{" "}
+                  {detail.data.pricing.accepted.markup_percent}% � Billing:{" "}
+                  {detail.data.pricing.accepted.status}
+                </p>
+              ) : (
+                <>
+                  <p>
+                    Current quote � expires{" "}
+                    {new Date(detail.data.pricing.expiresAt).toLocaleString()}
+                  </p>
+                  {detail.data.pricing.offers?.map((offer: any) => (
+                    <p key={offer.id}>
+                      {offer.service} � Courier cost: INR{" "}
+                      {offer.providerCost ?? "Unavailable"} � Seller price: INR{" "}
+                      {offer.sellingPrice ?? "Unavailable"} � Markup:{" "}
+                      {offer.markupPercent ?? "Unconfigured"}%
+                    </p>
+                  ))}
+                </>
+              )}
+              <p>
+                Pending submissions and cancellation refunds must be reconciled
+                before any manual wallet adjustment. Do not retry an uncertain
+                shipment.
+              </p>
+            </section>
+          )}
           {!basePath.startsWith("/demo") &&
             detail.data.carrier === "skynet" &&
             detail.data.status === "booking_pending" && (

@@ -1,8 +1,17 @@
 import {
+  internationalOrderPricing,
+  internationalMarkup,
+  setInternationalMarkup,
+} from "../services/internationalPricing.js";
+import {
   COMPLIANCE_DOCUMENT_KINDS,
   validateKycSubmission,
 } from "../services/internationalCompliance.js";
-import { storeInternationalDocument, readInternationalDocument, discardInternationalDocument } from "../services/internationalDocumentStorage.js";
+import {
+  storeInternationalDocument,
+  readInternationalDocument,
+  discardInternationalDocument,
+} from "../services/internationalDocumentStorage.js";
 import {
   internationalReadiness,
   clearanceFingerprint,
@@ -15,7 +24,11 @@ import {
   reconcileSkynetBooking,
 } from "./skynetSeller.js";
 import { shipmozoConfigured } from "../services/shipmozoAccount.js";
-import { shipmozoBookingFor, shipmozoInternationalLabel, shipmozoInternationalTracking } from "./shipmozoInternational.js";
+import {
+  shipmozoBookingFor,
+  shipmozoInternationalLabel,
+  shipmozoInternationalTracking,
+} from "./shipmozoInternational.js";
 import { shipmozoScanTime } from "../services/shipmozoTracking.js";
 import { skynetConfigured } from "../services/skynetAccount.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
@@ -140,29 +153,38 @@ internationalRouter.get(
     res.json({
       carriers: await Promise.all(
         (await assignedInternationalCarriers(req.userId!))
-          .filter((id) => !["m5c", "skynet", "shipmozo"].includes(id) || !res.locals.isDemo)
+          .filter(
+            (id) =>
+              !["m5c", "skynet", "shipmozo"].includes(id) || !res.locals.isDemo,
+          )
           .map(async (id) => ({
             id,
             name:
-              id === "shipmozo" ? "Shipmozo International" : id === "skynet"
-                ? "SkyNet Worldwide Express"
-                : id === "m5c"
-                  ? "M5C International"
-                  : id === "dhl"
-                    ? "DHL Express"
-                    : id === "fedex"
-                      ? "FedEx"
-                      : "Aramex",
+              id === "shipmozo"
+                ? "Shipmozo International"
+                : id === "skynet"
+                  ? "SkyNet Worldwide Express"
+                  : id === "m5c"
+                    ? "M5C International"
+                    : id === "dhl"
+                      ? "DHL Express"
+                      : id === "fedex"
+                        ? "FedEx"
+                        : "Aramex",
             bookingAvailable:
-              id === "shipmozo" ? !res.locals.isDemo && process.env.LIVE_COURIER_BOOKING_ENABLED === "true" && await shipmozoConfigured() : id === "skynet"
+              id === "shipmozo"
                 ? !res.locals.isDemo &&
                   process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
-                  (await skynetConfigured())
-                : id === "m5c"
+                  (await shipmozoConfigured())
+                : id === "skynet"
                   ? !res.locals.isDemo &&
                     process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
-                    (await m5cConfigured())
-                  : demoEnabled(),
+                    (await skynetConfigured())
+                  : id === "m5c"
+                    ? !res.locals.isDemo &&
+                      process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
+                      (await m5cConfigured())
+                    : demoEnabled(),
             mode: ["m5c", "skynet", "shipmozo"].includes(id) ? "live" : "demo",
           })),
       ),
@@ -312,44 +334,54 @@ internationalRouter.post(
       .replace(/[^\p{L}\p{N} ._-]/gu, "_")
       .slice(0, 150);
     let documentReference = "";
-    try { await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${req.userId!}, 0))`,
-      );
-      if (res.locals.isDemo) {
-        const total = (
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtextextended(${req.userId!}, 0))`,
+        );
+        if (res.locals.isDemo) {
+          const total = (
+            (await tx.execute(
+              sql`SELECT count(*)::int AS count,coalesce(sum(size),0)::int AS bytes FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid`,
+            )) as any
+          ).rows[0];
+          if (
+            total.count >= 20 ||
+            total.bytes + req.file!.size > 12 * 1024 * 1024
+          )
+            throw new AppError(
+              400,
+              "Demo document limit reached. Use the sample KYC files to explore the workflow.",
+            );
+        }
+        const count = (
           (await tx.execute(
-            sql`SELECT count(*)::int AS count,coalesce(sum(size),0)::int AS bytes FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid`,
+            sql`SELECT count(*)::int AS count FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid AND kind=${req.body.kind}`,
           )) as any
-        ).rows[0];
-        if (
-          total.count >= 20 ||
-          total.bytes + req.file!.size > 12 * 1024 * 1024
-        )
+        ).rows[0].count;
+        if (count >= 5)
           throw new AppError(
             400,
-            "Demo document limit reached. Use the sample KYC files to explore the workflow.",
+            "You can upload up to five files per document type",
           );
-      }
-      const count = (
-        (await tx.execute(
-          sql`SELECT count(*)::int AS count FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid AND kind=${req.body.kind}`,
-        )) as any
-      ).rows[0].count;
-      if (count >= 5)
-        throw new AppError(
-          400,
-          "You can upload up to five files per document type",
+        documentReference = await storeInternationalDocument(
+          req.userId!,
+          id,
+          req.file!.buffer,
+          !res.locals.isDemo,
         );
-      documentReference = await storeInternationalDocument(req.userId!,id,req.file!.buffer,!res.locals.isDemo);
-      await tx.execute(
-        sql`INSERT INTO wowshipping_international_documents(id,user_id,kind,name,mime,size,encrypted_data) VALUES(${id}::uuid,${req.userId!}::uuid,${req.body.kind},${name},${req.file!.mimetype},${req.file!.size},${documentReference})`,
-      );
-      // Changing evidence revokes an existing approval until the next review.
-      await tx.execute(
-        sql`UPDATE wowshipping_international_profiles SET status='draft',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section='kyc' AND ${["pan", "identity", "aadhaarFront", "aadhaarBack", "signature", "iec", "adCode", "addressProof", "businessRegistration", "authorisation", "gstCertificate"].includes(req.body.kind)}`,
-      );
-    }); } catch(error) { await discardInternationalDocument(req.userId!,id,documentReference); throw error; }
+        await tx.execute(
+          sql`INSERT INTO wowshipping_international_documents(id,user_id,kind,name,mime,size,encrypted_data) VALUES(${id}::uuid,${req.userId!}::uuid,${req.body.kind},${name},${req.file!.mimetype},${req.file!.size},${documentReference})`,
+        );
+        // Changing evidence revokes an existing approval until the next review.
+        await tx.execute(
+          sql`UPDATE wowshipping_international_profiles SET status='draft',revision=revision+1,updated_at=now() WHERE user_id=${req.userId!}::uuid AND section='kyc' AND ${["pan", "identity", "aadhaarFront", "aadhaarBack", "signature", "iec", "adCode", "addressProof", "businessRegistration", "authorisation", "gstCertificate"].includes(req.body.kind)}`,
+        );
+      });
+    } catch (error) {
+      await discardInternationalDocument(req.userId!, id, documentReference);
+      throw error;
+    }
     await internationalAudit(req.actorId!, req.userId!, "upload-document", id);
     res.status(201).json({
       id,
@@ -385,6 +417,12 @@ function serializeOrder(row: any) {
     status: row.status,
     awb: row.awb,
     booking: row.demo_booking || null,
+    shippingPrice:
+      row.international_selling_price == null
+        ? null
+        : Number(row.international_selling_price),
+    shippingCurrency: row.international_selling_price == null ? null : "INR",
+    billingStatus: row.international_billing_status || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     data: JSON.parse(
@@ -396,7 +434,7 @@ internationalRouter.get(
   "/orders",
   asyncHandler(async (req, res) => {
     const data = await rows(
-      sql`SELECT * FROM wowshipping_international_orders WHERE user_id=${req.userId!}::uuid ORDER BY created_at DESC LIMIT 1000`,
+      sql`SELECT o.*,c.selling_price AS international_selling_price,c.status AS international_billing_status FROM wowshipping_international_orders o LEFT JOIN wowshipping_international_charges c ON c.order_id=o.id WHERE o.user_id=${req.userId!}::uuid ORDER BY o.created_at DESC LIMIT 1000`,
     );
     res.setHeader("Cache-Control", "no-store");
     res.json({ orders: data.map(serializeOrder) });
@@ -406,7 +444,7 @@ internationalRouter.get(
   "/orders/:id",
   asyncHandler(async (req, res) => {
     const [row] = await rows(
-      sql`SELECT * FROM wowshipping_international_orders WHERE user_id=${req.userId!}::uuid AND id=${uuid(req.params.id)}::uuid`,
+      sql`SELECT o.*,c.selling_price AS international_selling_price,c.status AS international_billing_status FROM wowshipping_international_orders o LEFT JOIN wowshipping_international_charges c ON c.order_id=o.id WHERE o.user_id=${req.userId!}::uuid AND o.id=${uuid(req.params.id)}::uuid`,
     );
     if (!row) throw new AppError(404, "Order not found");
     res.setHeader("Cache-Control", "no-store");
@@ -445,9 +483,17 @@ internationalRouter.get(
     );
     if (!row) throw new AppError(404, "Order not found");
     if (row.carrier === "shipmozo") {
-      if (kind !== "label") throw new AppError(409,"Use the reviewed export documents for your customs invoice and packing list");
-      res.set({"Content-Type":"application/pdf","Cache-Control":"private, no-store"});
-      res.send(await shipmozoInternationalLabel(req.userId!,row.id)); return;
+      if (kind !== "label")
+        throw new AppError(
+          409,
+          "Use the reviewed export documents for your customs invoice and packing list",
+        );
+      res.set({
+        "Content-Type": "application/pdf",
+        "Cache-Control": "private, no-store",
+      });
+      res.send(await shipmozoInternationalLabel(req.userId!, row.id));
+      return;
     }
     if (row.carrier === "skynet") {
       if (kind !== "label")
@@ -469,7 +515,7 @@ internationalRouter.get(
           409,
           "M5C supplies the carrier label. Obtain customs invoice and packing list from your export documents.",
         );
-      const pdf = await m5cOrderLabel(req.userId!,row.id);
+      const pdf = await m5cOrderLabel(req.userId!, row.id);
       res.set({
         "Content-Type": "application/pdf",
         "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
@@ -777,8 +823,23 @@ internationalRouter.get(
         "No international shipment with this AWB was found in your account",
       );
     if (order.carrier === "shipmozo") {
-      const tracking=await shipmozoInternationalTracking(req.userId!,order.id);
-      res.json({order:{...order,status:tracking.current_status||order.status},events:(tracking.scan_detail||[]).map((s:any)=>({status:s.status,title:s.status,description:s.location,occurred_at:shipmozoScanTime(s.date)})),mode:"live",canAdvance:false,message:"Live courier tracking"});return;
+      const tracking = await shipmozoInternationalTracking(
+        req.userId!,
+        order.id,
+      );
+      res.json({
+        order: { ...order, status: tracking.current_status || order.status },
+        events: (tracking.scan_detail || []).map((s: any) => ({
+          status: s.status,
+          title: s.status,
+          description: s.location,
+          occurred_at: shipmozoScanTime(s.date),
+        })),
+        mode: "live",
+        canAdvance: false,
+        message: "Live courier tracking",
+      });
+      return;
     }
     if (order.carrier === "skynet") {
       const result = await skynetOrderTracking(req.userId!, order.id);
@@ -864,6 +925,41 @@ export function createInternationalAdminRouter(demo = false) {
       next();
     });
   } else adminInternationalRouter.use(requireSuperadminAuth);
+  if (!demo) {
+    adminInternationalRouter.get(
+      "/pricing",
+      asyncHandler(async (_req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        const providers = await Promise.all(
+          ["shipmozo", "skynet"].map(async (carrier) => {
+            try {
+              return { carrier, ...(await internationalMarkup(carrier)) };
+            } catch (error) {
+              if ((error as any).status !== 409) throw error;
+              return { carrier, percent: null };
+            }
+          }),
+        );
+        res.json({ providers });
+      }),
+    );
+    adminInternationalRouter.put(
+      "/pricing/:carrier",
+      asyncHandler(async (req, res) => {
+        const policy = await setInternationalMarkup(
+          req.params.carrier,
+          req.body.percent,
+        );
+        await internationalAudit(
+          req.actorId!,
+          req.actorId!,
+          "international-markup-updated",
+          req.params.carrier,
+        );
+        res.json(policy);
+      }),
+    );
+  }
   if (!demo)
     adminInternationalRouter.post(
       "/demo-account",
@@ -951,7 +1047,8 @@ export function createInternationalAdminRouter(demo = false) {
       }
       if (order.carrier === "shipmozo" && order.awb) {
         const booking = await shipmozoBookingFor(order.user_id, order.id);
-        snapshot = booking.exporterSnapshot || null; pickupSnapshot = booking.pickupSnapshot || null;
+        snapshot = booking.exporterSnapshot || null;
+        pickupSnapshot = booking.pickupSnapshot || null;
       }
       if (order.carrier === "m5c" && order.awb) {
         const booking = await m5cBookingFor(order.user_id, order.id);
@@ -968,6 +1065,9 @@ export function createInternationalAdminRouter(demo = false) {
       res.setHeader("Cache-Control", "no-store");
       res.json({
         ...data,
+        pricing: demo
+          ? null
+          : await internationalOrderPricing(order.id, order.carrier),
         documents: docs.filter((d) =>
           (data.data.documentIds || []).includes(d.id),
         ),
