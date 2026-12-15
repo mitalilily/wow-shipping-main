@@ -27,7 +27,11 @@ external-service configuration and verification limits.
 The root URL opens the seller application. The former marketing homepage has
 been removed; the other application and public resource pages are retained.
 
-## Configuration
+## VPS deployment
+
+Production uses `app.wowshippings.com` for sellers, `admin.wowshippings.com` for administrators and `api.wowshippings.com` for the backend. The existing landing site remains at `wowshippings.com`; its main CTAs open seller authentication. See [VPS deployment and operations](docs/vps-deployment.md) for PostgreSQL initialization, Linux builds, PM2 startup, Nginx, DNS, SSL renewal and private environment configuration. The VPS uses a new dedicated database; the older Render data is not imported.
+
+## Previous Render configuration
 
 The current Render project is **WOW Shipping**, with separate API, seller and
 admin services. The backend and database use Render's private network in

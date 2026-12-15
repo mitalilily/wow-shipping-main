@@ -100,7 +100,7 @@ async function start() {
   void verifyMailer();
   const httpServer = createServer(app);
   initRealtime(httpServer);
-  httpServer.listen(PORT, () => {
+  httpServer.listen(PORT, process.env.HOST || "0.0.0.0", () => {
     logger.info(`Server listening on port ${PORT}`);
   });
 }

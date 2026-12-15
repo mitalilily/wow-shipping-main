@@ -1,0 +1,23 @@
+[Unit]
+Description=WOW Shipping PM2 process manager
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=forking
+User=wowshipping-app
+Group=wowshipping-app
+Environment=PM2_HOME=/opt/wowshipping/shared/.pm2
+Environment=HOME=/opt/wowshipping/shared
+Environment=PATH=/opt/wowshipping/runtime/bin:/usr/local/bin:/usr/bin:/bin
+PIDFile=/opt/wowshipping/shared/.pm2/pm2.pid
+ExecStart=/opt/wowshipping/runtime/bin/pm2 resurrect
+ExecReload=/opt/wowshipping/runtime/bin/pm2 reload all
+ExecStop=/opt/wowshipping/runtime/bin/pm2 kill
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
