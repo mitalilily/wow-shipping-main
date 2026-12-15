@@ -7,6 +7,9 @@ export interface ServiceabilityParams {
   height?: number;
   paymentType: "prepaid" | "cod";
   orderAmount?: number;
+  codAmount?: number;
+  orderType?: "B2B" | "B2C";
+  packages?: Array<{ weight?: number; length: number; breadth: number; height: number }>;
 }
 
 export interface ServiceabilityResult {
@@ -53,6 +56,7 @@ export interface OrderCreationParams {
 
   // Pickup address
   pickup: {
+    id?: string;
     /**
      * The pickup address nickname. Aggregators like Shiprocket bill against a
      * registered pickup-location *nickname* rather than an inline address, so

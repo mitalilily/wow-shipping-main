@@ -14,6 +14,9 @@ import {
   skynetOrderTracking,
   reconcileSkynetBooking,
 } from "./skynetSeller.js";
+import { shipmozoConfigured } from "../services/shipmozoAccount.js";
+import { shipmozoBookingFor, shipmozoInternationalLabel, shipmozoInternationalTracking } from "./shipmozoInternational.js";
+import { shipmozoScanTime } from "../services/shipmozoTracking.js";
 import { skynetConfigured } from "../services/skynetAccount.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
 import { m5cConfigured } from "../services/m5cAccounts.js";
@@ -137,11 +140,11 @@ internationalRouter.get(
     res.json({
       carriers: await Promise.all(
         (await assignedInternationalCarriers(req.userId!))
-          .filter((id) => !["m5c", "skynet"].includes(id) || !res.locals.isDemo)
+          .filter((id) => !["m5c", "skynet", "shipmozo"].includes(id) || !res.locals.isDemo)
           .map(async (id) => ({
             id,
             name:
-              id === "skynet"
+              id === "shipmozo" ? "Shipmozo International" : id === "skynet"
                 ? "SkyNet Worldwide Express"
                 : id === "m5c"
                   ? "M5C International"
@@ -151,7 +154,7 @@ internationalRouter.get(
                       ? "FedEx"
                       : "Aramex",
             bookingAvailable:
-              id === "skynet"
+              id === "shipmozo" ? !res.locals.isDemo && process.env.LIVE_COURIER_BOOKING_ENABLED === "true" && await shipmozoConfigured() : id === "skynet"
                 ? !res.locals.isDemo &&
                   process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
                   (await skynetConfigured())
@@ -160,7 +163,7 @@ internationalRouter.get(
                     process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
                     (await m5cConfigured())
                   : demoEnabled(),
-            mode: ["m5c", "skynet"].includes(id) ? "live" : "demo",
+            mode: ["m5c", "skynet", "shipmozo"].includes(id) ? "live" : "demo",
           })),
       ),
     });
@@ -441,6 +444,11 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!row) throw new AppError(404, "Order not found");
+    if (row.carrier === "shipmozo") {
+      if (kind !== "label") throw new AppError(409,"Use the reviewed export documents for your customs invoice and packing list");
+      res.set({"Content-Type":"application/pdf","Cache-Control":"private, no-store"});
+      res.send(await shipmozoInternationalLabel(req.userId!,row.id)); return;
+    }
     if (row.carrier === "skynet") {
       if (kind !== "label")
         throw new AppError(
@@ -581,7 +589,7 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!order) throw new AppError(404, "Order not found");
-    if (["m5c", "skynet"].includes(order.carrier))
+    if (["m5c", "skynet", "shipmozo"].includes(order.carrier))
       throw new AppError(
         409,
         "Use this courier’s live booking section for service selection and quotes.",
@@ -629,7 +637,7 @@ internationalRouter.post(
         )) as any
       ).rows[0];
       if (!order) throw new AppError(404, "Order not found");
-      if (["m5c", "skynet"].includes(order.carrier))
+      if (["m5c", "skynet", "shipmozo"].includes(order.carrier))
         throw new AppError(409, "Use the live courier booking section");
       if (order.demo_booking) return order;
       if (order.status !== "ready")
@@ -737,7 +745,7 @@ internationalRouter.post(
     );
     const assigned = await assignedInternationalCarriers(req.userId!);
     const quotes = assigned
-      .filter((carrier) => !["m5c", "skynet"].includes(carrier))
+      .filter((carrier) => !["m5c", "skynet", "shipmozo"].includes(carrier))
       .map((carrier) =>
         demoQuote(carrier, {
           weight,
@@ -768,6 +776,10 @@ internationalRouter.get(
         404,
         "No international shipment with this AWB was found in your account",
       );
+    if (order.carrier === "shipmozo") {
+      const tracking=await shipmozoInternationalTracking(req.userId!,order.id);
+      res.json({order:{...order,status:tracking.current_status||order.status},events:(tracking.scan_detail||[]).map((s:any)=>({status:s.status,title:s.status,description:s.location,occurred_at:shipmozoScanTime(s.date)})),mode:"live",canAdvance:false,message:"Live courier tracking"});return;
+    }
     if (order.carrier === "skynet") {
       const result = await skynetOrderTracking(req.userId!, order.id);
       res.json({
@@ -936,6 +948,10 @@ export function createInternationalAdminRouter(demo = false) {
         const booking = await skynetBookingFor(order.user_id, order.id);
         snapshot = booking.exporterSnapshot || null;
         pickupSnapshot = booking.pickupSnapshot || null;
+      }
+      if (order.carrier === "shipmozo" && order.awb) {
+        const booking = await shipmozoBookingFor(order.user_id, order.id);
+        snapshot = booking.exporterSnapshot || null; pickupSnapshot = booking.pickupSnapshot || null;
       }
       if (order.carrier === "m5c" && order.awb) {
         const booking = await m5cBookingFor(order.user_id, order.id);

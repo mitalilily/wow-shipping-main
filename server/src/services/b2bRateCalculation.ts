@@ -254,6 +254,8 @@ export async function fetchB2bAvailableCouriers(
     origin,
     destination,
     weight: totalWeightG,
+    orderType: "B2B",
+    packages,
     paymentType,
     orderAmount,
   });
@@ -276,6 +278,8 @@ export async function fetchB2bAvailableCouriers(
       continue;
     }
     if (!serviceableAccountIds.has(boundAccountId)) continue;
+    const serviceable = byAccountId.get(boundAccountId)?.serviceableCouriers;
+    if (c.serviceProvider === "shipmozo" && !serviceable?.some(name => name.trim().toLowerCase() === c.name.trim().toLowerCase())) continue;
     serviceableCouriers.push({ ...c, accountId: boundAccountId });
   }
 

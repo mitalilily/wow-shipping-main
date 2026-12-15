@@ -1,5 +1,7 @@
 import { m5cSellerRouter } from "./m5cSeller.js";
 import { skynetSellerRouter, skynetDocumentRouter } from "./skynetSeller.js";
+import { shipmozoAdminRouter, shipmozoSellerRouter } from "./shipmozo.js";
+import { shipmozoInternationalRouter } from "./shipmozoInternational.js";
 import { skynetAdminRouter } from "./skynet.js";
 import { m5cAdminRouter } from "./m5c.js";
 import { Router } from "express";
@@ -98,6 +100,9 @@ router.use("/couriers", sellerCouriersRouter);
 router.use("/courier-priorities", courierPrioritiesRouter);
 router.use("/orders", ordersRouter);
 router.use("/international/m5c", m5cSellerRouter);
+router.use("/shipmozo", shipmozoSellerRouter);
+router.use("/international/shipmozo", shipmozoInternationalRouter);
+router.use("/admin/service-providers/shipmozo", shipmozoAdminRouter);
 router.use("/international/skynet", skynetDocumentRouter, skynetSellerRouter);
 router.use("/international", internationalRouter);
 router.use("/demo", demoRouter);

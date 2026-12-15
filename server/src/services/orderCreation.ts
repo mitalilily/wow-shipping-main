@@ -435,6 +435,7 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
     paymentType: input.paymentType,
     orderDate: input.orderDate,
     pickup: {
+      id: pickupAddr.id,
       // Aggregators (Shiprocket) book against the registered pickup nickname.
       nickname: pickupAddr.nickname ?? "",
       contactName: pickupAddr.contactName ?? "",

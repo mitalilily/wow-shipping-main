@@ -4,6 +4,7 @@ import { HelpCircle } from "lucide-react";
 import { api } from "@/lib/api";
 
 export const carrierNames: Record<string, string> = {
+  shipmozo: "Shipmozo International",
   skynet: "SkyNet Worldwide Express",
   m5c: "M5C International",
   aramex: "Aramex",
@@ -146,6 +147,7 @@ export function errorMessage(error: any) {
   );
 }
 export function CarrierLogo({ carrier }: { carrier: string }) {
+  if (carrier === "shipmozo") return <strong>International courier services</strong>;
   if (carrier === "skynet") return <strong>SkyNet Worldwide Express</strong>;
   if(carrier === "m5c") return <strong>M5C International</strong>;
   return (

@@ -43,6 +43,7 @@ import { StatChip } from "./components/StatChip";
 import { StatusJourney, NORMAL_JOURNEY } from "./components/StatusJourney";
 import { TrackingTimeline } from "./components/TrackingTimeline";
 import { OrderActions } from "./components/OrderActions";
+import { ShipmozoOperations } from "./components/ShipmozoOperations";
 
 export function OrderDetailPage() {
   const [searchParams] = useSearchParams();
@@ -366,6 +367,7 @@ export function OrderDetailPage() {
 
       {/* ── Actions Bar ──────────────────────────────────────────────────── */}
       <OrderActions order={order} />
+      {order.serviceProvider === "shipmozo" && <ShipmozoOperations order={order} />}
 
       {/* ── Status Journey ───────────────────────────────────────────────── */}
       <motion.div

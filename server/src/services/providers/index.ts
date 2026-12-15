@@ -12,6 +12,7 @@ import { EkartProvider } from "./EkartProvider.js";
 import { ShipexProvider } from "./ShipexProvider.js";
 import { DtdcProvider } from "./DtdcProvider.js";
 import { ShiprocketProvider } from "./ShiprocketProvider.js";
+import { ShipmozoProvider } from "./ShipmozoProvider.js";
 
 export { BaseProvider } from "./BaseProvider.js";
 export type { ProviderAccount, ServiceProviderCredentials } from "./BaseProvider.js";
@@ -32,6 +33,7 @@ const B2C_CLASSES: Record<string, ProviderClass> = {
   shipexindia: ShipexProvider,
   dtdc: DtdcProvider,
   shiprocket: ShiprocketProvider,
+  shipmozo: ShipmozoProvider,
 };
 
 /**

@@ -1,5 +1,6 @@
 import M5cCredentialCard from "./components/M5cCredentialCard";
 import SkynetCredentialCard from "./components/SkynetCredentialCard";
+import ShipmozoCredentialCard from "./components/ShipmozoCredentialCard";
 import { useEffect, useState } from "react";
 import { Button, Switch, Tooltip, Typography, Empty } from "antd";
 import {
@@ -245,6 +246,7 @@ export default function ServiceProvidersPage() {
 
   return (
     <div className="space-y-6">
+      <ShipmozoCredentialCard />
       <M5cCredentialCard />
       <SkynetCredentialCard />
       <PageHeader
@@ -307,7 +309,7 @@ export default function ServiceProvidersPage() {
           expandedRowRender: (record) => (
             <ProviderCredentialsExpanded provider={record} />
           ),
-          rowExpandable: () => true,
+          rowExpandable: (record) => record.serviceProvider !== "shipmozo",
         }}
       />
 

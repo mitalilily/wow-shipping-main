@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 const names: Record<string, string> = {
   skynet: "SkyNet Worldwide Express",
   m5c: "M5C International",
+  shipmozo: "Shipmozo International",
   aramex: "Aramex",
   dhl: "DHL Express",
   fedex: "FedEx",

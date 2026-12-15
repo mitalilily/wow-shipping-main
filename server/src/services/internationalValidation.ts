@@ -1,5 +1,6 @@
 import { internationalExtras } from "./internationalCompliance.js";
 import { AppError } from "../utils/AppError.js";
+import { validateShipmozoInternational } from "./shipmozoInternational.js";
 
 export const INTERNATIONAL_CARRIERS = [
   "aramex",
@@ -7,6 +8,7 @@ export const INTERNATIONAL_CARRIERS = [
   "fedex",
   "m5c",
   "skynet",
+  "shipmozo",
 ] as const;
 export type InternationalCarrier = (typeof INTERNATIONAL_CARRIERS)[number];
 export const PROFILE_FIELDS: Record<string, string[]> = {
@@ -238,6 +240,16 @@ export function validateInternationalOrder(value: any, complete = true) {
     throw new AppError(400, "Invalid goods type");
 
   internationalExtras(value, data, complete);
+  if (data.carrier === "shipmozo") {
+    data.shipmozo = {};
+    for (const field of ["stateId", "shipmentPurpose", "invoiceTerms", "incoterms", "exportType", "lutIssueDate", "documentValue", "ewaybill"]) {
+      const v=value.shipmozo?.[field];
+      if(v===undefined) continue;
+      if(!["string","number"].includes(typeof v)||String(v).length>100)throw new AppError(400,`Invalid Shipmozo ${field}`);
+      data.shipmozo[field]=String(v).trim();
+    }
+    validateShipmozoInternational(data, complete);
+  }
   if (data.carrier === "skynet") {
     const source = value.skynet || {};
     if (typeof source !== "object" || Array.isArray(source))

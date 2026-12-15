@@ -39,6 +39,12 @@ type WebhookEventType =
  * Usage: courierStatusMap[providerSlug][courierStatusString] → OrderStatus | undefined
  */
 export const courierStatusMap: Record<string, Record<string, OrderStatus>> = {
+  shipmozo: {
+    "Pickup Pending": "booked", "Pickup Scheduled": "pickup_initiated", "Picked Up": "shipped",
+    "In Transit": "in_transit", "Out For Delivery": "out_for_delivery", "Delivered": "delivered",
+    "Undelivered": "ndr", "NDR": "ndr", "RTO Initiated": "rto_initiated", "RTO In Transit": "rto_in_transit",
+    "RTO Delivered": "rto_delivered", "Cancelled": "cancelled", "Lost": "lost",
+  },
   // ─── Delhivery ──────────────────────────────────────────────
   // Delhivery's webhook pushes BOTH a StatusType code (UD, DL, RT, PP, PU, CN)
   // AND a Status string. The same Status string means different things based on

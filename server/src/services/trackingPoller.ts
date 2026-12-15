@@ -13,6 +13,7 @@ import {
 } from "./webhookProcessor.js";
 import { createProvider, loadActiveAccounts, type BaseProvider, type ProviderAccount } from "./providers/index.js";
 import logger from "../config/logger.js";
+import { normalizeShipmozoTracking } from "./shipmozoTracking.js";
 
 const TAG = "[TrackingPoller]";
 
@@ -54,6 +55,7 @@ const DELIVERY_CORRECTION_RECHECK_DAYS = 30;
 // completes instead of losing the tail of a run to HTTP 429 responses.
 const PROVIDER_REQUEST_INTERVAL_MS: Record<string, number> = {
   shiprocket: 1_000,
+  shipmozo: 350,
 };
 
 function sleep(ms: number): Promise<void> {
@@ -81,6 +83,7 @@ const POLL_TARGETS: Array<{
   { slug: "delhivery_b2b", normalize: normalizeDelhiveryB2bTracking },
   { slug: "dtdc", normalize: normalizeDtdcTracking },
   { slug: "shiprocket", normalize: normalizeShiprocketTracking },
+  { slug: "shipmozo", normalize: normalizeShipmozoTracking },
 ];
 
 export interface PollTrackingOptions {

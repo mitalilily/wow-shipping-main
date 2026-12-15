@@ -1,0 +1,383 @@
+# Shipmozo LIVE API templates. Run individual requests only.
+@base = https://shipping-api.com/app/api/v1
+@publicKey = {{$processEnv SHIPMOZO_PUBLIC_KEY}}
+@privateKey = {{$processEnv SHIPMOZO_PRIVATE_KEY}}
+@awb = REPLACE_WITH_OWNED_AWB
+@order = REPLACE_WITH_CONFIRMED_PROVIDER_ORDER_ID
+
+### Get Api Version Detail
+GET {{base}}/info
+Content-Type: application/json
+Accept: application/json
+
+### Get Countries
+GET {{base}}/countries
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+### Get States
+GET {{base}}/states?country_id=REPLACE_WITH_COUNTRY_ID
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: country_id (required)
+
+### Check Pincode Serviceability
+POST {{base}}/pincode-serviceability
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "pickup_pincode": "122001",
+  "delivery_pincode": "110001"
+}
+
+### Get Return Reason
+GET {{base}}/get-return-reason
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+### Track Order Shipment Status
+GET {{base}}/track-order?awb_number={{awb}}
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: awb_number (required)
+
+### create shipper — LIVE MUTATION: verify inputs before sending
+POST {{base}}/create-shipper
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Rahul",
+  "phone": "9876543210",
+  "email": "test@gmail.com",
+  "address_line_one": "delhi railway station",
+  "address_line_two": "new delhi",
+  "pin_code": "141211",
+  "status": 1
+}
+
+### Get Order Label
+GET {{base}}/get-order-label/{{awb}}?type_of_label=PDF
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: type_of_label
+
+### Push Order — LIVE MUTATION: verify inputs before sending
+POST {{base}}/push-order
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "ordID",
+  "order_date": "2024-01-06",
+  "consignee_name": "John",
+  "consignee_phone": "8000042323",
+  "consignee_alternate_phone": "8000042323",
+  "consignee_email": "johnhelp@gmail.com",
+  "consignee_address_line_one": "Sector 49",
+  "consignee_address_line_two": "Sohna Road",
+  "consignee_pin_code": "122001",
+  "consignee_city": "Gurgaon",
+  "consignee_state": "Haryana",
+  "product_detail": [
+    {
+      "name": "Laptop",
+      "sku_number": "22",
+      "quantity": 1,
+      "discount": "",
+      "hsn": "#123",
+      "unit_price": 1000,
+      "product_category": "Other"
+    }
+  ],
+  "payment_type": "PREPAID",
+  "weight_unit": "gm",
+  "weight": "500",
+  "length": "10",
+  "width": "20",
+  "height": "15",
+  "type_of_package": "SPS"
+}
+
+### international Push Order — LIVE MUTATION: verify inputs before sending
+POST {{base}}/international-push-order
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "ordID",
+  "order_date": "2024-01-06",
+  "consignee_name": "John",
+  "consignee_company_name": "John",
+  "consignee_phone": "5168987663",
+  "consignee_alternate_phone": "5168987665",
+  "consignee_email": "johnhelp@gmail.com",
+  "consignee_address_line_one": "35 Ashford Albert",
+  "consignee_address_line_two": "Pinto Road",
+  "consignee_country_id": "233",
+  "consignee_pin_code": "11507",
+  "consignee_city": "Albertson",
+  "consignee_state_id": "1452",
+  "row_content": [
+    {
+      "name": "Laptop",
+      "sku_number": "22",
+      "quantity": 1,
+      "discount": "",
+      "hsn": "#123",
+      "unit_price": 1000,
+      "tax": 0,
+      "product_category": "Other"
+    }
+  ],
+  "type_of_package": "SPS",
+  "shipment_purpose": "SCSB4",
+  "weight_unit": "kg",
+  "weight": 0.5,
+  "length": "10",
+  "width": "20",
+  "height": "15",
+  "currency": "INR",
+  "terms_of_invoice": "FOB",
+  "ecomm": "NO",
+  "invoice_date": "2025-04-01",
+  "meis": "NO",
+  "export_type": "NA",
+  "incoterms": "DDP"
+}
+
+### Push Return Order — LIVE MUTATION: verify inputs before sending
+POST {{base}}/push-return-order
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "ordID",
+  "order_date": "2024-07-27",
+  "pickup_name": "John",
+  "pickup_phone": "8000042323",
+  "pickup_email": "johnhelp@gmail.com",
+  "pickup_address_line_one": "Sector 49",
+  "pickup_address_line_two": "Sohna Road",
+  "pickup_pin_code": "122001",
+  "pickup_city": "Gurgaon",
+  "pickup_state": "Haryana",
+  "product_detail": [
+    {
+      "name": "Product Name",
+      "sku_number": "22",
+      "quantity": 1,
+      "discount": "",
+      "hsn": "#123",
+      "unit_price": 1000,
+      "product_category": "Other"
+    }
+  ],
+  "payment_type": "PREPAID",
+  "weight_unit": "gm",
+  "weight": "200",
+  "length": "10",
+  "width": "500",
+  "height": "15",
+  "customer_request": "REFUND"
+}
+
+### Assign Courier — LIVE MUTATION: verify inputs before sending
+POST {{base}}/assign-courier
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "test123",
+  "courier_id": "1"
+}
+
+### Schedule Pickup (Optional) — LIVE MUTATION: verify inputs before sending
+POST {{base}}/schedule-pickup
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "test123"
+}
+
+### cancel order — LIVE MUTATION: verify inputs before sending
+POST {{base}}/cancel-order
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "test123",
+  "awb_number": "38389839839839"
+}
+
+### Auto Assign Order — LIVE MUTATION: verify inputs before sending
+POST {{base}}/auto-assign-order
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "test123"
+}
+
+### Generate Manifest
+GET {{base}}/generate-manifest?awb_numbers={{awb}}
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: awb_numbers (required)
+
+### Get Ndr Orders
+GET {{base}}/get-ndr-all
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: from, to, per_page, page
+
+### NDR Action — LIVE MUTATION: verify inputs before sending
+POST {{base}}/ndr-action/{{awb}}?action=REATTEMPT
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: action (required)
+
+### Get Order Detail
+GET {{base}}/get-order-detail/{{order}}
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+### Rate Calculator
+POST {{base}}/rate-calculator
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "pickup_pincode": "122001",
+  "delivery_pincode": "110001",
+  "payment_type": "PREPAID",
+  "shipment_type": "FORWARD",
+  "order_amount": "1000",
+  "type_of_package": "SPS",
+  "rov_type": "ROV_OWNER",
+  "weight": "500",
+  "dimensions": [
+    {
+      "no_of_box": "1",
+      "length": "22",
+      "width": "10",
+      "height": "10"
+    }
+  ]
+}
+
+### International Rate Calculator
+POST {{base}}/international-rate-calculator
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "pickup_pincode": "122001",
+  "delivery_pincode": "110001",
+  "delivery_country_id": "2",
+  "order_amount": "1000",
+  "type_of_package": "SPS",
+  "shipment_purpose": "SCSB4",
+  "weight": "500",
+  "dimensions": [
+    {
+      "no_of_box": "1",
+      "length": "22",
+      "width": "10",
+      "height": "10"
+    }
+  ]
+}
+
+### Login
+POST {{base}}/login
+Content-Type: application/json
+Accept: application/json
+
+{}
+
+### Get Warehouses
+GET {{base}}/get-warehouses
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+# Query parameters: page
+
+### create Warehouse — LIVE MUTATION: verify inputs before sending
+POST {{base}}/create-warehouse
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "address_title": "test123",
+  "name": "Rahul",
+  "phone": "9876543210",
+  "alternate_phone": "9876543210",
+  "email": "test@gmail.com",
+  "address_line_one": "delhi railway station",
+  "address_line_two": "new delhi",
+  "pin_code": "141211"
+}
+
+### Order Update Warehouse — LIVE MUTATION: verify inputs before sending
+POST {{base}}/order/update-warehouse
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "order_id": "test123",
+  "warehouse_id": "1"
+}
+
+### Previously generated manifest files
+GET {{base}}/get-manifests?awb_numbers={{awb}}
+public-key: {{publicKey}}
+private-key: {{privateKey}}
+Accept: application/json
