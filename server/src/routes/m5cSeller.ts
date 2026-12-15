@@ -1,3 +1,4 @@
+import { requireClearanceReview } from "../services/internationalReadiness.js";
 import { requireLiveCourierBooking } from "../services/liveBookingGate.js";
 import type { Request, Response, NextFunction } from "express";
 import { Router } from "express";
@@ -20,12 +21,24 @@ import {
   validateInternationalFile,
   validateInternationalOrder,
 } from "../services/internationalValidation.js";
-function providerKyc(kyc:any){
- if(kyc.pan)return {KYCType:"PAN Number",KYCNo:kyc.pan};
- if(kyc.aadhaar)return {KYCType:"Aadhaar Number",KYCNo:kyc.aadhaar};
- const type=({Passport:"Passport Number","Voter ID":"Voter Id","GST Certificate":"GSTIN (Normal)"} as Record<string,string>)[kyc.documentType];
- if(!type||!kyc.documentNumber)throw new AppError(400,"Add a valid PAN, Aadhaar, passport, voter ID or GSTIN in international KYC");
- return {KYCType:type,KYCNo:kyc.documentNumber};
+function providerKyc(kyc: any) {
+  if (kyc.pan) return { KYCType: "PAN Number", KYCNo: kyc.pan };
+  if (kyc.aadhaar) return { KYCType: "Aadhaar Number", KYCNo: kyc.aadhaar };
+  const type = (
+    {
+      "PAN Card": "PAN Number",
+      Aadhaar: "Aadhaar Number",
+      Passport: "Passport Number",
+      "Voter ID": "Voter Id",
+      "GST Certificate": "GSTIN (Normal)",
+    } as Record<string, string>
+  )[kyc.documentType];
+  if (!type || !kyc.documentNumber)
+    throw new AppError(
+      400,
+      "Add a valid PAN, Aadhaar, passport, voter ID or GSTIN in international KYC",
+    );
+  return { KYCType: type, KYCNo: kyc.documentNumber };
 }
 export const m5cSellerRouter = Router();
 m5cSellerRouter.use(
@@ -161,8 +174,17 @@ m5cSellerRouter.post(
       ),
       true,
     );
-    if(JSON.stringify(validateInternationalOrder(req.body.expectedData,true))!==JSON.stringify(data))throw new AppError(409,"Save current order changes with Add Order before booking");
- const { account, client } = await m5cAccount();
+    if (
+      JSON.stringify(
+        validateInternationalOrder(req.body.expectedData, true),
+      ) !== JSON.stringify(data)
+    )
+      throw new AppError(
+        409,
+        "Save current order changes with Add Order before booking",
+      );
+    const clearance = await requireClearanceReview(req.userId!, order, data);
+    const { account, client } = await m5cAccount();
     const catalog = await client.call("services");
     if (!catalog.some((s: any) => s.code === data.serviceCode))
       throw new AppError(400, "Select a service enabled on the M5C account");
@@ -175,7 +197,7 @@ m5cSellerRouter.post(
     const shipment: any = {
       ReferenceNumber: order.reference,
       ThirdPartyLabel: false,
-      ConsignorName: pickup.contactName,
+      ConsignorName: clearance.kyc.companyName,
       ConsignorContactPerson: pickup.contactName,
       ConsignorAddressLine1: pickup.addressLine1,
       ConsignorAddressLine2: pickup.addressLine2 || "",
@@ -195,35 +217,36 @@ m5cSellerRouter.post(
       ConsigneePhoneNo: data.phone,
       ConsigneeEmaild: data.email,
       ServiceCode: data.serviceCode,
-      GoodsDesc: data.goodsType || "NDox",
-      NumofItems: 1,
+      GoodsDesc: data.shipmentType === "documents" ? "Dox" : "NDox",
+      NumofItems: data.packages.length,
       ActWeight: data.weight,
-      VolWeights: [
-        {
-          Length: data.length,
-          Width: data.breadth,
-          Height: data.height,
-          Pcs: 1,
-          PcsWeight: data.weight,
-        },
-      ],
+      VolWeights: data.packages.map((p: any) => ({
+        Length: p.length,
+        Width: p.breadth,
+        Height: p.height,
+        Pcs: 1,
+        PcsWeight: p.weight,
+      })),
       CustomsValue: data.products.reduce(
         (s: number, p: any) => s + p.price * p.quantity,
         0,
       ),
       CustomsCurrencyCode: data.preferences.currency,
-      ExportInvno: data.invoiceNumber,
+      ExportInvno: data.invoiceNumber || "",
       Handling: "N",
       CSB: data.csbv ? "Y" : "N",
       Descriptions: data.products.map((p: any) => ({
-        Box: 1,
+        Box: p.box || 1,
         Content: p.name,
         HSNCode: p.hsn,
         Qty: p.quantity,
         Rate: p.price,
         Amt: p.price * p.quantity,
       })),
-      ShipmentContent: data.products.map((p: any) => p.name).join(", "),
+      ShipmentContent:
+        data.shipmentType === "documents"
+          ? data.documentDescription
+          : data.products.map((p: any) => p.name).join(", "),
       OTP: typeof req.body.otp === "string" ? req.body.otp : "",
     };
     for (const field of [
@@ -262,16 +285,16 @@ m5cSellerRouter.post(
         AdCode: kyc.adCode,
         TermsOfInvoice: data.preferences.incoterm,
         InvoiceNo: data.invoiceNumber,
-        InvoiceDate: data.orderDate.split("-").reverse().join("/"),
-        Ecomm: "NA",
-        MEIS: data.preferences.meis ? "Y" : "NA",
+        InvoiceDate: data.invoiceDate.split("-").reverse().join("/"),
+        Ecomm: data.ecommerce ? "Y" : "NA",
+        MEIS: "NA",
         ExportType: data.exportType,
-        CSBVContent: shipment.Descriptions.map((p: any,index:number) => ({
+        CSBVContent: shipment.Descriptions.map((p: any, index: number) => ({
           ...p,
           Currency: data.preferences.currency,
           IGSTPaid: data.products[index].igstPaid,
           Cess: data.products[index].cess,
-          UOM: "PCS",
+          UOM: data.products[index].unit,
         })),
       });
     }
@@ -310,19 +333,21 @@ m5cSellerRouter.post(
       const locked = await tx.execute(
         sql`SELECT status,encrypted_data FROM wowshipping_international_orders WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid FOR UPDATE`,
       );
-      if(locked.rows[0]?.encrypted_data!==order.encrypted_data)throw new AppError(409,"Order changed during booking. Review it and try again.");
+      if (locked.rows[0]?.encrypted_data !== order.encrypted_data)
+        throw new AppError(
+          409,
+          "Order changed during booking. Review it and try again.",
+        );
       if (!["draft", "ready"].includes(String(locked.rows[0]?.status)))
         throw new AppError(409, "Order is no longer available for booking");
-      await tx
-        .insert(platformSettings)
-        .values({
-          key,
-          value: {
-            state: "submitted",
-            accountCode: account.accountCode,
-            submittedAt: new Date().toISOString(),
-          },
-        });
+      await tx.insert(platformSettings).values({
+        key,
+        value: {
+          state: "submitted",
+          accountCode: account.accountCode,
+          submittedAt: new Date().toISOString(),
+        },
+      });
       await tx.execute(
         sql`UPDATE wowshipping_international_orders SET status='booking_pending',updated_at=now() WHERE id=${order.id}::uuid`,
       );
@@ -338,7 +363,14 @@ m5cSellerRouter.post(
           value: {
             state: "booked",
             encrypted: sealInternational(
-              JSON.stringify({ accountCode: account.accountCode, result }),
+              JSON.stringify({
+                accountCode: account.accountCode,
+                result,
+                exporterSnapshot: clearance.kyc,
+                pickupSnapshot: clearance.pickup,
+                documentsSnapshot: clearance.documents,
+                shipmentSnapshot: data,
+              }),
               key,
             ),
           },

@@ -1,6 +1,12 @@
+import { internationalExtras } from "./internationalCompliance.js";
 import { AppError } from "../utils/AppError.js";
 
-export const INTERNATIONAL_CARRIERS = ["aramex", "dhl", "fedex", "m5c"] as const;
+export const INTERNATIONAL_CARRIERS = [
+  "aramex",
+  "dhl",
+  "fedex",
+  "m5c",
+] as const;
 export type InternationalCarrier = (typeof INTERNATIONAL_CARRIERS)[number];
 export const PROFILE_FIELDS: Record<string, string[]> = {
   preferences: [
@@ -18,6 +24,22 @@ export const PROFILE_FIELDS: Record<string, string[]> = {
   ],
   taxes: ["eori", "ioss", "taxId", "voec"],
   kyc: [
+    "registeredAddress1",
+    "registeredAddress2",
+    "registeredCity",
+    "registeredState",
+    "registeredPostcode",
+    "contactName",
+    "contactEmail",
+    "contactPhone",
+    "gstStatus",
+    "gstin",
+    "gstExemptionReason",
+    "iecStatus",
+    "iecExemptionReason",
+    "adCodePort",
+    "adCodeRegistered",
+    "authorisationExpiry",
     "organisationType",
     "companyName",
     "iec",
@@ -54,7 +76,11 @@ export function cleanProfile(
   for (const field of PROFILE_FIELDS[section]) {
     const input = source[field];
     if (input === undefined) continue;
-    if (["commodity3c", "meis", "termsAccepted"].includes(field)) {
+    if (
+      ["commodity3c", "meis", "termsAccepted", "adCodeRegistered"].includes(
+        field,
+      )
+    ) {
       if (typeof input !== "boolean")
         throw new AppError(400, `${field} must be a boolean`);
       result[field] = input;
@@ -65,10 +91,10 @@ export function cleanProfile(
     }
   }
   const enums: Record<string, string[]> = {
-    purpose: ["Gift", "Sample", "Commercial"],
+    purpose: ["Gift", "Sample", "Commercial", "Other"],
     currency: ["INR", "USD", "GBP", "EUR", "AUD", "CAD", "SAR", "AED", "SGD"],
     igst: ["A", "B", "C"],
-    incoterm: ["FOB", "CIF"],
+    incoterm: ["FOB", "CIF", "FCA", "CPT", "CIP", "DAP", "DDP", "EXW"],
     rfcType: ["Individual", "Business"],
     organisationType: [
       "Individual",
@@ -78,11 +104,14 @@ export function cleanProfile(
       "Sole Proprietor",
     ],
     accountType: ["Savings", "Current"],
+    gstStatus: ["registered", "exempt"],
+    iecStatus: ["registered", "exempt"],
   };
   for (const [field, values] of Object.entries(enums))
     if (result[field] && !values.includes(String(result[field])))
       throw new AppError(400, `Invalid ${field}`);
   for (const [field, pattern] of Object.entries({
+    gstin: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
     pan: /^[A-Z]{5}[0-9]{4}[A-Z]$/,
     iec: /^[A-Z0-9]{10}$/,
     adCode: /^\d{14}$/,
@@ -188,14 +217,26 @@ export function validateInternationalOrder(value: any, complete = true) {
       p.quantity === "" || p.quantity === undefined
         ? 1
         : positiveNumber(p.quantity, "quantity", 1, 100000);
-    if (!Number.isInteger(result.quantity))
+    if (
+      (!p.unit || ["PCS", "SET", "PAIR", "BOX"].includes(p.unit)) &&
+      !Number.isInteger(result.quantity)
+    )
       throw new AppError(400, "Quantity must be a whole number");
-    for(const tax of ["igstPaid","cess"])if(p[tax]!==undefined&&p[tax]!=="")result[tax]=positiveNumber(p[tax],tax,0,10000000);
+    for (const tax of ["igstPaid", "cess"])
+      if (p[tax] !== undefined && p[tax] !== "")
+        result[tax] = positiveNumber(p[tax], tax, 0, 10000000);
     return result;
   });
-  if (data.carrier === "m5c" && complete && !/^[A-Za-z0-9]{1,8}$/.test(data.serviceCode || "")) throw new AppError(400,"Select an M5C service");
-  if (data.goodsType && !["Dox","NDox"].includes(data.goodsType)) throw new AppError(400,"Invalid goods type");
+  if (
+    data.carrier === "m5c" &&
+    complete &&
+    !/^[A-Za-z0-9]{1,8}$/.test(data.serviceCode || "")
+  )
+    throw new AppError(400, "Select an M5C service");
+  if (data.goodsType && !["Dox", "NDox"].includes(data.goodsType))
+    throw new AppError(400, "Invalid goods type");
 
+  internationalExtras(value, data, complete);
   if (!complete) return data;
   for (const field of [
     "pickupAddressId",
@@ -231,40 +272,60 @@ export function validateInternationalOrder(value: any, complete = true) {
   data.weight = positiveNumber(data.weight, "dead weight", 0.05, 1000);
   for (const dim of ["length", "breadth", "height"])
     data[dim] = positiveNumber(data[dim], dim, 0.51, 1000);
-  if (
-    !Array.isArray(data.products) ||
-    !data.products.length ||
-    data.products.length > 100
-  )
-    throw new AppError(400, "Add between 1 and 100 products");
-  data.products = data.products.map((p: any) => {
+  if (data.shipmentType !== "documents") {
     if (
-      !p ||
-      typeof p.name !== "string" ||
-      !p.name.trim() ||
-      !/^\d{6,8}$/.test(String(p.hsn)) ||
-      typeof p.description !== "string" ||
-      !p.description.trim()
+      !Array.isArray(data.products) ||
+      !data.products.length ||
+      data.products.length > 100
     )
-      throw new AppError(
-        400,
-        "Complete product name, 6–8 digit HSN and HSN description",
-      );
-    const quantity = positiveNumber(p.quantity, "quantity", 1, 100000);
-    if (!Number.isInteger(quantity))
-      throw new AppError(400, "Quantity must be a whole number");
-    if(data.carrier === "m5c" && data.csbv && (p.igstPaid === undefined || p.cess === undefined))throw new AppError(400,"Enter IGST paid and cess for each CSB-V product, including explicit zero where applicable");
-    return {
-      ...(p.igstPaid!==undefined?{igstPaid:p.igstPaid}:{}),
-      ...(p.cess!==undefined?{cess:p.cess}:{}),
-      name: p.name.slice(0, 500),
-      sku: String(p.sku || "").slice(0, 100),
-      hsn: String(p.hsn),
-      description: p.description.slice(0, 500),
-      quantity,
-      price: positiveNumber(p.price, "unit price", 0.01, 10000000),
-    };
-  });
+      throw new AppError(400, "Add between 1 and 100 products");
+    data.products = data.products.map((p: any) => {
+      if (
+        !p ||
+        typeof p.name !== "string" ||
+        !p.name.trim() ||
+        !(data.complianceVersion === 2 ? /^\d{8}$/ : /^\d{6,8}$/).test(
+          String(p.hsn),
+        ) ||
+        typeof p.description !== "string" ||
+        !p.description.trim()
+      )
+        throw new AppError(
+          400,
+          "Complete product name, 6–8 digit HSN and HSN description",
+        );
+      const quantity = positiveNumber(p.quantity, "quantity", 1, 100000);
+      if (
+        (!p.unit || ["PCS", "SET", "PAIR", "BOX"].includes(p.unit)) &&
+        !Number.isInteger(quantity)
+      )
+        throw new AppError(400, "Quantity must be a whole number");
+      if (
+        data.carrier === "m5c" &&
+        data.csbv &&
+        (p.igstPaid === undefined || p.cess === undefined)
+      )
+        throw new AppError(
+          400,
+          "Enter IGST paid and cess for each CSB-V product, including explicit zero where applicable",
+        );
+      return {
+        ...(p.igstPaid !== undefined ? { igstPaid: p.igstPaid } : {}),
+        ...(p.cess !== undefined ? { cess: p.cess } : {}),
+        name: p.name.slice(0, 500),
+        sku: String(p.sku || "").slice(0, 100),
+        hsn: String(p.hsn),
+        description: p.description.slice(0, 500),
+        quantity,
+        price: positiveNumber(p.price, "unit price", 0.01, 10000000),
+      };
+    });
+  } else data.products = [];
+  internationalExtras(
+    { ...value, products: value.products || [] },
+    data,
+    false,
+  );
   data.preferences = cleanProfile("preferences", data.preferences || {});
   if (!data.preferences.purpose || !data.preferences.currency)
     throw new AppError(400, "Select shipment purpose and currency");

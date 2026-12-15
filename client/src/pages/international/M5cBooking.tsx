@@ -8,12 +8,14 @@ export function M5cBooking({
   id,
   booked,
   pending,
+  clearance,
 }: {
   form: any;
   setForm: (f: any) => void;
   id?: string;
   booked: boolean;
   pending: boolean;
+  clearance?: any;
 }) {
   const qc = useQueryClient();
   const [otp, setOtp] = useState("");
@@ -56,7 +58,15 @@ export function M5cBooking({
       qc.invalidateQueries({ queryKey: ["international-order", id] });
     },
   });
-  if(pending) return <Section title="M5C submission pending"><Notice>This reference has been submitted. Check its status with M5C before any retry; it is locked to prevent duplicate shipments.</Notice></Section>;
+  if (pending)
+    return (
+      <Section title="M5C submission pending">
+        <Notice>
+          This reference has been submitted. Check its status with M5C before
+          any retry; it is locked to prevent duplicate shipments.
+        </Notice>
+      </Section>
+    );
   return (
     <Section
       title="M5C international service"
@@ -64,6 +74,17 @@ export function M5cBooking({
     >
       {services.error && <Notice error>{errorMessage(services.error)}</Notice>}
       {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
+      {!booked && id && (
+        <Notice>
+          Clearance review:{" "}
+          {clearance?.current
+            ? clearance.status
+            : "Awaiting review of current shipment"}
+          .{" "}
+          {clearance?.note ||
+            "Your account manager must review the exporter, documents and carrier acceptance before live booking."}
+        </Notice>
+      )}
       {!booked && (
         <>
           <Field label="Service">
@@ -81,41 +102,41 @@ export function M5cBooking({
               ))}
             </select>
           </Field>
-          <div className="wow-field-grid">
-            <Field label="Contents">
-              <select
-                value={form.goodsType || "NDox"}
+          {form.customsRoute === "CSB-V" && (
+            <Field label="Export type confirmed by M5C">
+              <input
+                value={form.exportType || ""}
                 onChange={(e) =>
-                  setForm({ ...form, goodsType: e.target.value })
+                  setForm({ ...form, exportType: e.target.value })
                 }
-              >
-                <option value="NDox">Non-documents</option>
-                <option value="Dox">Documents</option>
-              </select>
+              />
             </Field>
-            <Field label="Customs filing">
-              <select
-                value={form.csbv ? "csbv" : "standard"}
-                onChange={(e) =>
-                  setForm({ ...form, csbv: e.target.value === "csbv" })
-                }
-              >
-                <option value="standard">Standard</option>
-                <option value="csbv">CSB-V</option>
-              </select>
-            </Field>
-            {form.csbv && (
-              <Field label="Export type (as agreed with M5C)">
-                <input
-                  value={form.exportType || ""}
-                  onChange={(e) =>
-                    setForm({ ...form, exportType: e.target.value })
-                  }
-                />
-              </Field>
-            )}
-          </div>
-          {form.csbv && form.products.map((product:any,index:number)=><div className="wow-field-grid" key={index}>{["igstPaid","cess"].map(key=><Field key={key} label={`${product.name || `Product ${index+1}`} · ${key === "igstPaid" ? "IGST paid" : "Cess"}`}><input type="number" min="0" value={product[key]??""} onChange={e=>setForm({...form,products:form.products.map((p:any,i:number)=>i===index?{...p,[key]:e.target.value}:p)})}/></Field>)}</div>)}
+          )}
+          {form.customsRoute === "CSB-V" &&
+            form.products.map((product: any, index: number) => (
+              <div className="wow-field-grid" key={index}>
+                {["igstPaid", "cess"].map((key) => (
+                  <Field
+                    key={key}
+                    label={`${product.name || `Product ${index + 1}`} ï¿½ ${key === "igstPaid" ? "IGST paid" : "Cess"}`}
+                  >
+                    <input
+                      type="number"
+                      min="0"
+                      value={product[key] ?? ""}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          products: form.products.map((p: any, i: number) =>
+                            i === index ? { ...p, [key]: e.target.value } : p,
+                          ),
+                        })
+                      }
+                    />
+                  </Field>
+                ))}
+              </div>
+            ))}
           <Field
             label="Shipper KYC attachment (for DHL when required)"
             optional
@@ -185,7 +206,12 @@ export function M5cBooking({
               <button
                 type="button"
                 className="wow-primary"
-                disabled={!confirmed || action.isPending}
+                disabled={
+                  !confirmed ||
+                  action.isPending ||
+                  clearance?.status !== "approved" ||
+                  !clearance?.current
+                }
                 onClick={() => action.mutate("book")}
               >
                 {action.isPending ? "Submittingâ€¦" : "Book with M5C"}

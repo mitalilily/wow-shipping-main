@@ -1,3 +1,4 @@
+import { ShipmentReview,ReviewValues } from "./ShipmentReview";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosInstance } from "axios";
@@ -19,6 +20,7 @@ export default function InternationalManagementPage({
   client?: AxiosInstance;
 }) {
   const qc = useQueryClient();
+  const [orderReview,setOrderReview]=useState<string|null>(null);
   const [seller, setSeller] = useState("");
   const [notice, setNotice] = useState("");
   const [carriers, setCarriers] = useState<string[]>([]);
@@ -202,22 +204,7 @@ export default function InternationalManagementPage({
                 {profile ? (
                   <>
                     <span className="wow-status">{profile.status}</span>
-                    <dl className="wow-field-grid" style={{ margin: "20px 0" }}>
-                      {Object.entries(profile.data).map(([key, value]) => (
-                        <div key={key}>
-                          <dt style={{ color: "#7b8491", fontSize: 12 }}>
-                            {key}
-                          </dt>
-                          <dd style={{ overflowWrap: "anywhere" }}>
-                            {typeof value === "boolean"
-                              ? value
-                                ? "Yes"
-                                : "No"
-                              : String(value)}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
+                    <ReviewValues data={profile.data}/>
                     {profile.status === "pending" && (
                       <>
                         <label className="wow-field">
@@ -386,6 +373,7 @@ export default function InternationalManagementPage({
           </section>
         </>
       )}
+      {orderReview&&<ShipmentReview key={orderReview} id={orderReview} basePath={basePath} client={client} onClose={()=>setOrderReview(null)}/>}
       <section className="wow-section">
         <h2>International Orders</h2>
         <div className="wow-table-scroll">
@@ -404,7 +392,7 @@ export default function InternationalManagementPage({
                 .filter((o: any) => !seller || o.user_id === seller)
                 .map((o: any) => (
                   <tr key={o.id}>
-                    <td>{o.reference}</td>
+                    <td><button type="button" className="wow-text-button" onClick={()=>setOrderReview(o.id)}>{o.reference} · Review details</button></td>
                     <td>
                       {overview.data.sellers.find(
                         (s: any) => s.id === o.user_id,

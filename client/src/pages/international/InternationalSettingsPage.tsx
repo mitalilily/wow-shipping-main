@@ -1,3 +1,4 @@
+import { ExporterDetails } from "./ExporterDetails";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -178,22 +179,6 @@ function SettingsForm({ section }: { section: string }) {
       </select>
     </Field>
   );
-  const yesno = (name: string, label: string) => (
-    <fieldset className="wow-radio-field">
-      <legend>{label}</legend>
-      {[true, false].map((v) => (
-        <label key={String(v)}>
-          <input
-            type="radio"
-            name={name}
-            checked={Boolean(form[name]) === v}
-            onChange={() => update(name, v)}
-          />
-          {v ? "Yes" : "No"}
-        </label>
-      ))}
-    </fieldset>
-  );
   if (profile.isLoading || docs.isLoading || carriers.isLoading)
     return <p role="status">Loading international settings…</p>;
   if (profile.error || docs.error || carriers.error)
@@ -249,8 +234,9 @@ function SettingsForm({ section }: { section: string }) {
             </Notice>
           )}
           <Notice>
-            Demo booking is available. Labels and tracking updates are
-            simulated; no courier is contacted.
+            M5C live booking requires an enabled account and approved shipment
+            clearance pack. Other carrier demos produce simulated labels and
+            tracking.
           </Notice>
         </Section>
       )}
@@ -261,16 +247,14 @@ function SettingsForm({ section }: { section: string }) {
               {select(
                 "purpose",
                 "Shipment Purpose",
-                ["Gift", "Sample", "Commercial"],
-                "Gift and Sample use CSB4; Commercial shipments use CSB5 where applicable.",
+                ["Gift", "Sample", "Commercial", "Other"],
+                "Purpose and customs route are selected separately on each shipment; final acceptance is reviewed.",
               )}
               {select("currency", "Currency", currencies)}
             </div>
           </Section>
           <Section title="International Order Clauses">
             <div className="wow-field-grid">
-              {yesno("commodity3c", "Is Commodity under 3C applicable?")}
-              {yesno("meis", "Is MEIS applicable?")}
               {select(
                 "igst",
                 "IGST Payment Status",
@@ -280,7 +264,7 @@ function SettingsForm({ section }: { section: string }) {
               {select(
                 "incoterm",
                 "Inco Terms",
-                ["FOB", "CIF"],
+                ["FOB", "CIF", "FCA", "CPT", "CIP", "DAP", "DDP", "EXW"],
                 "International Commercial Terms",
               )}
               {input("abn", "ABN Number", {
@@ -414,6 +398,7 @@ function SettingsForm({ section }: { section: string }) {
                   {input("companyName", "Company / Legal Name")}
                 </div>
               </Section>
+              <ExporterDetails form={form} update={update} />
               <Section title="Company Codes and Documents">
                 <div className="wow-field-grid">
                   {input("iec", "IEC Code", {
@@ -438,8 +423,12 @@ function SettingsForm({ section }: { section: string }) {
               </Section>
               <Section title="KYC Documents">
                 <div className="wow-field-grid">
-                  {input("pan", "PAN Card Number")}
+                  {input("pan", "PAN Card Number", {
+                    optional: form.organisationType === "Individual",
+                  })}
                   {select("documentType", "Address / Identity Document", [
+                    "PAN Card",
+                    "Aadhaar",
                     "Passport",
                     "Voter ID",
                     "Driving Licence",
@@ -477,9 +466,30 @@ function SettingsForm({ section }: { section: string }) {
                 />
                 <DocumentUpload
                   kind="signature"
-                  label="Signature with Company Stamp"
+                  label="Signature / company stamp (where applicable)"
                   documents={docs.data || []}
                 />
+              </Section>
+              <Section title="Identity, address and business evidence">
+                {[
+                  ["addressProof", "Legal / exporter address proof"],
+                  [
+                    "businessRegistration",
+                    "Business registration (businesses)",
+                  ],
+                  [
+                    "gstCertificate",
+                    "GST registration (registered businesses)",
+                  ],
+                  ["authorisation", "Signed courier authorisation"],
+                ].map(([kind, label]) => (
+                  <DocumentUpload
+                    key={kind}
+                    kind={kind}
+                    label={label}
+                    documents={docs.data || []}
+                  />
+                ))}
               </Section>
               <button
                 className="wow-primary"
@@ -522,6 +532,20 @@ function SettingsForm({ section }: { section: string }) {
             description="Upload the licences and supporting documents applicable to your products. Accepted: JPG, PNG, PDF; maximum 3 MB each, up to five per type."
           >
             {[
+              "authorisation",
+              "invoice",
+              "packingList",
+              "giftDeclaration",
+              "sampleDeclaration",
+              "lut",
+              "bond",
+              "certificateOfOrigin",
+              "exportLicence",
+              "msds",
+              "batteryDeclaration",
+              "foodCertificate",
+              "prescription",
+              "otherPermit",
               "MSD LICENSE",
               "FDA LICENSE",
               "NON DG LICENSE",
@@ -530,7 +554,26 @@ function SettingsForm({ section }: { section: string }) {
               <DocumentUpload
                 key={kind}
                 kind={kind}
-                label={kind}
+                label={
+                  (
+                    {
+                      authorisation: "Courier authorisation",
+                      invoice: "Invoice / pro-forma",
+                      packingList: "Packing list",
+                      giftDeclaration: "Gift declaration",
+                      sampleDeclaration: "Sample declaration",
+                      lut: "LUT",
+                      bond: "Bond",
+                      certificateOfOrigin: "Certificate of origin",
+                      exportLicence: "Export licence",
+                      msds: "MSDS / safety sheet",
+                      batteryDeclaration: "Battery declaration",
+                      foodCertificate: "Food certificate",
+                      prescription: "Prescription / medical documentation",
+                      otherPermit: "Other permit",
+                    } as Record<string, string>
+                  )[kind] || kind
+                }
                 documents={docs.data || []}
               />
             ))}

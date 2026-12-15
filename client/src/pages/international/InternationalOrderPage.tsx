@@ -1,3 +1,8 @@
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  ShipmentClassification,
+  ShipmentCompliance,
+} from "./ShipmentCompliance";
 import { M5cBooking } from "./M5cBooking";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -16,7 +21,6 @@ import {
   currencies,
   errorMessage,
   Field,
-  Guide,
   Notice,
   Section,
   ShippingTabs,
@@ -31,6 +35,11 @@ const blankProduct = () => ({
   description: "",
 });
 const initialOrder = () => ({
+  complianceVersion: 2,
+  shipmentType: "goods",
+  customsRoute: "",
+  packages: [{ weight: "", length: "", breadth: "", height: "" }],
+  documentIds: [],
   carrier: "",
   pickupAddressId: "",
   country: "US",
@@ -52,7 +61,7 @@ const initialOrder = () => ({
   height: "",
   products: [blankProduct()],
   preferences: {
-    purpose: "Gift",
+    purpose: "",
     currency: "INR",
     igst: "A",
     incoterm: "CIF",
@@ -67,6 +76,7 @@ const initialOrder = () => ({
   discount: "",
 });
 export function InternationalOrderPage() {
+  const { user } = useAuth();
   const defaultsApplied = useRef(false);
   const { id } = useParams();
   const [search] = useSearchParams();
@@ -151,7 +161,19 @@ export function InternationalOrderPage() {
   } = usePickupAddresses();
   useEffect(() => {
     if (saved.data) {
-      setForm({ ...initialOrder(), ...saved.data.data });
+      setForm({
+        ...initialOrder(),
+        ...saved.data.data,
+        complianceVersion: 2,
+        packages: saved.data.data.packages || [
+          {
+            weight: saved.data.data.weight || "",
+            length: saved.data.data.length || "",
+            breadth: saved.data.data.breadth || "",
+            height: saved.data.data.height || "",
+          },
+        ],
+      });
       setSelected(true);
     }
   }, [saved.data]);
@@ -249,12 +271,6 @@ export function InternationalOrderPage() {
     (Number(form.giftWrap) || 0) +
     (Number(form.transactionFee) || 0) -
     (Number(form.discount) || 0);
-  const divisor = form.carrier === "aramex" ? 6000 : 5000;
-  const volumetric =
-    ((Number(form.length) || 0) *
-      (Number(form.breadth) || 0) *
-      (Number(form.height) || 0)) /
-    divisor;
   function fillSampleOrder() {
     setForm((f: any) => ({
       ...initialOrder(),
@@ -268,12 +284,32 @@ export function InternationalOrderPage() {
       phone: "+12025550147",
       name: "Alex Demo",
       email: "alex@example.invalid",
+      shipmentType: "goods",
+      customsRoute: "CSB-IV",
+      invoiceNumber: "DEMO-PROFORMA",
+      invoiceDate: new Date().toISOString().slice(0, 10),
+      invoiceType: "proforma",
+      dutyPayer: "recipient",
+      nonSaleDeclaration: true,
+      customsDeclaration: true,
+      exporterConfirmed: true,
+      packages: [{ weight: 0.5, length: 20, breadth: 15, height: 10 }],
+      preferences: {
+        ...f.preferences,
+        purpose: "Sample",
+        currency: "INR",
+        igst: "A",
+        incoterm: "DAP",
+      },
       weight: 0.5,
       length: 20,
       breadth: 15,
       height: 10,
       products: [
         {
+          originCountry: "IN",
+          unit: "PCS",
+          box: 1,
           name: "Cotton T-shirt",
           sku: "DEMO-TSHIRT-01",
           price: 25,
@@ -351,9 +387,10 @@ export function InternationalOrderPage() {
         <>
           <div className="wow-row">
             <p className="wow-description">
-              Try the complete flow using sample details.
+              Review exporter identity, contents and clearance documents before
+              booking.
             </p>
-            {!readOnly && (
+            {!readOnly && user?.isDemo && (
               <button
                 type="button"
                 className="wow-secondary"
@@ -423,6 +460,7 @@ export function InternationalOrderPage() {
           {pickupError && <Notice error>{errorMessage(pickupError)}</Notice>}
           <form onSubmit={(e) => e.preventDefault()} className="wow-form-stack">
             <fieldset disabled={readOnly} className="wow-order-fieldset">
+              <ShipmentClassification form={form} setForm={setForm} />
               <Section title="Pickup Address">
                 <Field label="Select pickup location">
                   <select
@@ -491,14 +529,9 @@ export function InternationalOrderPage() {
                   {input("email", "Email Id", { type: "email" })}
                 </div>
                 <details className="wow-details">
-                  <summary>
-                    Add buyer company and invoice details (Optional)
-                  </summary>
+                  <summary>Buyer company details (where applicable)</summary>
                   <div className="wow-field-grid">
                     {input("company", "Buyer’s Company Name", {
-                      optional: true,
-                    })}
-                    {input("invoiceNumber", "Invoice Number", {
                       optional: true,
                     })}
                   </div>
@@ -518,26 +551,6 @@ export function InternationalOrderPage() {
                 title="Order Details"
                 description="Enter the details of the order you want to ship."
               >
-                <fieldset className="wow-radio-field">
-                  <legend>
-                    Shipment Purpose{" "}
-                    <Guide>
-                      Gift and Sample use CSB4. Commercial exports use CSB5 and
-                      require the applicable IEC, AD code and customs documents.
-                    </Guide>
-                  </legend>
-                  {["Gift", "Sample", "Commercial"].map((p) => (
-                    <label key={p}>
-                      <input
-                        type="radio"
-                        name="purpose"
-                        checked={form.preferences.purpose === p}
-                        onChange={() => preference("purpose", p)}
-                      />
-                      {p} ({p === "Commercial" ? "CSB5" : "CSB4"})
-                    </label>
-                  ))}
-                </fieldset>
                 <div className="wow-field-grid">
                   {input("orderId", "Your Order ID", {
                     optional: true,
@@ -545,247 +558,160 @@ export function InternationalOrderPage() {
                   })}
                   {input("orderDate", "Order Date", { type: "date" })}
                 </div>
-                <details className="wow-details" open>
-                  <summary>Add International Order Clauses</summary>
-                  <div className="wow-field-grid">
-                    <Field label="IGST Payment Status">
-                      <select
-                        value={form.preferences.igst}
-                        onChange={(e) => preference("igst", e.target.value)}
-                      >
-                        <option value="A">A - Not Applicable</option>
-                        <option value="B">B - LUT or Export under Bond</option>
-                        <option value="C">
-                          C - Export Against Payment of IGST
-                        </option>
-                      </select>
-                    </Field>
-                    <Field label="Inco Terms">
-                      <select
-                        value={form.preferences.incoterm}
-                        onChange={(e) => preference("incoterm", e.target.value)}
-                      >
-                        <option>FOB</option>
-                        <option>CIF</option>
-                      </select>
-                    </Field>
-                    {input("taxId", "Tax ID", { optional: true })}
-                    {["commodity3c", "meis"].map((key) => (
-                      <fieldset className="wow-radio-field" key={key}>
-                        <legend>
-                          {key === "meis"
-                            ? "Is MEIS applicable?"
-                            : "Is Commodity under 3C applicable?"}
-                        </legend>
-                        {[true, false].map((v) => (
-                          <label key={String(v)}>
-                            <input
-                              type="radio"
-                              name={key}
-                              checked={form.preferences[key] === v}
-                              onChange={() => preference(key, v)}
-                            />
-                            {v ? "Yes" : "No"}
-                          </label>
-                        ))}
-                      </fieldset>
-                    ))}
-                  </div>
-                </details>
               </Section>
-              <Section
-                title="Product Details"
-                description="Enter product details and customs classifications for this package."
-              >
-                {products.map((p, i) => (
-                  <div key={i} className="wow-product">
-                    <div className="wow-row">
-                      <h3>Product {i + 1}</h3>
-                      {products.length > 1 && (
-                        <button
-                          type="button"
-                          aria-label={`Remove product ${i + 1}`}
-                          onClick={() =>
-                            update(
-                              "products",
-                              products.filter((_, index) => index !== i),
-                            )
-                          }
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      )}
-                    </div>
-                    <div className="wow-field-grid wow-three-columns">
-                      {[
-                        ["name", "Product Name"],
-                        ["sku", "SKU"],
-                        ["price", "Unit Price"],
-                        ["quantity", "Quantity"],
-                        ["hsn", "HSN Code"],
-                        ["description", "HSN Description"],
-                      ].map(([key, label]) => (
-                        <Field
-                          key={key}
-                          label={label}
-                          optional={key === "sku"}
-                          hint={
-                            key === "hsn"
-                              ? "Enter the correct 6–8 digit Harmonised System code. Customs use it to classify the exported goods."
-                              : undefined
-                          }
-                        >
-                          <input
-                            value={p[key]}
-                            type={
-                              ["price", "quantity"].includes(key)
-                                ? "number"
-                                : "text"
-                            }
-                            min={key === "quantity" ? 1 : 0.01}
-                            step={key === "quantity" ? 1 : "any"}
-                            maxLength={500}
-                            onChange={(e) =>
+              {form.shipmentType !== "documents" && (
+                <Section
+                  title="Product Details"
+                  description="Enter product details and customs classifications for this package."
+                >
+                  {products.map((p, i) => (
+                    <div key={i} className="wow-product">
+                      <div className="wow-row">
+                        <h3>Product {i + 1}</h3>
+                        {products.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label={`Remove product ${i + 1}`}
+                            onClick={() =>
                               update(
                                 "products",
-                                products.map((row, index) =>
-                                  index === i
-                                    ? { ...row, [key]: e.target.value }
-                                    : row,
-                                ),
+                                products.filter((_, index) => index !== i),
                               )
                             }
-                            placeholder={`Enter ${label}`}
-                          />
-                        </Field>
-                      ))}
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        )}
+                      </div>
+                      <div className="wow-field-grid wow-three-columns">
+                        {[
+                          ["name", "Product Name"],
+                          ["sku", "SKU"],
+                          ["price", "Unit Price"],
+                          ["quantity", "Quantity"],
+                          ["hsn", "HSN Code"],
+                          ["description", "HSN Description"],
+                        ].map(([key, label]) => (
+                          <Field
+                            key={key}
+                            label={label}
+                            optional={key === "sku"}
+                            hint={
+                              key === "hsn"
+                                ? "Enter the correct 6–8 digit Harmonised System code. Customs use it to classify the exported goods."
+                                : undefined
+                            }
+                          >
+                            <input
+                              value={p[key]}
+                              type={
+                                ["price", "quantity"].includes(key)
+                                  ? "number"
+                                  : "text"
+                              }
+                              min={key === "quantity" ? 1 : 0.01}
+                              step={key === "quantity" ? 1 : "any"}
+                              maxLength={500}
+                              onChange={(e) =>
+                                update(
+                                  "products",
+                                  products.map((row, index) =>
+                                    index === i
+                                      ? { ...row, [key]: e.target.value }
+                                      : row,
+                                  ),
+                                )
+                              }
+                              placeholder={`Enter ${label}`}
+                            />
+                          </Field>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
-                <button
-                  className="wow-secondary"
-                  type="button"
-                  onClick={() =>
-                    update("products", [...products, blankProduct()])
-                  }
-                  disabled={products.length >= 100}
-                >
-                  <Plus size={16} />
-                  Add Another Product
-                </button>
-                <h3>Payment Details</h3>
-                <p>Prepaid</p>
-                <p className="wow-description">
-                  Payment method for international orders is prepaid.
-                </p>
-                <details className="wow-details">
-                  <summary>
-                    Add Shipping Charges, Gift Wrap, Transaction Fee and
-                    Discounts (Optional)
-                  </summary>
-                  <div className="wow-field-grid">
-                    {input("shippingCharges", "Shipping Charges", {
-                      type: "number",
-                      optional: true,
-                    })}
-                    {input("giftWrap", "Gift Wrap", {
-                      type: "number",
-                      optional: true,
-                    })}
-                    {input("transactionFee", "Transaction Fee", {
-                      type: "number",
-                      optional: true,
-                    })}
-                    {input("discount", "Discount", {
-                      type: "number",
-                      optional: true,
-                    })}
-                  </div>
-                </details>
-                <div className="wow-totals">
-                  <span>
-                    Sub-total for Product{" "}
-                    <b>
-                      {form.preferences.currency} {subtotal.toFixed(2)}
-                    </b>
-                  </span>
-                  <span>
-                    Other Charges{" "}
-                    <b>
-                      {form.preferences.currency} {other.toFixed(2)}
-                    </b>
-                  </span>
-                  <span>
-                    Total Order Value{" "}
-                    <b>
-                      {form.preferences.currency}{" "}
-                      {Math.max(0, subtotal + other).toFixed(2)}
-                    </b>
-                  </span>
-                </div>
-              </Section>
-              <Section
-                title="Package Details"
-                description="Provide the final dimensions and weight of all items packed together."
-              >
-                <Notice>
-                  Tip: Add correct values to avoid weight discrepancies.
-                </Notice>
-                <div className="wow-field-grid">
-                  {input("weight", "Dead Weight (Kg)", {
-                    type: "number",
-                    hint: "Physical weight of the final package. Minimum chargeable weight is 0.05 kg.",
-                  })}
-                  <div />
-                  <Field label="Length (cm)">
-                    <input
-                      type="number"
-                      min="0.51"
-                      step="any"
-                      value={form.length}
-                      onChange={(e) => update("length", e.target.value)}
-                    />
-                  </Field>
-                  <Field label="Breadth (cm)">
-                    <input
-                      type="number"
-                      min="0.51"
-                      step="any"
-                      value={form.breadth}
-                      onChange={(e) => update("breadth", e.target.value)}
-                    />
-                  </Field>
-                  {input("height", "Height (cm)", { type: "number" })}
-                  <Field
-                    label="Volumetric Weight (Kg)"
-                    hint={`Length × Breadth × Height ÷ ${divisor}. The higher of dead and volumetric weight applies.`}
+                  ))}
+                  <button
+                    className="wow-secondary"
+                    type="button"
+                    onClick={() =>
+                      update("products", [...products, blankProduct()])
+                    }
+                    disabled={products.length >= 100}
                   >
-                    <input disabled value={volumetric.toFixed(3)} />
-                  </Field>
-                </div>
-                <Notice>
-                  Applicable Weight:{" "}
-                  <strong>
-                    {Math.max(Number(form.weight) || 0, volumetric).toFixed(3)}{" "}
-                    kg
-                  </strong>
-                </Notice>
-                <details className="wow-details">
-                  <summary>See Packaging Guidelines</summary>
-                  <p>
-                    Use a sturdy box, cushion every item, seal all openings and
-                    measure the complete sealed package. Record the longest
-                    outside dimensions in centimetres and the packed weight in
-                    kilograms.
+                    <Plus size={16} />
+                    Add Another Product
+                  </button>
+                  <h3>Payment Details</h3>
+                  <p>Prepaid</p>
+                  <p className="wow-description">
+                    Payment method for international orders is prepaid.
                   </p>
-                </details>
-              </Section>
+                  <details className="wow-details">
+                    <summary>
+                      Add Shipping Charges, Gift Wrap, Transaction Fee and
+                      Discounts (Optional)
+                    </summary>
+                    <div className="wow-field-grid">
+                      {input("shippingCharges", "Shipping Charges", {
+                        type: "number",
+                        optional: true,
+                      })}
+                      {input("giftWrap", "Gift Wrap", {
+                        type: "number",
+                        optional: true,
+                      })}
+                      {input("transactionFee", "Transaction Fee", {
+                        type: "number",
+                        optional: true,
+                      })}
+                      {input("discount", "Discount", {
+                        type: "number",
+                        optional: true,
+                      })}
+                    </div>
+                  </details>
+                  <div className="wow-totals">
+                    <span>
+                      Sub-total for Product{" "}
+                      <b>
+                        {form.preferences.currency} {subtotal.toFixed(2)}
+                      </b>
+                    </span>
+                    <span>
+                      Other Charges{" "}
+                      <b>
+                        {form.preferences.currency} {other.toFixed(2)}
+                      </b>
+                    </span>
+                    <span>
+                      Total Order Value{" "}
+                      <b>
+                        {form.preferences.currency}{" "}
+                        {Math.max(0, subtotal + other).toFixed(2)}
+                      </b>
+                    </span>
+                  </div>
+                </Section>
+              )}
+              <ShipmentCompliance
+                form={form}
+                setForm={setForm}
+                readOnly={readOnly}
+              />
             </fieldset>
             {(save.error || ship.error) && (
               <Notice error>{errorMessage(save.error || ship.error)}</Notice>
             )}
             {notice && <Notice>{notice}</Notice>}
-            {form.carrier === "m5c" && <M5cBooking form={form} setForm={setForm} id={id} booked={!!saved.data?.awb} pending={saved.data?.status === "booking_pending"} />}
+            {form.carrier === "m5c" && (
+              <M5cBooking
+                form={form}
+                setForm={setForm}
+                id={id}
+                booked={!!saved.data?.awb}
+                pending={saved.data?.status === "booking_pending"}
+                clearance={saved.data?.clearance}
+              />
+            )}
             <div className="wow-sticky-actions">
               <Link className="wow-secondary" to="/international/orders">
                 Back to Orders
@@ -811,7 +737,9 @@ export function InternationalOrderPage() {
                   <button
                     className="wow-secondary"
                     type="button"
-                    disabled={form.carrier === "m5c" || save.isPending || ship.isPending}
+                    disabled={
+                      form.carrier === "m5c" || save.isPending || ship.isPending
+                    }
                     onClick={reviewShipment}
                   >
                     Review & Book Demo

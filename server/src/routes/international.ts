@@ -1,3 +1,11 @@
+import {
+  COMPLIANCE_DOCUMENT_KINDS,
+  validateKycSubmission,
+} from "../services/internationalCompliance.js";
+import {
+  internationalReadiness,
+  clearanceFingerprint,
+} from "../services/internationalReadiness.js";
 import { m5cBookingFor } from "./m5cSeller.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
 import { m5cPdf } from "../services/m5c.js";
@@ -47,6 +55,7 @@ const upload = multer({
   limits: { fileSize: 3 * 1024 * 1024, files: 1, fields: 2 },
 });
 const documentKinds = [
+  ...COMPLIANCE_DOCUMENT_KINDS,
   "iec",
   "adCode",
   "pan",
@@ -119,15 +128,28 @@ internationalRouter.get(
   "/carriers",
   asyncHandler(async (req, res) => {
     res.json({
-      carriers: await Promise.all((await assignedInternationalCarriers(req.userId!)).filter(id=>id!=="m5c"||!res.locals.isDemo).map(
-        async (id) => ({
-          id,
-          name:
-            id === "m5c" ? "M5C International" : id === "dhl" ? "DHL Express" : id === "fedex" ? "FedEx" : "Aramex",
-          bookingAvailable: id === "m5c" ? !res.locals.isDemo && process.env.LIVE_COURIER_BOOKING_ENABLED === "true" && await m5cConfigured() : demoEnabled(),
-          mode: id === "m5c" ? "live" : "demo",
-        }),
-      )),
+      carriers: await Promise.all(
+        (await assignedInternationalCarriers(req.userId!))
+          .filter((id) => id !== "m5c" || !res.locals.isDemo)
+          .map(async (id) => ({
+            id,
+            name:
+              id === "m5c"
+                ? "M5C International"
+                : id === "dhl"
+                  ? "DHL Express"
+                  : id === "fedex"
+                    ? "FedEx"
+                    : "Aramex",
+            bookingAvailable:
+              id === "m5c"
+                ? !res.locals.isDemo &&
+                  process.env.LIVE_COURIER_BOOKING_ENABLED === "true" &&
+                  (await m5cConfigured())
+                : demoEnabled(),
+            mode: id === "m5c" ? "live" : "demo",
+          })),
+      ),
     });
   }),
 );
@@ -199,36 +221,12 @@ internationalRouter.put(
         throw new AppError(400, "Account numbers do not match");
     }
     if (section === "kyc" && submit) {
-      if (
-        !data.organisationType ||
-        !data.companyName ||
-        !data.pan ||
-        !data.documentType ||
-        !data.documentNumber ||
-        !data.termsAccepted
-      )
-        throw new AppError(
-          400,
-          "Complete company and identity details and the submission declaration",
-        );
       const docs = await rows(
         sql`SELECT kind FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid`,
       );
-      for (const kind of ["pan", "identity", "signature"])
-        if (!docs.some((d) => d.kind === kind))
-          throw new AppError(400, `Upload the ${kind} document`);
-      if (data.iec && !docs.some((d) => d.kind === "iec"))
-        throw new AppError(400, "Upload the IEC document");
-      if (data.adCode && !docs.some((d) => d.kind === "adCode"))
-        throw new AppError(400, "Upload the AD code document");
-      if (
-        data.aadhaar &&
-        !["aadhaarFront", "aadhaarBack"].every((kind) =>
-          docs.some((d) => d.kind === kind),
-        )
-      )
-        throw new AppError(400, "Upload both sides of the Aadhaar document");
+      validateKycSubmission(data, docs);
     }
+
     const encrypted = sealInternational(
       JSON.stringify(data),
       `${req.userId}:${section}`,
@@ -402,7 +400,28 @@ internationalRouter.get(
     );
     if (!row) throw new AppError(404, "Order not found");
     res.setHeader("Cache-Control", "no-store");
-    res.json(serializeOrder(row));
+    const [review] = await rows(
+      sql`SELECT value FROM platform_settings WHERE key=${`international.clearance.${row.id}`}`,
+    );
+    const [exporter] = await rows(
+      sql`SELECT encrypted_data,revision FROM wowshipping_international_profiles WHERE user_id=${req.userId!}::uuid AND section='kyc'`,
+    );
+    const currentData = serializeOrder(row).data;
+    const currentPickup = currentData.pickupAddressId
+      ? await db.query.pickupAddresses.findFirst({
+          where: eq(pickupAddresses.id, currentData.pickupAddressId),
+        })
+      : null;
+    const clearance = review?.value
+      ? {
+          ...review.value,
+          current:
+            !!exporter &&
+            review.value.fingerprint ===
+              clearanceFingerprint(row, exporter, currentPickup),
+        }
+      : null;
+    res.json({ ...serializeOrder(row), clearance });
   }),
 );
 internationalRouter.get(
@@ -415,9 +434,20 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!row) throw new AppError(404, "Order not found");
-    if(row.carrier === "m5c" && row.awb){
-      if(kind!=="label")throw new AppError(409,"M5C supplies the carrier label. Obtain customs invoice and packing list from your export documents.");
-      const booking=await m5cBookingFor(req.userId!,row.id);res.set({"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="M5C-label.pdf"',"Cache-Control":"no-store"});res.send(m5cPdf(booking.result.shipmentDetails[0].PDF));return;
+    if (row.carrier === "m5c" && row.awb) {
+      if (kind !== "label")
+        throw new AppError(
+          409,
+          "M5C supplies the carrier label. Obtain customs invoice and packing list from your export documents.",
+        );
+      const booking = await m5cBookingFor(req.userId!, row.id);
+      res.set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
+        "Cache-Control": "no-store",
+      });
+      res.send(m5cPdf(booking.result.shipmentDetails[0].PDF));
+      return;
     }
     if (kind === "label" && !row.demo_booking)
       throw new AppError(
@@ -474,6 +504,12 @@ async function saveOrder(req: any, res: any) {
     if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
       throw new AppError(400, "Select one of your active pickup addresses");
   }
+  if (
+    data.complianceVersion === 2 &&
+    req.body.submit === true &&
+    !res.locals.isDemo
+  )
+    await internationalReadiness(req.userId, data);
   const id = req.params.id ? uuid(req.params.id) : randomUUID();
   const status = req.body.submit === true ? "ready" : "draft";
   const encrypted = sealInternational(
@@ -524,7 +560,11 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!order) throw new AppError(404, "Order not found");
-    if(order.carrier === "m5c")throw new AppError(409,"M5C has no quote endpoint. Use the live M5C booking section.");
+    if (order.carrier === "m5c")
+      throw new AppError(
+        409,
+        "M5C has no quote endpoint. Use the live M5C booking section.",
+      );
     if (
       !(await assignedInternationalCarriers(req.userId!)).includes(
         order.carrier,
@@ -568,7 +608,8 @@ internationalRouter.post(
         )) as any
       ).rows[0];
       if (!order) throw new AppError(404, "Order not found");
-      if(order.carrier === "m5c")throw new AppError(409,"Use the live M5C booking section");
+      if (order.carrier === "m5c")
+        throw new AppError(409, "Use the live M5C booking section");
       if (order.demo_booking) return order;
       if (order.status !== "ready")
         throw new AppError(
@@ -674,14 +715,16 @@ internationalRouter.post(
       positiveNumber(req.body[k], k, 0.51, 1000),
     );
     const assigned = await assignedInternationalCarriers(req.userId!);
-    const quotes = assigned.filter(carrier=>carrier!=="m5c").map((carrier) =>
-      demoQuote(carrier, {
-        weight,
-        length: dims[0],
-        breadth: dims[1],
-        height: dims[2],
-      }),
-    );
+    const quotes = assigned
+      .filter((carrier) => carrier !== "m5c")
+      .map((carrier) =>
+        demoQuote(carrier, {
+          weight,
+          length: dims[0],
+          breadth: dims[1],
+          height: dims[2],
+        }),
+      );
     res.json({
       quotes,
       mode: "demo",
@@ -704,9 +747,25 @@ internationalRouter.get(
         404,
         "No international shipment with this AWB was found in your account",
       );
-    if(order.carrier === "m5c"){
-      const booking=await m5cBookingFor(req.userId!,order.id);const {client}=await m5cAccount(booking.accountCode);const data=await client.call("tracking",{Awbno:order.awb});
-      res.json({order:{...order,status:data.trackDetails?.[0]?.Status||order.status},events:(data.Event||[]).map((e:any)=>({title:e.EventDescription,description:e.Location,occurred_at:`${String(e.EventDate).slice(0,10)} ${e.EventTime}`})),mode:"live",canAdvance:false,message:"Live tracking from M5C"});return;
+    if (order.carrier === "m5c") {
+      const booking = await m5cBookingFor(req.userId!, order.id);
+      const { client } = await m5cAccount(booking.accountCode);
+      const data = await client.call("tracking", { Awbno: order.awb });
+      res.json({
+        order: {
+          ...order,
+          status: data.trackDetails?.[0]?.Status || order.status,
+        },
+        events: (data.Event || []).map((e: any) => ({
+          title: e.EventDescription,
+          description: e.Location,
+          occurred_at: `${String(e.EventDate).slice(0, 10)} ${e.EventTime}`,
+        })),
+        mode: "live",
+        canAdvance: false,
+        message: "Live tracking from M5C",
+      });
+      return;
     }
     const events = await rows(
       sql`SELECT stage,status,title,description,occurred_at FROM wowshipping_international_tracking WHERE order_id=${order.id}::uuid AND user_id=${req.userId!}::uuid ORDER BY stage DESC`,
@@ -815,6 +874,133 @@ export function createInternationalAdminRouter(demo = false) {
       });
     }),
   );
+  adminInternationalRouter.get(
+    "/orders/:id",
+    asyncHandler(async (req, res) => {
+      const [order] = await rows(
+        sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND (${res.locals.demoSellerId || null}::uuid IS NULL OR user_id=${res.locals.demoSellerId || null}::uuid)`,
+      );
+      if (!order) throw new AppError(404, "Order not found");
+      const data = serializeOrder(order);
+      const pickup = data.data.pickupAddressId
+        ? await db.query.pickupAddresses.findFirst({
+            where: eq(pickupAddresses.id, data.data.pickupAddressId),
+          })
+        : null;
+      const docs = await rows(
+        sql`SELECT id,kind,name,mime,size FROM wowshipping_international_documents WHERE user_id=${order.user_id}::uuid`,
+      );
+      const [profile] = await rows(
+        sql`SELECT * FROM wowshipping_international_profiles WHERE user_id=${order.user_id}::uuid AND section='kyc'`,
+      );
+      const review = await rows(
+        sql`SELECT value FROM platform_settings WHERE key=${`international.clearance.${order.id}`}`,
+      );
+      let snapshot: any = null;
+      let pickupSnapshot: any = null;
+      if (order.carrier === "m5c" && order.awb) {
+        const booking = await m5cBookingFor(order.user_id, order.id);
+        snapshot = booking.exporterSnapshot || null;
+        pickupSnapshot = booking.pickupSnapshot || null;
+      }
+
+      await internationalAudit(
+        req.actorId!,
+        order.user_id,
+        "admin-view-shipment",
+        order.id,
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.json({
+        ...data,
+        documents: docs.filter((d) =>
+          (data.data.documentIds || []).includes(d.id),
+        ),
+        exporter:
+          snapshot ||
+          (profile
+            ? JSON.parse(
+                openInternational(
+                  profile.encrypted_data,
+                  `${order.user_id}:kyc`,
+                ),
+              )
+            : null),
+        review: review[0]?.value || null,
+        pickup: pickupSnapshot || pickup,
+        fingerprint: profile
+          ? clearanceFingerprint(order, profile, pickup)
+          : null,
+      });
+    }),
+  );
+  if (!demo)
+    adminInternationalRouter.put(
+      "/orders/:id/clearance",
+      asyncHandler(async (req, res) => {
+        if (
+          !["approved", "rejected"].includes(req.body.status) ||
+          typeof req.body.note !== "string" ||
+          req.body.note.trim().length < 10 ||
+          req.body.note.length > 2000
+        )
+          throw new AppError(
+            400,
+            "Select review status and record carrier clearance instructions (10�2000 characters)",
+          );
+        const [order] = await rows(
+          sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid`,
+        );
+        if (!order || !["draft", "ready"].includes(order.status))
+          throw new AppError(409, "Only an unbooked shipment can be reviewed");
+        const data = serializeOrder(order).data;
+        let state: any;
+        if (req.body.status === "approved")
+          state = await internationalReadiness(
+            order.user_id,
+            validateInternationalOrder(data, true),
+          );
+        else {
+          const [profile] = await rows(
+            sql`SELECT * FROM wowshipping_international_profiles WHERE user_id=${order.user_id}::uuid AND section='kyc'`,
+          );
+          if (!profile) throw new AppError(409, "Exporter profile unavailable");
+          const pickup = data.pickupAddressId
+            ? await db.query.pickupAddresses.findFirst({
+                where: eq(pickupAddresses.id, data.pickupAddressId),
+              })
+            : null;
+          state = { profile, pickup };
+        }
+        const fingerprint = clearanceFingerprint(
+          order,
+          state.profile,
+          state.pickup,
+        );
+        if (req.body.fingerprint !== fingerprint)
+          throw new AppError(
+            409,
+            "Order or exporter changed. Reload and review again",
+          );
+        const value = {
+          status: req.body.status,
+          note: req.body.note.trim(),
+          fingerprint,
+          reviewerId: req.actorId!,
+          reviewedAt: new Date().toISOString(),
+        };
+        await db.execute(
+          sql`INSERT INTO platform_settings(key,value) VALUES(${`international.clearance.${order.id}`},${JSON.stringify(value)}::jsonb) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()`,
+        );
+        await internationalAudit(
+          req.actorId!,
+          order.user_id,
+          `clearance-${req.body.status}`,
+          order.id,
+        );
+        res.json(value);
+      }),
+    );
   adminInternationalRouter.get(
     "/documents/:id",
     asyncHandler(async (req, res) => {
