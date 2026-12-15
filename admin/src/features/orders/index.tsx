@@ -78,7 +78,7 @@ export default function OrdersPage() {
     setSearch(params.get("search") ?? "");
     setPage(1);
   }, [params.get("search")]);
-  const [orderType, setOrderType] = useState<string | undefined>("B2C"),
+  const [orderType, setOrderType] = useState<string | undefined>(params.get("type") === "B2B" ? "B2B" : "B2C"),
     [page, setPage] = useState(1),
     [limit, setLimit] = useState(25);
   const [selected, setSelected] = useState<string[]>([]),
@@ -439,6 +439,7 @@ export default function OrdersPage() {
     <section className="portal-panel">
       <div className="portal-toolbar portal-order-topbar">
         <div className="portal-order-type">
+          <Link to="/orders/international">International</Link>
           {["B2C", "B2B", "All"].map((value) => (
             <button
               key={value}

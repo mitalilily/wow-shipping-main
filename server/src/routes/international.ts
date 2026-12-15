@@ -1,5 +1,8 @@
 import { originalShipmentDocument } from "../services/internationalOriginals.js";
 import { couriers } from "../db/schema.js";
+import { previewInternationalBulk, importInternationalBulk } from "../services/internationalBulk.js";
+import { calculateInternationalRates } from "../services/internationalRateCalculator.js";
+import { sellerRateCardCouriers } from "../services/sellerRateCard.js";
 import {
   internationalPricingCatalog,
   listManualInternationalRates,
@@ -138,7 +141,7 @@ internationalRouter.use((req, res, next) => {
           : "orders.create"
         : req.path.startsWith("/rates") ||
             req.path.startsWith("/tracking") ||
-            req.path.startsWith("/carriers")
+            req.path.startsWith("/carriers") || req.path.startsWith("/calculator")
           ? "tools.view"
           : null;
       if (!permission || !actor.permissions?.includes(permission))
@@ -167,7 +170,7 @@ internationalRouter.get(
         (await assignedInternationalCarriers(req.userId!))
           .filter(
             (id) =>
-              !["m5c", "skynet", "shipmozo"].includes(id) || !res.locals.isDemo,
+              ["m5c", "skynet", "shipmozo"].includes(id) && !res.locals.isDemo,
           )
           .map(async (id) => {
             let pricingConfigured = !!res.locals.isDemo;
@@ -665,6 +668,15 @@ async function saveOrder(req: any, res: any) {
   res.status(req.params.id ? 200 : 201).json(serializeOrder(saved[0]));
 }
 internationalRouter.post("/orders", asyncHandler(saveOrder));
+internationalRouter.post("/orders/bulk/preview", asyncHandler(async (req, res) => {
+  res.json({ rows: await previewInternationalBulk(req.userId!, req.body.rows, req.body.courierId) });
+}));
+internationalRouter.post("/orders/bulk", asyncHandler(async (req, res) => {
+  res.status(201).json(await importInternationalBulk(req.userId!, req.actorId!, req.body.batchId, req.body.rows, req.body.courierId));
+}));
+internationalRouter.post("/calculator", asyncHandler(async (req, res) => {
+  res.json(await calculateInternationalRates(req.userId!, req.body));
+}));
 internationalRouter.put("/orders/:id", asyncHandler(saveOrder));
 internationalRouter.post(
   "/orders/:id/cancel",
@@ -986,6 +998,27 @@ export function createInternationalAdminRouter(demo = false) {
     });
   } else adminInternationalRouter.use(requireSuperadminAuth);
   if (!demo) {
+    const calculatorSeller = async (id: unknown) => {
+      if (typeof id !== "string") throw new AppError(400, "Select a seller");
+      const seller = await db.query.users.findFirst({ where: eq(users.id, uuid(id)) });
+      if (!seller?.isActive || seller.role !== "user" || seller.parentUserId)
+        throw new AppError(400, "Select an active seller account");
+      return seller.id;
+    };
+    adminInternationalRouter.post("/calculator", asyncHandler(async (req, res) => {
+      res.json(await calculateInternationalRates(await calculatorSeller(req.body.sellerId), req.body));
+    }));
+    adminInternationalRouter.post("/orders/bulk/preview", asyncHandler(async (req, res) => {
+      res.json({ rows: await previewInternationalBulk(await calculatorSeller(req.body.sellerId), req.body.rows, req.body.courierId) });
+    }));
+    adminInternationalRouter.post("/orders/bulk", asyncHandler(async (req, res) => {
+      res.status(201).json(await importInternationalBulk(await calculatorSeller(req.body.sellerId), req.actorId!, req.body.batchId, req.body.rows, req.body.courierId));
+    }));
+    adminInternationalRouter.get("/orders/bulk/options", asyncHandler(async (req, res) => {
+      const sellerId = await calculatorSeller(req.query.sellerId);
+      const seller = await db.query.users.findFirst({ where: eq(users.id, sellerId) });
+      res.json({ couriers: (await sellerRateCardCouriers(sellerId, seller?.plan || "basic", [])).filter(c => c.shippingType === "international") });
+    }));
     adminInternationalRouter.post(
       "/pricing/manual",
       asyncHandler(async () => {
@@ -1099,7 +1132,7 @@ export function createInternationalAdminRouter(demo = false) {
         sql`SELECT id,name,email,seller_code FROM users WHERE role='user' AND parent_user_id IS NULL AND (${scope}::uuid IS NULL OR id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
       );
       const orders = await rows(
-        sql`SELECT id,user_id,reference,carrier,status,awb,created_at FROM wowshipping_international_orders WHERE (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
+        sql`SELECT id,user_id,reference,carrier,courier_name,courier_logo,status,awb,created_at FROM wowshipping_international_orders WHERE (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
       );
       const profiles = await rows(
         sql`SELECT user_id,section,status,review_note,revision,updated_at FROM wowshipping_international_profiles WHERE section IN ('kyc','bank') AND (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY updated_at DESC`,

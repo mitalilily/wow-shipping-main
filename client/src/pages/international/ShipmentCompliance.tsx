@@ -232,79 +232,6 @@ export function ShipmentCompliance({
               {input("lutExpiry", "LUT / bond valid until", "date")}
             </div>
           )}
-          <h3 className="mt-5">Product origin & packing allocation</h3>
-          {form.products.map((p: any, i: number) => (
-            <div className="wow-field-grid" key={i}>
-              <Field
-                label={`${p.name || `Product ${i + 1}`} · Country of manufacture`}
-              >
-                <select
-                  value={p.originCountry || ""}
-                  onChange={(e) =>
-                    set(
-                      "products",
-                      form.products.map((r: any, j: number) =>
-                        j === i ? { ...r, originCountry: e.target.value } : r,
-                      ),
-                    )
-                  }
-                >
-                  <option value="">Select country</option>
-                  {countries.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Unit of measurement">
-                <select
-                  value={p.unit || ""}
-                  onChange={(e) =>
-                    set(
-                      "products",
-                      form.products.map((r: any, j: number) =>
-                        j === i ? { ...r, unit: e.target.value } : r,
-                      ),
-                    )
-                  }
-                >
-                  <option value="">Select unit</option>
-                  {[
-                    "PCS",
-                    "KGS",
-                    "GMS",
-                    "MTR",
-                    "LTR",
-                    "SET",
-                    "PAIR",
-                    "BOX",
-                  ].map((u) => (
-                    <option key={u}>{u}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Packed in box">
-                <select
-                  value={p.box || 1}
-                  onChange={(e) =>
-                    set(
-                      "products",
-                      form.products.map((r: any, j: number) =>
-                        j === i ? { ...r, box: Number(e.target.value) } : r,
-                      ),
-                    )
-                  }
-                >
-                  {packages.map((_: any, j: number) => (
-                    <option key={j} value={j + 1}>
-                      Box {j + 1}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          ))}
         </Section>
       )}
       <Section
@@ -369,7 +296,7 @@ export function ShipmentCompliance({
           Add package
         </button>
         <p className="wow-description">
-          {packages.length} package(s) � Total actual weight:{" "}
+          {packages.length} package(s) · Total actual weight:{" "}
           {packages
             .reduce((sum: number, p: any) => sum + (Number(p.weight) || 0), 0)
             .toFixed(3)}{" "}
@@ -398,6 +325,10 @@ export function ShipmentCompliance({
               <option value="thirdParty">Third-party importer / payer</option>
             </select>
           </Field>
+        </div>
+        <details className="wow-details" open={form.dutyPayer === "thirdParty"}>
+          <summary>Importer identifiers and third-party billing (when required by destination)</summary>
+          <div className="wow-field-grid">
           {input("importerName", "Importer / third-party legal name")}
           {input(
             "importerTaxType",
@@ -408,7 +339,8 @@ export function ShipmentCompliance({
             "dutyPayerReference",
             "Duty payer account / agreed billing reference (where applicable)",
           )}
-        </div>
+          </div>
+        </details>
         <label className="wow-check">
           <input
             type="checkbox"
@@ -515,10 +447,19 @@ export function ShipmentCompliance({
           shipment documents.
         </label>
         <Notice>
-          After saving, admin reviews the customs pack and records carrier
-          acceptance. AWB creation does not mean customs clearance.
+          Required information and documents are checked automatically before booking. AWB creation does not mean customs clearance.
         </Notice>
       </Section>
     </fieldset>
   );
+}
+
+export function ProductCustomsFields({ form, setForm, index }: { form: any; setForm: (value: any) => void; index: number }) {
+  const product = form.products[index];
+  const change = (key: string, value: any) => setForm((f: any) => ({ ...f, products: f.products.map((p: any, i: number) => i === index ? { ...p, [key]: value } : p) }));
+  return <div className="wow-field-grid wow-three-columns">
+    <Field label={`${product.name || `Product ${index + 1}`} · Country of manufacture`}><select value={product.originCountry || ""} onChange={e => change("originCountry", e.target.value)}><option value="">Select country</option>{countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
+    <Field label="Unit of measurement"><select value={product.unit || ""} onChange={e => change("unit", e.target.value)}><option value="">Select unit</option>{["PCS", "KGS", "GMS", "MTR", "LTR", "SET", "PAIR", "BOX"].map(u => <option key={u}>{u}</option>)}</select></Field>
+    <Field label="Packed in box"><select value={product.box || 1} onChange={e => change("box", Number(e.target.value))}>{form.packages.map((_: any, i: number) => <option key={i} value={i + 1}>Box {i + 1}</option>)}</select></Field>
+  </div>;
 }

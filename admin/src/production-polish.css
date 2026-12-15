@@ -1,0 +1,34 @@
+/* Shared production readability: loaded after the portal visual themes. */
+html { font-size: 17px; }
+body { font-size: .9412rem; line-height: 1.55; }
+.seller-studio, .portal-shell { font-size: .9412rem; }
+:is(.seller-studio,.portal-shell) :is(.text-xs,.text-\[10px\],.text-\[11px\],.text-\[12px\]) { font-size: .8235rem !important; line-height: 1.5; }
+:is(.seller-studio,.portal-shell) :is(.text-sm,.text-\[13px\],.text-\[14px\]) { font-size: .8824rem !important; line-height: 1.5; }
+:is(.seller-studio,.portal-shell) :is(.ant-table,.ant-select,.ant-btn,.ant-input,.ant-form-item-label>label,.wow-field,.wow-description,.portal-nav-item) { font-size: .8824rem; }
+:is(.seller-studio,.portal-shell) :is(.text-muted,.wow-description) { color: var(--color-text-secondary); }
+:is(.seller-studio,.portal-shell) :is(.wow-primary,.wow-secondary,.btn-primary,.btn-secondary,.ant-btn-default,.ant-btn-primary,.seller-button) { border: 1.5px solid #375677; min-height: 42px; font-size: .8824rem; font-weight: 650; }
+:is(.seller-studio,.portal-shell) :is(.wow-primary,.btn-primary,.ant-btn-primary) { border-color: #084b82; color: #fff; }
+:is(.seller-studio,.portal-shell) :is(.wow-secondary,.btn-secondary,.ant-btn-default) { color: var(--color-text); }
+:is(.seller-studio,.portal-shell) :is(button,a,input,select,textarea):focus-visible { outline: 3px solid #0863a8; outline-offset: 3px; }
+:is(.seller-studio,.portal-shell) :is(input,select,textarea)::placeholder { color: #67758a; opacity: 1; }
+:is(.seller-studio,.portal-shell) :is(.wow-tabs,.seller-subtabs,.portal-order-type) { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.seller-studio,.portal-shell) :is(.wow-tabs,.seller-subtabs,.portal-order-type) :is(a,button) { border: 1.5px solid #8497af; border-radius: 10px; padding: 10px 16px; font-size: .8824rem; min-height: 42px; }
+:is(.seller-studio,.portal-shell) :is(.wow-tabs,.seller-subtabs,.portal-order-type) :is([aria-current="page"],.active,.is-active) { background: #d7f3fb !important; color: #12364f !important; border-color: #226481 !important; font-weight: 750; box-shadow: inset 0 -3px 0 #22789e; }
+.wow-sticky-actions,.wow-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.wow-sticky-actions { z-index: 12; padding: 14px; border-top: 1.5px solid #8093ad; background: var(--color-bg-elevated,#fff); }
+.wow-sticky-actions :is(a,button),.wow-form-actions :is(a,button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; line-height: 1.4; }
+.wow-field input:not([type="checkbox"]),.wow-field select,.wow-field textarea { min-height: 44px; border: 1.5px solid #8293ac; font-size: .9412rem; color: var(--color-text); }
+.wow-field :is(input,select,textarea)[aria-invalid="true"] { border: 2px solid #ac233b; background: #fff4f5; }
+.booking-errors { border: 2px solid #b42a40; background: #fff1f3; color: #74192c; border-radius: 14px; padding: 18px 22px; margin: 16px 0; scroll-margin-top: 110px; }
+.booking-errors:focus { outline: 3px solid #b42a40; outline-offset: 3px; }
+.booking-errors h2 { font-size: 1.05rem; font-weight: 750; margin-bottom: 8px; }
+.booking-errors ul { padding-left: 20px; list-style: disc; }
+.booking-errors li { margin: 5px 0; }
+.booking-errors button { color: #74192c; text-align: left; text-decoration: underline; text-underline-offset: 3px; border: 0; background: transparent; padding: 3px 0; }
+.wow-booking-progress { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+.wow-booking-progress a { flex: 1; min-width: 170px; color: #153c59; background: #e7f5fb; border: 1.5px solid #7fabbf; border-radius: 12px; padding: 12px 16px; font-weight: 650; }
+.wow-booking-progress b { display: inline-grid; place-items: center; background: #163c59; color: #fff; border-radius: 50%; width: 27px; height: 27px; margin-right: 8px; }
+.wow-section,.wow-field { scroll-margin-top: 110px; }
+@media(max-width:640px) { :is(input,select,textarea,.ant-input,.ant-select-selector) { font-size: 1rem !important; } .wow-sticky-actions > * { flex: 1 1 150px; } }
+.portal-shell :is(th,td,.ant-tag,.ant-pagination,.ant-tabs-tab,.ant-select-item,.wow-field>span,.ant-form-item-label>label,.portal-nav-link,.portal-nav-children a) { font-size: .8824rem !important; line-height: 1.5; }
+.portal-shell small { font-size: .8235rem !important; line-height: 1.5; }

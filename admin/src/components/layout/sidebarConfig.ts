@@ -47,7 +47,9 @@ export const sidebarConfig: SidebarEntry[] = [
     icon: Package,
     section: "MAIN",
     items: [
-      item("All Orders", "/orders", Package),
+      item("Domestic Orders", "/orders", Package),
+      { ...item("International Orders", "/orders/international", Truck), requiresRole: "superadmin" },
+      { ...item("International Bulk Upload", "/international/bulk-upload", Package), requiresRole: "superadmin" },
       item(
         "Bulk Orders",
         "/orders/bulk-create",

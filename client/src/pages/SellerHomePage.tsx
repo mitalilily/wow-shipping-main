@@ -111,7 +111,6 @@ export function SellerHomePage() {
           <h2>{greeting()},<br /><span>{name}.</span></h2>
           <p>Big plans. Small parcels. Everything you need<br className="studio-desktop-break" /> to keep your business moving.</p>
           <div className="studio-hero-actions"><Link to="/orders/create" className="studio-button studio-button-light"><Plus size={17} /> Create shipment</Link><Link to="/orders" className="studio-hero-text-link">Explore your orders</Link></div>
-          {user?.isDemo && <span className="studio-hero-demo">Demo workspace · Sample orders and virtual credits</span>}
         </div>
         <ParcelSculpture />
       </section>
@@ -146,7 +145,7 @@ export function SellerHomePage() {
             <div className="studio-wallet-top"><span><Wallet size={17}/> SHIPPING WALLET</span><Link to="/wallet" aria-label="Open wallet"><Plus size={18}/></Link></div>
             <p>Available balance</p><strong>{isLoading ? "—" : formatCurrency(wallet?.balance ?? 0)}</strong>
             <div className="studio-wallet-card-line"/>
-            <div className="studio-wallet-bottom"><span>{user?.isDemo ? "Virtual sample credits" : "Ready for your next shipment"}</span><Link to="/wallet" className="studio-button studio-button-light"><Plus size={14}/> Add funds</Link></div>
+            <div className="studio-wallet-bottom"><span>{"Ready for your next shipment"}</span><Link to="/wallet" className="studio-button studio-button-light"><Plus size={14}/> Add funds</Link></div>
           </section>
           <section className="studio-panel studio-attention">
             <div className="studio-panel-heading"><h3>A little attention</h3><span className="studio-attention-mark"><Sparkles size={16}/></span></div>

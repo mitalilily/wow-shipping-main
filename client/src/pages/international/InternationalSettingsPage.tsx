@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Upload } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 import {
   CarrierLogo,
@@ -70,18 +69,6 @@ export function InternationalSettingsPage() {
   );
 }
 function SettingsForm({ section }: { section: string }) {
-  const { user } = useAuth();
-  const sample = useMutation({
-    mutationFn: () => api.post("/demo/sample-kyc"),
-    onSuccess: () => {
-      initialized.current = false;
-      queryClient.invalidateQueries({
-        queryKey: ["international-settings", "kyc"],
-      });
-      queryClient.invalidateQueries({ queryKey: ["international-documents"] });
-      setMessage("Sample KYC submitted for demo review.");
-    },
-  });
   const initialized = useRef(false);
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Record<string, any>>({});
@@ -103,7 +90,7 @@ function SettingsForm({ section }: { section: string }) {
   const carriers = useQuery({
     queryKey: ["international-carriers"],
     queryFn: async () =>
-      (await api.get("/international/carriers")).data.carriers,
+      (await api.get("/international/carriers")).data.carriers.flatMap((c: any) => (c.services || []).map((service: any) => ({ ...c, name: service.name, logo: service.logo, entryId: service.id }))),
     enabled: section === "carriers",
   });
   useEffect(() => {
@@ -220,9 +207,9 @@ function SettingsForm({ section }: { section: string }) {
               <Link
                 className="wow-carrier-button"
                 to={`/international/orders/create?carrier=${c.id}`}
-                key={c.id}
+                key={c.entryId || c.id}
               >
-                <CarrierLogo carrier={c.id} />
+                <CarrierLogo carrier={c.id} name={c.name} logo={c.logo} />
                 <span>Create an order</span>
               </Link>
             ))}
@@ -235,8 +222,7 @@ function SettingsForm({ section }: { section: string }) {
           )}
           <Notice>
             Live international booking requires a priced courier and an approved
-            shipment clearance pack. Other carrier demos produce simulated
-            labels and tracking.
+            shipment clearance pack.
           </Notice>
         </Section>
       )}
@@ -338,33 +324,6 @@ function SettingsForm({ section }: { section: string }) {
       )}
       {section === "kyc" && (
         <>
-          {user?.isDemo && (
-            <Notice>
-              <p>
-                Use placeholder documents to preview KYC. Do not upload real
-                identity documents to this demo.
-              </p>
-              <button
-                type="button"
-                className="wow-secondary"
-                disabled={sample.isPending}
-                onClick={() => sample.mutate()}
-              >
-                {sample.isPending
-                  ? "Preparing Sample Documents…"
-                  : "Submit Sample KYC"}
-              </button>
-              <a
-                className="wow-text-button"
-                href="https://wowshipping-admin.onrender.com/demo"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open Demo Admin to Review
-              </a>
-            </Notice>
-          )}
-          {sample.error && <Notice error>{errorMessage(sample.error)}</Notice>}
           <nav className="wow-step-tabs" aria-label="KYC steps">
             <button
               type="button"

@@ -55,8 +55,10 @@ export function Field({
   children: ReactNode;
   optional?: boolean;
 }) {
+  const unique = useId();
+  const anchor = `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}-${unique}`;
   return (
-    <label className="wow-field">
+    <label className="wow-field" data-field-label={label} id={anchor}>
       <span>
         {label}
         {optional && <small> (Optional)</small>}
@@ -76,7 +78,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="wow-section">
+    <section className="wow-section" id={`section-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
       <h2>{title}</h2>
       {description && <p className="wow-description">{description}</p>}
       <div className="wow-section-body">{children}</div>

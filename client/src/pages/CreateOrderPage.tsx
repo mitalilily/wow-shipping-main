@@ -1,3 +1,4 @@
+import { BookingErrorSummary, type BookingErrorItem } from "@/components/common/BookingErrorSummary";
 import { Guide, Section, ShippingTabs } from "@/pages/international/common";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm, useFormContext, FormProvider, Controller, type FieldErrors } from "react-hook-form";
@@ -388,6 +389,7 @@ export function CreateOrderPage() {
   const { data: draftOrder } = useOrder(initialDraftId ?? "");
   const didHydrateRef = useRef(false);
 
+  const [bookingIssues, setBookingIssues] = useState<BookingErrorItem[]>([]);
   const [currentStep, setCurrentStep] = useState(initialStep);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const availableCouriersRef = useRef<AvailableCourier[]>([]);
@@ -733,6 +735,27 @@ export function CreateOrderPage() {
     return labels;
   };
 
+  const makeBookingIssues = (errors: FieldErrors<OrderFormValues>, fields: readonly string[]) => {
+    const messages = (value: any): string[] => {
+      if (!value || typeof value !== "object") return [];
+      if (typeof value.message === "string") return [value.message];
+      return Object.entries(value).filter(([key]) => !["ref", "type", "types"].includes(key)).flatMap(([, child]) => messages(child));
+    };
+    return getErroredLabels(errors, fields).map(label => {
+      const key = Object.keys(FIELD_LABELS).find(k => label.startsWith(FIELD_LABELS[k])) || fields[0];
+      const details = [...new Set(messages(errors[key as keyof OrderFormValues]))].join("; ");
+      return { label, message: `${label}${details ? `: ${details}` : ": check this field."}`, onFix: () => {
+        setCurrentStep(STEP2_SET.has(key) ? 2 : 1);
+        requestAnimationFrame(() => {
+          const row = label.match(/row (\d+)/)?.[1];
+          const prefix = row ? `${key}.${Number(row) - 1}.` : `${key}.`;
+          const target = [...document.querySelectorAll<HTMLElement>("[name]")].find(e => e.getAttribute("name") === key || e.getAttribute("name")?.startsWith(prefix));
+          target?.scrollIntoView({ behavior: "smooth", block: "center" }); target?.focus({ preventScroll: true });
+        });
+      } };
+    });
+  };
+
   const onError = (errors: FieldErrors<OrderFormValues>) => {
     const errorKeys = Object.keys(errors);
     if (errorKeys.length === 0) return;
@@ -758,6 +781,7 @@ export function CreateOrderPage() {
         ? `Check: ${allLabels.join(", ")}`
         : "Please review the form and try again";
 
+    setBookingIssues(makeBookingIssues(errors, [...STEP1_FIELDS, ...STEP2_FIELDS, "selectedCourierId"]));
     toast.error("Please fix form errors", { description });
   };
 
@@ -769,6 +793,8 @@ export function CreateOrderPage() {
       const isValid = await trigger([...fieldsToValidate]);
       if (!isValid) {
         const labels = getErroredLabels(methods.formState.errors, fieldsToValidate);
+        setBookingIssues(makeBookingIssues(methods.formState.errors, fieldsToValidate));
+        window.scrollTo({ top: 0, behavior: "smooth" });
         toast.error("Please fix the errors before proceeding", {
           description:
             labels.length > 0
@@ -800,6 +826,7 @@ export function CreateOrderPage() {
     <FormProvider {...methods}>
       <div className="wow-domestic-order">
         <ShippingTabs />
+        <BookingErrorSummary issues={bookingIssues} />
         {kyc?.status !== "approved" && <div className="wow-notice" style={{marginBottom:20}}>KYC verification is required before booking. You can prepare and save an order now. <Link to="/settings/kyc">Complete KYC</Link></div>}
         {/* Page Header */}
         <div className="bg-background-elevated rounded-2xl border border-border-light mb-5 overflow-hidden">

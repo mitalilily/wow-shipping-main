@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -197,6 +198,7 @@ export default function OrderWorkflowPage() {
   );
   return (
     <div className="space-y-4">
+      <nav className="wow-tabs" aria-label="Bulk upload type"><Link aria-current="page" to="/orders/bulk-create">Domestic</Link><Link to="/international/bulk-upload">International</Link></nav>
       <div className="portal-form-section">
         <Form
           form={form}

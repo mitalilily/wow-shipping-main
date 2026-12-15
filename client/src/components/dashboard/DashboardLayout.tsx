@@ -1,5 +1,3 @@
-import { useAuth } from "@/contexts/AuthContext";
-import { DemoWorkspace } from "@/pages/demo/DemoWorkspace";
 import { useState, type CSSProperties } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
@@ -13,12 +11,6 @@ export function DashboardLayout() {
   const mode = "light" as const;
 
   const { pathname } = useLocation();
-  const { user } = useAuth();
-  const preserved = pathname === "/home" || pathname === "/analytics";
-  const international =
-    pathname.startsWith("/international") ||
-    pathname.startsWith("/settings/international") ||
-    pathname.includes("international-");
   if (
     [
       "/billings",
@@ -37,7 +29,7 @@ export function DashboardLayout() {
           ...getAntdTheme("light").token,
           colorPrimary: lightColors.primary,
           fontFamily: "Manrope, system-ui, sans-serif",
-          fontSize: 14,
+          fontSize: 15,
           borderRadius: 12,
           borderRadiusLG: 20,
           controlHeight: 42,
@@ -50,7 +42,7 @@ export function DashboardLayout() {
       }}
     >
       <div
-        className={`min-h-screen bg-background flex wow-workspace seller-shell seller-studio ${user?.isDemo ? "demo-shell" : ""}`}
+        className="min-h-screen bg-background flex wow-workspace seller-shell seller-studio"
         style={
           {
             ...getThemeVarsStyle(mode),
@@ -81,29 +73,9 @@ export function DashboardLayout() {
           />
           <main
             id="seller-main"
-            className={`studio-main flex-1 overflow-y-auto p-4 sm:p-6 ${user?.isDemo && !preserved ? "demo-fitted" : ""}`}
+            className="studio-main flex-1 overflow-y-auto p-4 sm:p-6"
           >
-            {(!preserved || user?.isDemo) &&
-              (user?.isDemo ||
-                pathname.startsWith("/international") ||
-                pathname.startsWith("/settings/international") ||
-                pathname.includes("international-")) && (
-                <div className="sr-only" role="status">
-                  <strong>Demo workspace</strong>
-                  <span>
-                    Sample data · Virtual credits · Live courier booking
-                    disabled
-                  </span>
-                </div>
-              )}
-            {user?.isDemo &&
-            !preserved &&
-            !international &&
-            pathname !== "/notifications" ? (
-              <DemoWorkspace key={pathname} />
-            ) : (
-              <Outlet />
-            )}
+            <Outlet />
           </main>
         </div>
       </div>

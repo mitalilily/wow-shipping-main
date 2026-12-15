@@ -143,9 +143,7 @@ api.interceptors.response.use(
 
       try {
         const { data } = await api.post<{ accessToken: string }>(
-          sessionStorage.getItem("wowshipping:demo-mode") === "true"
-            ? "/demo/session"
-            : "/auth/refresh",
+          "/auth/refresh",
         );
         setAccessToken(data.accessToken);
         drainQueue(data.accessToken);

@@ -78,7 +78,6 @@ function SidebarContent({
       {!collapsed && <div className="studio-nav-footer">
         <div className="studio-nav-note"><Sparkles size={17} /><span>Your next chapter,<br /><strong>delivered.</strong></span></div>
         <Link to="/support" onClick={onItemClick}><Headphones size={16} /> Your shipping team</Link>
-        {user?.isDemo && <span className="studio-demo-label">Demo workspace · Sample data</span>}
       </div>}
     </>
   );

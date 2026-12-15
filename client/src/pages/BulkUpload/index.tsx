@@ -621,6 +621,7 @@ export function BulkUploadWizard<TBase, TCourier extends GenericCourierOption, T
             <ArrowLeft size={14} /> Back to {config.flow} orders
           </Link>
           <h1 className="text-lg font-bold text-foreground mt-1">{config.title}</h1>
+          <nav className="wow-tabs" aria-label="Bulk upload type"><Link to="/orders/b2c/bulk-upload">B2C</Link><Link to="/orders/b2b/bulk-upload">B2B</Link><Link to="/international/orders/bulk-upload">International</Link></nav>
           <p className="text-xs text-muted mt-0.5">{config.subtitle}</p>
         </div>
         <Button icon={<Download size={14} />} onClick={handleDownloadTemplate}>

@@ -63,6 +63,8 @@ function Section({
 export default function SingleBookingPage() {
   const [params, setParams] = useSearchParams(),
     navigate = useNavigate();
+  const [bookingErrors, setBookingErrors] = useState<Array<{ message: string; path?: (string | number)[] }>>([]);
+  useEffect(() => { if (bookingErrors.length) { const summary = document.getElementById("admin-booking-errors"); summary?.scrollIntoView({ behavior: "smooth", block: "start" }); summary?.focus({ preventScroll: true }); } }, [bookingErrors]);
   const [form] = Form.useForm();
   const values = Form.useWatch([], form) ?? {};
   const seller = Form.useWatch("userId", form);
@@ -267,6 +269,9 @@ export default function SingleBookingPage() {
       setRates(quote.couriers);
       setRateOpen(true);
     } catch (e: any) {
+      const errors = e.errorFields?.map((f: any) => ({ message: `${f.name.join(" · ")}: ${f.errors.join("; ")}`, path: f.name })) || [{ message: errorText(e) }];
+      setBookingErrors(errors);
+      window.scrollTo({ top: 0, behavior: "smooth" });
       if (!e.errorFields) message.error(errorText(e));
     } finally {
       setBusy(false);
@@ -332,6 +337,7 @@ export default function SingleBookingPage() {
       }}
       onValuesChange={dirty}
     >
+      {!!bookingErrors.length && <div id="admin-booking-errors" tabIndex={-1} role="alert" className="booking-errors"><h2>Please fix these items before continuing</h2><ul>{bookingErrors.map((error, i) => <li key={i}><button type="button" onClick={() => { if (error.path) form.scrollToField(error.path, { behavior: "smooth", block: "center", focus: true }); }}>{error.message}</button></li>)}</ul></div>}
       {draft.isError && (
         <Alert
           className="mb-4"

@@ -63,16 +63,6 @@ export function ShipmentReview({
     queryKey: [basePath, "order", id],
     queryFn: async () => (await client.get(`${basePath}/orders/${id}`)).data,
   });
-  const review = useMutation({
-    mutationFn: (status: string) =>
-      client.put(`${basePath}/orders/${id}/clearance`, {
-        status,
-        note,
-        fingerprint: detail.data.fingerprint,
-      }),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: [basePath, "order", id] }),
-  });
   const reconcile = useMutation({
     mutationFn: () => client.post(`${basePath}/orders/${id}/reconcile-skynet`),
     onSuccess: () => {
@@ -95,18 +85,19 @@ export function ShipmentReview({
     }
   };
   return (
-    <section className="wow-section" aria-label="Shipment clearance review">
+    <section className="wow-section" aria-label="Shipment details">
       <div className="wow-row">
-        <h2>Shipment clearance review</h2>
+        <h2>Shipment details</h2>
         <button className="wow-secondary" onClick={onClose}>
-          Close review
+          Close details
         </button>
       </div>
+      {note && <p role="alert">{note}</p>}
       {detail.isLoading && <p>Loading shipment…</p>}
-      {(detail.error || review.error || reconcile.error) && (
+      {(detail.error || reconcile.error) && (
         <p role="alert">
-          {(detail.error || (review.error as any) || (reconcile.error as any))
-            ?.response?.data?.error || "Unable to complete review"}
+          {(detail.error || (reconcile.error as any))
+            ?.response?.data?.error || "Unable to load shipment details"}
         </p>
       )}
       {detail.data && (
@@ -116,26 +107,26 @@ export function ShipmentReview({
           </h3>
           {detail.data.pricing && (
             <section aria-label="Internal shipment pricing">
-              <h3>Internal pricing � Admin only</h3>
+              <h3>Internal pricing · Admin only</h3>
               {detail.data.pricing.accepted ? (
                 <p>
                   Courier cost: INR {detail.data.pricing.accepted.provider_cost}{" "}
-                  � Selling price: INR{" "}
-                  {detail.data.pricing.accepted.selling_price} � Markup:{" "}
-                  {detail.data.pricing.accepted.markup_percent}% � Billing:{" "}
+                  · Selling price: INR{" "}
+                  {detail.data.pricing.accepted.selling_price} · Markup:{" "}
+                  {detail.data.pricing.accepted.markup_percent}% · Billing:{" "}
                   {detail.data.pricing.accepted.status}
                 </p>
               ) : (
                 <>
                   <p>
-                    Current quote � expires{" "}
+                    Current quote · expires{" "}
                     {new Date(detail.data.pricing.expiresAt).toLocaleString()}
                   </p>
                   {detail.data.pricing.offers?.map((offer: any) => (
                     <p key={offer.id}>
-                      {offer.service} � Courier cost: INR{" "}
-                      {offer.providerCost ?? "Unavailable"} � Seller price: INR{" "}
-                      {offer.sellingPrice ?? "Unavailable"} � Markup:{" "}
+                      {offer.service} · Courier cost: INR{" "}
+                      {offer.providerCost ?? "Unavailable"} · Seller price: INR{" "}
+                      {offer.sellingPrice ?? "Unavailable"} · Markup:{" "}
                       {offer.markupPercent ?? "Unconfigured"}%
                     </p>
                   ))}
@@ -148,7 +139,7 @@ export function ShipmentReview({
               </p>
             </section>
           )}
-          {!basePath.startsWith("/demo") &&
+          {
             detail.data.carrier === "skynet" &&
             detail.data.status === "booking_pending" && (
               <div className="wow-notice">
@@ -192,49 +183,6 @@ export function ShipmentReview({
               {label(d.kind)} · {d.name}
             </button>
           ))}
-          {detail.data.review && (
-            <div className="wow-notice">
-              <ReviewValues data={detail.data.review} />
-            </div>
-          )}
-          {!basePath.startsWith("/demo") &&
-            ["draft", "ready"].includes(detail.data.status) && (
-              <>
-                <label className="wow-field">
-                  <span>
-                    Carrier clearance acceptance / rejection instructions
-                  </span>
-                  <textarea
-                    minLength={10}
-                    maxLength={2000}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Record the confirmed route, service eligibility, permits, duty payer and how documents/fields absent from the carrier API will be filed."
-                  />
-                </label>
-                <p className="wow-description">
-                  Approval certifies review of this exact shipment and exporter
-                  revision. Updating either requires a new review. This is not a
-                  customs release or permission to ship prohibited goods.
-                </p>
-                <div className="wow-form-actions">
-                  {["approved", "rejected"].map((status) => (
-                    <button
-                      key={status}
-                      className={
-                        status === "approved" ? "wow-primary" : "wow-secondary"
-                      }
-                      disabled={review.isPending || note.trim().length < 10}
-                      onClick={() => review.mutate(status)}
-                    >
-                      {status === "approved"
-                        ? "Approve clearance pack"
-                        : "Reject / request changes"}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
         </>
       )}
     </section>

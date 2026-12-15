@@ -12,6 +12,7 @@ import { getAntdTheme, injectThemeVars } from "./theme";
 import "./index.css";
 import "./portal.css";
 import "./wow-workspace.css";
+import "./production-polish.css";
 
 // Read saved theme before first paint to avoid light-mode flash
 const savedTheme = localStorage.getItem("wowshipping-admin-theme");

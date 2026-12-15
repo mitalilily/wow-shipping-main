@@ -648,7 +648,7 @@ export function DashboardPanels({
             picked.length
               ? [
                   {
-                    name: "Demo Warehouse",
+                    name: "Pickup locations",
                     value:
                       Math.round(
                         ((within24 + within48) / picked.length) * 10000,

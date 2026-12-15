@@ -56,11 +56,13 @@ export const navGroups: NavGroup[] = [
         requiresPermission: "orders.view",
         children: [
           {
-            label: "Orders",
+            label: "Domestic Orders",
             href: "/orders",
             icon: ShoppingCart,
             requiresPermission: "orders.view",
           },
+          { label: "International Orders", href: "/international/orders", icon: ShoppingCart, requiresPermission: "orders.view" },
+          { label: "International Bulk Upload", href: "/international/orders/bulk-upload", icon: Plus, requiresPermission: "orders.create" },
           {
             label: "Add Order",
             href: "/orders/create",

@@ -39,7 +39,7 @@ function requireRoles(...allowed: UserRole[]) {
       }
 
       if (decoded.demo) {
-        if (process.env.DEMO_MODE_ENABLED === "false") {
+        if (process.env.NODE_ENV === "production" || process.env.DEMO_MODE_ENABLED !== "true") {
           res.status(403).json({ error: "Demo access is disabled" });
           return;
         }

@@ -33,6 +33,10 @@ test("purchase pricing settings and global directory retain their admin/seller a
       ["/admin/global-postcodes", "POST"],
       ["/admin/international/pricing/manual", "POST"],
       ["/admin/international/pricing/m5c", "PUT"],
+      ["/admin/international/calculator", "POST"],
+      ["/admin/international/orders/bulk/preview", "POST"],
+      ["/admin/international/orders/bulk", "POST"],
+      ["/admin/international/orders/bulk/options", "GET"],
     ]) {
       assert.equal((await fetch(base + route, { method })).status, 401, route);
       assert.equal(

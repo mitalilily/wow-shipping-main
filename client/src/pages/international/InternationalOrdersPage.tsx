@@ -41,6 +41,7 @@ export function InternationalOrdersPage() {
         </Link>
       </div>
       <ShippingTabs international orders />
+      <div className="wow-form-actions"><Link className="wow-secondary" to="/international/orders/bulk-upload">Bulk upload international orders</Link></div>
       <div className="wow-section">
         <div className="wow-tabs">
           {[

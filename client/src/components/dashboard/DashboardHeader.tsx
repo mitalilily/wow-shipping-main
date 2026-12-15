@@ -213,7 +213,7 @@ export function DashboardHeader({
         <Link
           className="seller-header-wallet"
           to="/wallet"
-          title={user?.isDemo ? "Virtual sample credits" : "Wallet"}
+          title="Wallet"
         >
           <span className="studio-header-wallet-icon"><Wallet size={17}/></span>
           <span className="studio-header-wallet-amount"><small>Shipping wallet</small><strong>
@@ -222,7 +222,6 @@ export function DashboardHeader({
               : "₹0"}
           </strong></span>
           <PlusCircle size={17} />
-          {user?.isDemo && <small>DEMO</small>}
         </Link>
         <button
           className={`seller-icon-button studio-wallet-refresh ${wallet.isFetching ? "is-refreshing" : ""}`}
@@ -258,9 +257,6 @@ export function DashboardHeader({
               { key: "/notifications", label: "Notifications" },
               { key: "/terms", label: "Terms & Conditions" },
               { key: "shortcuts", label: "Keyboard Shortcuts" },
-              ...(user?.isDemo
-                ? [{ key: "/orders?resetSamples=true", label: "Reset Samples" }]
-                : []),
               { key: "logout", label: "Logout" },
             ],
             onClick: async ({ key }) => {

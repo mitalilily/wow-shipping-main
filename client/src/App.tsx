@@ -1,3 +1,4 @@
+import InternationalBulkUpload from "./pages/international/InternationalBulkUpload";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "./components/common";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
@@ -61,7 +62,6 @@ import {
   InternationalRateCalculatorPage,
   InternationalTrackingPage,
 } from "./pages/international/InternationalToolsPage";
-import { DemoPage } from "./pages/DemoPage";
 import { OperationsToolsPage } from "./pages/tools/OperationsToolsPage";
 import RecipientsPage from "./pages/settings/RecipientsPage";
 import PackageDefaultsPage from "./pages/settings/PackageDefaultsPage";
@@ -69,7 +69,7 @@ function App() {
   return (
     <Routes>
       {/* Auth */}
-      <Route path="/demo" element={<DemoPage />} />
+      <Route path="/demo" element={<Navigate to="/signup" replace />} />
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/api/docs" element={<ApiDocsPage />} />
       <Route
@@ -159,6 +159,7 @@ function App() {
           path="/international/orders"
           element={<InternationalOrdersPage />}
         />
+        <Route path="/international/orders/bulk-upload" element={<InternationalBulkUpload />} />
         <Route
           path="/international/orders/create"
           element={<InternationalOrderPage />}

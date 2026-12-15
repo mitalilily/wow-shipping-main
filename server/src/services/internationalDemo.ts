@@ -12,7 +12,7 @@ import { seedDemoWorkspace } from "./demoWorkspace.js";
 
 export const DEMO_COOKIE = "wowshipping_demo_session";
 export const DEMO_PARTITIONED_COOKIE = "wowshipping_demo_partitioned";
-export const demoEnabled = () => process.env.DEMO_MODE_ENABLED !== "false";
+export const demoEnabled = () => process.env.NODE_ENV !== "production" && process.env.DEMO_MODE_ENABLED === "true";
 export function setDemoCookie(res: Response, session: string) {
   res.cookie(DEMO_COOKIE, session, {
     httpOnly: true,
@@ -35,6 +35,7 @@ export async function createDemoSellerAccount(
   identifier: string,
   password: string,
 ) {
+  if (!demoEnabled()) throw new AppError(404, "Not found");
   identifier = String(identifier || "")
     .trim()
     .toLowerCase();

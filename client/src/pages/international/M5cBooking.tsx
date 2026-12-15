@@ -8,14 +8,15 @@ export function M5cBooking({
   id,
   booked,
   pending,
-  clearance,
+  onError,
 }: {
   form: any;
   setForm: (f: any) => void;
   id?: string;
   booked: boolean;
   pending: boolean;
-  clearance?: any;
+  onError?: (error: unknown) => void;
+  autoQuote?: boolean;
 }) {
   const qc = useQueryClient();
   const [otp, setOtp] = useState("");
@@ -74,6 +75,7 @@ export function M5cBooking({
         )
       ).data;
     },
+    onError: (error) => onError?.(error),
     onSuccess: (r, kind) => {
       if (kind === "quote") {
         setQuote(r);
@@ -100,17 +102,6 @@ export function M5cBooking({
     >
       {services.error && <Notice error>{errorMessage(services.error)}</Notice>}
       {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
-      {!booked && id && (
-        <Notice>
-          Clearance review:{" "}
-          {clearance?.current
-            ? clearance.status
-            : "Awaiting review of current shipment"}
-          .{" "}
-          {clearance?.note ||
-            "Your account manager must review the exporter, documents and carrier acceptance before live booking."}
-        </Notice>
-      )}
       {!booked && (
         <>
           <Field label="Service">
@@ -256,9 +247,7 @@ export function M5cBooking({
                 disabled={
                   !quote ||
                   !confirmed ||
-                  action.isPending ||
-                  clearance?.status !== "approved" ||
-                  !clearance?.current
+                  action.isPending
                 }
                 onClick={() => action.mutate("book")}
               >

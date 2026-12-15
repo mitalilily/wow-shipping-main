@@ -7,6 +7,6 @@ export function requireLiveCourierBooking(
   if (enabled !== "true")
     throw new AppError(
       403,
-      "Live courier booking is disabled. Use the demo workspace to create sample shipments.",
+      "Live courier booking is currently unavailable. Contact support.",
     );
 }

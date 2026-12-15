@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { pickupAddresses, platformSettings } from "../db/schema.js";
+import { pickupAddresses } from "../db/schema.js";
 import { rows, openInternational } from "./international.js";
 import {
   requiredOrderDocuments,
@@ -79,7 +79,7 @@ export async function internationalReadiness(user: string, data: any) {
 }
 export async function requireClearanceReview(
   user: string,
-  order: any,
+  _order: any,
   data: any,
 ) {
   if (data.complianceVersion !== 2)
@@ -87,19 +87,7 @@ export async function requireClearanceReview(
       409,
       "Update this shipment using the complete international form before live booking",
     );
-  const state = await internationalReadiness(user, data);
-  const approval = await db.query.platformSettings.findFirst({
-    where: eq(platformSettings.key, `international.clearance.${order.id}`),
-  });
-  const value = approval?.value as any;
-  if (
-    value?.fingerprint !==
-      clearanceFingerprint(order, state.profile, state.pickup) ||
-    value?.status !== "approved"
-  )
-    throw new AppError(
-      409,
-      "Admin must approve this shipment’s current customs document pack and carrier handling before booking",
-    );
-  return state;
+  // Account KYC and shipment data are checked automatically. There is no
+  // separate WOW per-shipment approval requirement before requesting an AWB.
+  return internationalReadiness(user, data);
 }

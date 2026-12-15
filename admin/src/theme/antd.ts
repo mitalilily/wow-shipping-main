@@ -13,6 +13,9 @@ export function getAntdTheme(mode: ThemeMode): ThemeConfig {
         : antdThemeLib.defaultAlgorithm,
     token: {
       colorPrimary: colors.primary,
+      fontSize: 15,
+      fontSizeSM: 14,
+      controlHeight: 42,
       borderRadius: theme.radius.md,
       fontFamily: theme.fontFamily.sans,
       ...(mode === "light" && {colorTextSecondary: "#43536c", colorTextTertiary:"#52627a", colorTextPlaceholder:"#65748b",colorBorder:"#cad6e6"}),

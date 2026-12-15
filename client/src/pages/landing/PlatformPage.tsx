@@ -148,7 +148,7 @@ export function PlatformPage() {
         }
         subtitle="Consolidate your entire logistics operation into a single, powerful dashboard. Sync orders, compare rates, print labels, and track shipments — all from one window."
         primaryCta={{ label: "Start Free Trial", href: "/signup" }}
-        secondaryCta={{ label: "Watch Demo", href: "/contact" }}
+        secondaryCta={{ label: "Talk to our team", href: "/contact" }}
       >
         {/* Stats bar */}
         <motion.div

@@ -1,3 +1,4 @@
+import { LiveInternationalCalculator } from "@/features/international/LiveInternationalCalculator";
 import { useState } from "react";
 import {
   Button,
@@ -35,7 +36,7 @@ import {
 import type { AvailableCourier } from "./types";
 import type { B2bAvailableCourier } from "@/features/b2b-pricing/types";
 
-type OrderType = "B2C" | "B2B";
+type OrderType = "B2C" | "B2B" | "International";
 
 export default function RateCalculatorPage() {
   const [orderType, setOrderType] = useState<OrderType>("B2C");
@@ -54,10 +55,11 @@ export default function RateCalculatorPage() {
         options={[
           { label: "B2C", value: "B2C" },
           { label: "B2B", value: "B2B" },
+          { label: "International", value: "International" },
         ]}
       />
 
-      {orderType === "B2C" ? <B2cCalculator /> : <B2bCalculator />}
+      {orderType === "International" ? <LiveInternationalCalculator admin embedded /> : orderType === "B2C" ? <B2cCalculator /> : <B2bCalculator />}
     </div>
   );
 }

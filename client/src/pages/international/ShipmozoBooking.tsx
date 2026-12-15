@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Field, Notice, Section, errorMessage } from "./common";
@@ -8,14 +8,16 @@ export function ShipmozoBooking({
   id,
   booked,
   pending,
-  clearance,
+  onError,
+  autoQuote,
 }: {
   form: any;
   setForm: (value: any) => void;
   id?: string;
   booked: boolean;
   pending: boolean;
-  clearance?: any;
+  onError?: (error: unknown) => void;
+  autoQuote?: boolean;
 }) {
   const qc = useQueryClient();
   const [quote, setQuote] = useState<any>(),
@@ -44,6 +46,24 @@ export function ShipmozoBooking({
       (await api.get(`/shipmozo/states/${country.id}`)).data.states,
     enabled: !!country?.id,
   });
+  useEffect(() => {
+    const filing = form.shipmentType === "documents" ? "DCSB4" : form.customsRoute === "CSB-V" ? "CSB5" : form.customsRoute === "CSB-IV" ? "SCSB4" : "";
+    const derived: any = {};
+    if (filing && values.shipmentPurpose !== filing) derived.shipmentPurpose = filing;
+    if (["DDP", "DAP"].includes(form.preferences?.incoterm)) {
+      const terms = form.preferences.incoterm === "DDP" ? "DDP" : "DDU";
+      if (values.incoterms !== terms) derived.incoterms = terms;
+    }
+    if (["FOB", "CIF"].includes(form.preferences?.incoterm) && values.invoiceTerms !== form.preferences.incoterm) derived.invoiceTerms = form.preferences.incoterm;
+    if (form.preferences?.igst === "C" && values.exportType !== "NA") derived.exportType = "NA";
+    if (Object.keys(derived).length) setForm((f: any) => ({ ...f, shipmozo: { ...f.shipmozo, ...derived } }));
+  }, [form.shipmentType, form.customsRoute, form.preferences?.incoterm, form.preferences?.igst, values.shipmentPurpose, values.incoterms, values.invoiceTerms, values.exportType, setForm]);
+  useEffect(() => {
+    if (values.stateId || !states.data || !form.state) return;
+    const match = states.data.find((s: any) => [s.name, s.code, s.state_code].some(v => v && String(v).toLowerCase() === form.state.toLowerCase()));
+    if (match) setForm((f: any) => ({ ...f, shipmozo: { ...f.shipmozo, stateId: String(match.id) } }));
+  }, [states.data, form.state, values.stateId, setForm]);
+  const automaticallyQuoted = useRef("");
   const action = useMutation({
     mutationFn: async (kind: string) => {
       if (kind === "label") {
@@ -61,6 +81,7 @@ export function ShipmozoBooking({
       if (kind === "tracking")
         return (await api.get(`/international/shipmozo/orders/${id}/tracking`))
           .data;
+      if (kind === "quote") await api.put(`/international/orders/${id}`, { data: form, submit: true });
       return (
         await api.post(
           `/international/shipmozo/orders/${id}/${kind}`,
@@ -78,6 +99,7 @@ export function ShipmozoBooking({
         )
       ).data;
     },
+    onError: (error) => onError?.(error),
     onSuccess: (data, kind) => {
       if (kind === "quote") {
         setQuote(data);
@@ -88,10 +110,16 @@ export function ShipmozoBooking({
       qc.invalidateQueries({ queryKey: ["international-orders"] });
     },
   });
+  useEffect(() => {
+    if (autoQuote && id && automaticallyQuoted.current !== id && !booked && !pending) {
+      automaticallyQuoted.current = id;
+      action.mutate("quote");
+    }
+  }, [autoQuote, id, booked, pending]);
   return (
     <Section
       title="International courier booking"
-      description="Complete the courier filing details, save the order, and load the current shipping offers."
+      description="Save your shipment to load live offers, select a courier and confirm booking."
     >
       {(action.error || countries.error || states.error) && (
         <Notice error>
@@ -121,7 +149,7 @@ export function ShipmozoBooking({
             ))}
           </select>
         </Field>
-        <Field label="Provider filing code">
+        <Field label="Customs filing">
           <select
             value={values.shipmentPurpose || ""}
             onChange={(e) => change("shipmentPurpose", e.target.value)}
@@ -198,14 +226,6 @@ export function ShipmozoBooking({
           />
         </Field>
       </fieldset>
-      <Notice>
-        The provider filing code is reviewed alongside your customs route and
-        selected compliance documents. Clearance review:{" "}
-        {clearance?.current
-          ? clearance.status
-          : "Save and request admin review"}
-        .
-      </Notice>
       {!booked && !pending && (
         <div className="space-y-3">
           <button
@@ -253,9 +273,7 @@ export function ShipmozoBooking({
                 disabled={
                   !confirmed ||
                   !courierId ||
-                  action.isPending ||
-                  !clearance?.current ||
-                  clearance.status !== "approved"
+                  action.isPending
                 }
                 onClick={() => action.mutate("book")}
               >

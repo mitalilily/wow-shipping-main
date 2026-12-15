@@ -515,16 +515,7 @@ skynetSellerRouter.post(
       if (JSON.stringify(currentPickup) !== JSON.stringify(clearance.pickup))
         throw new AppError(
           409,
-          "Pickup details changed during booking; obtain a fresh review",
-        );
-      const currentReview = await tx.execute(
-        sql`SELECT value FROM platform_settings WHERE key=${`international.clearance.${order.id}`} FOR SHARE`,
-      );
-      const review = currentReview.rows[0]?.value as any;
-      if (review?.status !== "approved")
-        throw new AppError(
-          409,
-          "Clearance approval changed during booking; obtain a fresh review",
+          "Pickup details changed during booking; request a fresh quote",
         );
       await reserveInternationalCharge(tx, {
         orderId: order.id,

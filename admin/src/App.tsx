@@ -1,3 +1,5 @@
+import InternationalBulkUpload from "@/features/international/InternationalBulkUpload";
+import InternationalOrdersPage from "@/features/international/InternationalOrdersPage";
 import InternationalPricingPage from "@/features/international-pricing";
 import { Routes, Route, Navigate } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -49,12 +51,11 @@ import SingleBookingPage from "@/features/operations/SingleBookingPage";
 import RolesPage from "@/features/admin-staff/RolesPage";
 
 import InternationalManagementPage from "@/features/international";
-import { AdminDemoPage } from "@/features/international/AdminDemoPage";
 export default function App() {
   return (
     <Routes>
       {/* Auth */}
-      <Route path="/demo" element={<AdminDemoPage />} />
+      <Route path="/demo" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
 
       {/* Protected admin routes */}
@@ -106,6 +107,8 @@ export default function App() {
 
         {/* Orders & Reports */}
         <Route path="orders" element={<OrdersPage />} />
+        <Route path="orders/international" element={<SuperadminRoute><InternationalOrdersPage /></SuperadminRoute>} />
+        <Route path="international/bulk-upload" element={<SuperadminRoute><InternationalBulkUpload admin /></SuperadminRoute>} />
         <Route
           path="orders/create"
           element={

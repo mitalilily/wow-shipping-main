@@ -6,11 +6,7 @@ export const authApi = {
 
   getSession: async (): Promise<User | null> => {
     try {
-      if (sessionStorage.getItem("wowshipping:demo-mode") === "true") {
-        const { data } = await api.post("/demo/session");
-        setAccessToken(data.accessToken);
-        return data.user as User;
-      }
+      sessionStorage.removeItem("wowshipping:demo-mode");
       // After page refresh the in-memory token is gone.
       // Proactively call /refresh to restore it before hitting /me,
       // avoiding a wasted 401 → refresh → retry cycle.
@@ -62,9 +58,7 @@ export const authApi = {
       identifier: params.identifier,
       password: params.password,
     });
-    if (data.user?.isDemo)
-      sessionStorage.setItem("wowshipping:demo-mode", "true");
-    else sessionStorage.removeItem("wowshipping:demo-mode");
+    sessionStorage.removeItem("wowshipping:demo-mode");
     setAccessToken(data.accessToken);
     return { user: data.user as User };
   },
@@ -94,9 +88,7 @@ export const authApi = {
   logout: async (): Promise<void> => {
     try {
       await api.post(
-        sessionStorage.getItem("wowshipping:demo-mode") === "true"
-          ? "/demo/logout"
-          : "/auth/logout",
+        "/auth/logout",
       );
     } finally {
       setAccessToken(null);

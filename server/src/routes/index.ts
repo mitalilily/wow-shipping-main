@@ -85,10 +85,11 @@ import {
   demoInternationalAdminRouter,
 } from "./international.js";
 import demoRouter from "./demo.js";
+import { demoEnabled } from "../services/internationalDemo.js";
 import { demoWorkspaceRouter } from "./demoWorkspace.js";
 
 const router = Router();
-router.use(demoWorkspaceRouter);
+if (demoEnabled()) router.use(demoWorkspaceRouter);
 
 router.get("/health", (_req, res) => {
   res.json({ ok: true, service: brand.apiServiceName });
@@ -133,8 +134,10 @@ router.use("/international/shipmozo", shipmozoInternationalRouter);
 router.use("/admin/service-providers/shipmozo", shipmozoAdminRouter);
 router.use("/international/skynet", skynetDocumentRouter, skynetSellerRouter);
 router.use("/international", internationalRouter);
-router.use("/demo", demoRouter);
-router.use("/demo/admin/international", demoInternationalAdminRouter);
+if (demoEnabled()) {
+  router.use("/demo", demoRouter);
+  router.use("/demo/admin/international", demoInternationalAdminRouter);
+}
 router.use("/admin/international", adminInternationalRouter);
 router.use("/webhooks", webhooksRouter);
 router.use("/wallet", customerWalletRouter);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { errorMessage, Field, Notice, Section } from "./common";
@@ -8,14 +8,16 @@ export function SkynetBooking({
   id,
   booked,
   pending,
-  clearance,
+  onError,
+  autoQuote,
 }: {
   form: any;
   setForm: (value: any) => void;
   id?: string;
   booked: boolean;
   pending: boolean;
-  clearance?: any;
+  onError?: (error: unknown) => void;
+  autoQuote?: boolean;
 }) {
   const qc = useQueryClient();
   const [rates, setRates] = useState<any>();
@@ -51,6 +53,7 @@ export function SkynetBooking({
       if (kind === "tracking")
         return (await api.get(`/international/skynet/orders/${id}/tracking`))
           .data;
+      await api.put(`/international/orders/${id}`, { data: form, submit: kind === "book" });
       return (
         await api.post(
           `/international/skynet/orders/${id}/${kind}`,
@@ -77,11 +80,19 @@ export function SkynetBooking({
         qc.invalidateQueries({ queryKey: ["international-order", id] });
       }
     },
-    onError: (_err, kind) => {
+    onError: (error, kind) => {
+      onError?.(error);
       if (kind === "book")
         qc.invalidateQueries({ queryKey: ["international-order", id] });
     },
   });
+  const automaticallyQuoted = useRef("");
+  useEffect(() => {
+    if (autoQuote && id && automaticallyQuoted.current !== id && !booked && !pending) {
+      automaticallyQuoted.current = id;
+      action.mutate("rates");
+    }
+  }, [autoQuote, id, booked, pending]);
   if (pending)
     return (
       <Section title="courier booking reconciliation">
@@ -93,8 +104,8 @@ export function SkynetBooking({
     );
   return (
     <Section
-      title="International courier service"
-      description="Save the shipment, get live rates, choose a service and save again. Admin reviews the exporter and clearance pack before you confirm booking."
+      title="International courier booking"
+      description="Save shipment details, compare live offers, then confirm your courier and shipping price."
     >
       {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
       {!booked && (
@@ -285,18 +296,9 @@ export function SkynetBooking({
           {form.serviceCode && (
             <p>
               Saved service selection: <strong>{form.serviceCode}</strong>. Save
-              changes before requesting admin review or booking.
+              changes before booking.
             </p>
           )}
-          <Notice>
-            Clearance review:{" "}
-            {clearance?.current
-              ? clearance.status
-              : "Awaiting review of the current shipment"}
-            .{" "}
-            {clearance?.note ||
-              "Your account manager reviews carrier acceptance and any required manual customs filing."}
-          </Notice>
           {/DHL/i.test(form.serviceCode || "") && (
             <Field label="DHL OTP obtained through courier">
               <input
@@ -337,9 +339,7 @@ export function SkynetBooking({
               action.isPending ||
               !selected ||
               !sharing ||
-              !confirmed ||
-              !clearance?.current ||
-              clearance.status !== "approved"
+              !confirmed
             }
             onClick={() => action.mutate("book")}
           >

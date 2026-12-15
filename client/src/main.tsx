@@ -14,6 +14,7 @@ import "./index.css";
 import "./wow-workspace.css";
 import "./seller-reference.css";
 import "./seller-studio.css";
+import "./production-polish.css";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 

@@ -21,6 +21,7 @@ const ids = {
 };
 let driver,
   clearance,
+  useRealReadiness = false,
   purchases = 0,
   failPurchase = false;
 const fingerprint = (value) =>
@@ -52,6 +53,7 @@ const client = {
     return { awb: payload.trackingNo, raw: {} };
   },
   call: async (action) => {
+    if (action === "countries") return [{ id: 1, iso_code: "GB" }];
     if (action === "services")
       return [{ code: "QA", name: "QA M5C service", sector: "QA" }];
     if (["shipment", "csbv"].includes(action)) {
@@ -111,8 +113,9 @@ function load(filename) {
     return {
       INTERNATIONAL_CARRIERS: ["shipmozo", "skynet", "m5c"],
       validateInternationalOrder: (data) => data,
+      positiveNumber: (value, name, min = 0, max = 1e7) => { const n = Number(value); if (!Number.isFinite(n) || n < min || n > max) throw new Error(name); return n; },
     };
-  if (name === "services/internationalReadiness.ts")
+  if (name === "services/internationalReadiness.ts" && !useRealReadiness)
     return { requireClearanceReview: async () => clearance };
   if (name === "services/shipmozoAccount.ts")
     return {
@@ -303,6 +306,20 @@ function load(filename) {
     assert.equal(sellerCatalogue[0].serviceProvider, undefined);
     assert.equal(sellerCatalogue[0].accountName, undefined);
     assert.equal((await driver.execute(sql`SELECT * FROM wowshipping_international_plan_couriers`)).rows.length, 0);
+    const bulk = load(root + "/services/internationalBulk.ts");
+    const bulkData = { carrier: "m5c", pickupAddressId: ids.pickup, orderId: "IMPORT-1", shipmentType: "documents", country: "GB", name: "QA Import", products: [], packages: [], preferences: { purpose: "Other", currency: "INR", incoterm: "DAP" } };
+    const preview = await bulk.previewInternationalBulk(ids.seller, [bulkData, { ...bulkData }], courierId);
+    assert.equal(preview[0].error, null);
+    assert.match(preview[1].error, /Duplicate/);
+    assert.match((await bulk.previewInternationalBulk(ids.other, [bulkData], courierId))[0].error, /pickup/);
+    await assert.rejects(() => bulk.previewInternationalBulk(ids.seller, Array(101).fill(bulkData), courierId), /100/);
+    const batch = randomUUID();
+    const imported = await bulk.importInternationalBulk(ids.seller, ids.seller, batch, [bulkData], courierId);
+    assert.equal(imported.orders.length, 1);
+    assert.equal(imported.orders[0].status, "draft");
+    assert.equal((await bulk.importInternationalBulk(ids.seller, ids.seller, batch, [bulkData], courierId)).orders[0].id, imported.orders[0].id);
+    await assert.rejects(() => bulk.importInternationalBulk(ids.seller, ids.seller, batch, [{ ...bulkData, orderId: "changed" }], courierId), /another upload/);
+    assert.equal(purchases, 0);
     const app = express();
     app.use(express.json());
     app.use("/m5c", load(root + "/routes/m5cSeller.ts").m5cSellerRouter);
@@ -545,6 +562,31 @@ function load(filename) {
     process.env.LIVE_COURIER_BOOKING_ENABLED = "false";
     await book("shipmozo", unfunded, ufq, 1170, 403);
     assert.equal(purchases, 3);
+    // A complete account and shipment can book without a WOW manual approval.
+    // Missing account verification or required attachments still fail closed.
+    useRealReadiness = true;
+    const readiness = load(root + "/services/internationalReadiness.ts");
+    const kycData = { organisationType: "Individual", companyName: "QA Exporter", registeredAddress1: "1 QA Street", registeredCity: "Delhi", registeredState: "Delhi", registeredPostcode: "110001", contactName: "QA", contactEmail: "qa@example.invalid", contactPhone: "9999999999", termsAccepted: true, documentType: "Passport", documentNumber: "QA123456" };
+    const encryptedKyc = intl.sealInternational(JSON.stringify(kycData), `${ids.seller}:kyc`);
+    await driver.execute(sql`UPDATE wowshipping_international_profiles SET encrypted_data=${encryptedKyc},status='approved' WHERE user_id=${ids.seller}::uuid AND section='kyc'`);
+    const documentIds = [];
+    for (const kind of ["authorisation", "addressProof", "identity"]) {
+      const docId = randomUUID(); documentIds.push(docId);
+      await driver.execute(sql`INSERT INTO wowshipping_international_documents(id,user_id,kind,name,mime,size,encrypted_data) VALUES(${docId}::uuid,${ids.seller}::uuid,${kind},'QA.pdf','application/pdf',10,'synthetic')`);
+    }
+    const bookingData = { complianceVersion: 2, shipmentType: "documents", customsRoute: "CSB-III", pickupAddressId: ids.pickup, preferences: { purpose: "Other" }, documentIds };
+    const ready = await readiness.requireClearanceReview(ids.seller, { id: randomUUID() }, bookingData);
+    assert.equal(ready.kyc.contactName, "QA");
+    await assert.rejects(() => readiness.requireClearanceReview(ids.seller, {}, { ...bookingData, documentIds: [] }), /required shipment documents/);
+    await driver.execute(sql`UPDATE wowshipping_international_profiles SET status='pending' WHERE user_id=${ids.seller}::uuid AND section='kyc'`);
+    await assert.rejects(() => readiness.requireClearanceReview(ids.seller, {}, bookingData), /KYC must be approved/);
+    useRealReadiness = false;
+    const calculator = load(root + "/services/internationalRateCalculator.ts");
+    const estimate = await calculator.calculateInternationalRates(ids.seller, { country: "GB", originPostalCode: "110001", postalCode: "SW1A 1AA", shipmentType: "goods", purpose: "Commercial", orderValue: 1000, packages: [{ weight: 1, length: 20, breadth: 10, height: 10 }] });
+    assert.equal(estimate.quotes.length, 1);
+    assert.equal(estimate.quotes[0].total, 1170);
+    assert.equal(estimate.quotes[0].providerCostMinor, undefined);
+    assert.equal(estimate.quotes[0].markupPercent, undefined);
     const postal = load(root + "/services/globalPostcodes.ts");
     await postal.ensureGlobalPostcodeSchema(driver);
     await driver.execute(

@@ -20,6 +20,8 @@ function isNavItemActive(
   search: string,
 ): boolean {
   const [path, query] = href.split("?");
+  if (["/orders", "/international/orders"].includes(path) &&
+      ["create", "bulk-upload", "bulk-create"].some(action => pathname === `${path}/${action}`)) return false;
   if (!query) return pathname === path || pathname.startsWith(`${path}/`);
 
   if (pathname !== path) return false;
@@ -172,6 +174,8 @@ export function SidebarNavItem({
                   return (
                     <Link
                       key={child.href}
+                      aria-current={childActive ? "page" : undefined}
+                      data-sidebar-action={child.isAction || undefined}
                       to={child.href}
                       onClick={() => {
                         setPopoverOpen(false);
@@ -187,6 +191,7 @@ export function SidebarNavItem({
                 return (
                   <Link
                     key={child.href}
+                    aria-current={childActive ? "page" : undefined}
                     to={child.href}
                     onClick={() => {
                       setPopoverOpen(false);
@@ -260,6 +265,8 @@ export function SidebarNavItem({
                   return (
                     <Link
                       key={child.href}
+                      aria-current={childActive ? "page" : undefined}
+                      data-sidebar-action={child.isAction || undefined}
                       to={child.href}
                       onClick={onClick}
                       className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold text-[color:var(--sidebar-active-text)] bg-[var(--sidebar-active-bg)] hover:opacity-90 transition-opacity no-underline"
@@ -273,6 +280,7 @@ export function SidebarNavItem({
                 return (
                   <Link
                     key={child.href}
+                    aria-current={childActive ? "page" : undefined}
                     to={child.href}
                     onClick={onClick}
                     className={`relative flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition-colors no-underline ${

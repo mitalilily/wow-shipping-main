@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { ShippingScene } from "@/components/common/ShippingScene";
 import { useAuth } from "@/contexts/AuthContext";
@@ -241,15 +241,6 @@ export function SignUpPage() {
               />
             )}
           </AnimatePresence>
-          <div className="wow-demo-entry">
-            <p>Explore a fully populated shipping workspace</p>
-            <Link to="/demo" className="wow-secondary">
-              Explore Seller Demo
-            </Link>
-            <small>
-              Sample orders, tracking, reports and finances. No payment.
-            </small>
-          </div>
         </div>
         <footer>
           &copy; {new Date().getFullYear()} {brand.name}
