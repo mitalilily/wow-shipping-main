@@ -4,6 +4,7 @@ import { HelpCircle } from "lucide-react";
 import { api } from "@/lib/api";
 
 export const carrierNames: Record<string, string> = {
+  m5c: "M5C International",
   aramex: "Aramex",
   dhl: "DHL Express",
   fedex: "FedEx",
@@ -144,6 +145,7 @@ export function errorMessage(error: any) {
   );
 }
 export function CarrierLogo({ carrier }: { carrier: string }) {
+  if(carrier === "m5c") return <strong>M5C International</strong>;
   return (
     <img
       src={`/brand/${carrier}.svg`}

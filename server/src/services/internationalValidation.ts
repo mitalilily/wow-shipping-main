@@ -1,6 +1,6 @@
 import { AppError } from "../utils/AppError.js";
 
-export const INTERNATIONAL_CARRIERS = ["aramex", "dhl", "fedex"] as const;
+export const INTERNATIONAL_CARRIERS = ["aramex", "dhl", "fedex", "m5c"] as const;
 export type InternationalCarrier = (typeof INTERNATIONAL_CARRIERS)[number];
 export const PROFILE_FIELDS: Record<string, string[]> = {
   preferences: [
@@ -120,6 +120,9 @@ export function validateInternationalOrder(value: any, complete = true) {
     throw new AppError(400, "Order is too large");
   const data: any = { carrier: value.carrier };
   for (const field of [
+    "serviceCode",
+    "goodsType",
+    "exportType",
     "pickupAddressId",
     "country",
     "postalCode",
@@ -143,6 +146,8 @@ export function validateInternationalOrder(value: any, complete = true) {
     data[field] = value[field].trim();
   }
   for (const field of [
+    "igstPaid",
+    "cess",
     "weight",
     "length",
     "breadth",
@@ -155,6 +160,7 @@ export function validateInternationalOrder(value: any, complete = true) {
     if (value[field] === undefined || value[field] === "") continue;
     data[field] = positiveNumber(value[field], field, 0, 10000000);
   }
+  data.csbv = value.csbv === true;
   data.billingSame = value.billingSame !== false;
   data.preferences = cleanProfile("preferences", value.preferences || {});
   if (
@@ -184,8 +190,12 @@ export function validateInternationalOrder(value: any, complete = true) {
         : positiveNumber(p.quantity, "quantity", 1, 100000);
     if (!Number.isInteger(result.quantity))
       throw new AppError(400, "Quantity must be a whole number");
+    for(const tax of ["igstPaid","cess"])if(p[tax]!==undefined&&p[tax]!=="")result[tax]=positiveNumber(p[tax],tax,0,10000000);
     return result;
   });
+  if (data.carrier === "m5c" && complete && !/^[A-Za-z0-9]{1,8}$/.test(data.serviceCode || "")) throw new AppError(400,"Select an M5C service");
+  if (data.goodsType && !["Dox","NDox"].includes(data.goodsType)) throw new AppError(400,"Invalid goods type");
+
   if (!complete) return data;
   for (const field of [
     "pickupAddressId",
@@ -243,7 +253,10 @@ export function validateInternationalOrder(value: any, complete = true) {
     const quantity = positiveNumber(p.quantity, "quantity", 1, 100000);
     if (!Number.isInteger(quantity))
       throw new AppError(400, "Quantity must be a whole number");
+    if(data.carrier === "m5c" && data.csbv && (p.igstPaid === undefined || p.cess === undefined))throw new AppError(400,"Enter IGST paid and cess for each CSB-V product, including explicit zero where applicable");
     return {
+      ...(p.igstPaid!==undefined?{igstPaid:p.igstPaid}:{}),
+      ...(p.cess!==undefined?{cess:p.cess}:{}),
       name: p.name.slice(0, 500),
       sku: String(p.sku || "").slice(0, 100),
       hsn: String(p.hsn),

@@ -1,0 +1,386 @@
+import { requireLiveCourierBooking } from "../services/liveBookingGate.js";
+import type { Request, Response, NextFunction } from "express";
+import { Router } from "express";
+import { eq, sql } from "drizzle-orm";
+import { db } from "../config/db.js";
+import { pickupAddresses, platformSettings, users } from "../db/schema.js";
+import { requireAuth } from "../middleware/auth.js";
+import { asyncHandler } from "../middleware/asyncHandler.js";
+import { AppError } from "../utils/AppError.js";
+import { m5cAccount } from "../services/m5cAccounts.js";
+import { m5cPdf } from "../services/m5c.js";
+import {
+  rows,
+  openInternational,
+  sealInternational,
+  assignedInternationalCarriers,
+  internationalAudit,
+} from "../services/international.js";
+import {
+  validateInternationalFile,
+  validateInternationalOrder,
+} from "../services/internationalValidation.js";
+function providerKyc(kyc:any){
+ if(kyc.pan)return {KYCType:"PAN Number",KYCNo:kyc.pan};
+ if(kyc.aadhaar)return {KYCType:"Aadhaar Number",KYCNo:kyc.aadhaar};
+ const type=({Passport:"Passport Number","Voter ID":"Voter Id","GST Certificate":"GSTIN (Normal)"} as Record<string,string>)[kyc.documentType];
+ if(!type||!kyc.documentNumber)throw new AppError(400,"Add a valid PAN, Aadhaar, passport, voter ID or GSTIN in international KYC");
+ return {KYCType:type,KYCNo:kyc.documentNumber};
+}
+export const m5cSellerRouter = Router();
+m5cSellerRouter.use(
+  requireAuth,
+  (req: Request, res: Response, next: NextFunction) => {
+    void (async () => {
+      const actor = await db.query.users.findFirst({
+        where: eq(users.id, req.actorId!),
+      });
+      if (res.locals.isDemo)
+        throw new AppError(
+          403,
+          "M5C live actions are unavailable in demo accounts",
+        );
+      if (!actor?.isActive) throw new AppError(403, "Account inactive");
+      if (actor.parentUserId) {
+        const owner = await db.query.users.findFirst({
+          where: eq(users.id, req.userId!),
+        });
+        if (!owner?.isActive || actor.parentUserId !== req.userId)
+          throw new AppError(403, "Account inactive");
+      }
+      if (
+        actor.parentUserId &&
+        !actor.permissions?.includes(
+          req.method === "GET" ? "orders.view" : "orders.create",
+        )
+      )
+        throw new AppError(403, "Insufficient order permissions");
+      if (!(await assignedInternationalCarriers(req.userId!)).includes("m5c"))
+        throw new AppError(403, "M5C is not assigned to your account");
+      res.setHeader("Cache-Control", "no-store");
+    })()
+      .then(() => next())
+      .catch(next);
+  },
+);
+async function orderFor(user: string, id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new AppError(400, "Invalid order");
+  const [order] = await rows(
+    sql`SELECT * FROM wowshipping_international_orders WHERE id=${id}::uuid AND user_id=${user}::uuid`,
+  );
+  if (!order || order.carrier !== "m5c")
+    throw new AppError(404, "M5C order not found");
+  return order;
+}
+async function profile(user: string) {
+  const [row] = await rows(
+    sql`SELECT encrypted_data,status FROM wowshipping_international_profiles WHERE user_id=${user}::uuid AND section='kyc'`,
+  );
+  if (!row || row.status !== "approved")
+    throw new AppError(409, "Approved international KYC is required");
+  return JSON.parse(openInternational(row.encrypted_data, `${user}:kyc`));
+}
+export async function m5cBookingFor(user: string, id: string) {
+  await orderFor(user, id);
+  const key = `m5c.booking.${id}`;
+  const row = await db.query.platformSettings.findFirst({
+    where: eq(platformSettings.key, key),
+  });
+  if (!row || (row.value as any).state !== "booked")
+    throw new AppError(409, "No confirmed M5C booking");
+  return JSON.parse(openInternational((row.value as any).encrypted, key));
+}
+m5cSellerRouter.get(
+  "/services",
+  asyncHandler(async (_req, res) => {
+    const { client } = await m5cAccount();
+    res.json({ services: await client.call("services") });
+  }),
+);
+m5cSellerRouter.post(
+  "/orders/:id/otp",
+  asyncHandler(async (req, res) => {
+    if (req.body.confirmSend !== true)
+      throw new AppError(400, "Confirm sending the DHL OTP");
+    const order = await orderFor(req.userId!, req.params.id);
+    if (!["draft", "ready"].includes(order.status))
+      throw new AppError(409, "Shipment already submitted");
+    const data = validateInternationalOrder(
+      JSON.parse(
+        openInternational(
+          order.encrypted_data,
+          `${req.userId}:order:${order.id}`,
+        ),
+      ),
+      true,
+    );
+    const pickup = await db.query.pickupAddresses.findFirst({
+      where: eq(pickupAddresses.id, data.pickupAddressId),
+    });
+    if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
+      throw new AppError(400, "Pickup address unavailable");
+    const kyc = await profile(req.userId!);
+    const { client } = await m5cAccount();
+    await client.call("otp", {
+      ConsignorName: pickup.contactName,
+      ConsignorPhoneNo: pickup.phone,
+      ConsigneeName: data.name,
+      ConsigneeCountry: country(data.country),
+      ...providerKyc(kyc),
+    });
+    res.json({ requested: true });
+  }),
+);
+function country(code: string) {
+  return code === "US"
+    ? "USA"
+    : code === "GB"
+      ? "UK"
+      : new Intl.DisplayNames(["en"], { type: "region" })
+          .of(code)
+          ?.toUpperCase();
+}
+m5cSellerRouter.post(
+  "/orders/:id/book",
+  asyncHandler(async (req, res) => {
+    requireLiveCourierBooking();
+    if (req.body.confirmLive !== true)
+      throw new AppError(
+        400,
+        "Confirm live booking and provider account billing",
+      );
+    const order = await orderFor(req.userId!, req.params.id);
+    if (!["draft", "ready"].includes(order.status))
+      throw new AppError(409, "Order already submitted");
+    const data = validateInternationalOrder(
+      JSON.parse(
+        openInternational(
+          order.encrypted_data,
+          `${req.userId}:order:${order.id}`,
+        ),
+      ),
+      true,
+    );
+    if(JSON.stringify(validateInternationalOrder(req.body.expectedData,true))!==JSON.stringify(data))throw new AppError(409,"Save current order changes with Add Order before booking");
+ const { account, client } = await m5cAccount();
+    const catalog = await client.call("services");
+    if (!catalog.some((s: any) => s.code === data.serviceCode))
+      throw new AppError(400, "Select a service enabled on the M5C account");
+    const pickup = await db.query.pickupAddresses.findFirst({
+      where: eq(pickupAddresses.id, data.pickupAddressId),
+    });
+    if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
+      throw new AppError(400, "Select your active pickup address");
+    const kyc = await profile(req.userId!);
+    const shipment: any = {
+      ReferenceNumber: order.reference,
+      ThirdPartyLabel: false,
+      ConsignorName: pickup.contactName,
+      ConsignorContactPerson: pickup.contactName,
+      ConsignorAddressLine1: pickup.addressLine1,
+      ConsignorAddressLine2: pickup.addressLine2 || "",
+      ConsignorCity: pickup.city,
+      ConsignorPostCode: pickup.pincode,
+      ConsignorState: pickup.state,
+      ConsignorPhoneNo: pickup.phone,
+      ...providerKyc(kyc),
+      ConsigneeName: data.name,
+      ConsigneeContactPerson: data.name,
+      ConsigneeAddressLine1: data.address1,
+      ConsigneeAddressLine2: data.address2 || "",
+      ConsigneeCity: data.city,
+      ConsigneeZipCode: data.postalCode,
+      ConsigneeState: data.state,
+      ConsigneeCountry: country(data.country),
+      ConsigneePhoneNo: data.phone,
+      ConsigneeEmaild: data.email,
+      ServiceCode: data.serviceCode,
+      GoodsDesc: data.goodsType || "NDox",
+      NumofItems: 1,
+      ActWeight: data.weight,
+      VolWeights: [
+        {
+          Length: data.length,
+          Width: data.breadth,
+          Height: data.height,
+          Pcs: 1,
+          PcsWeight: data.weight,
+        },
+      ],
+      CustomsValue: data.products.reduce(
+        (s: number, p: any) => s + p.price * p.quantity,
+        0,
+      ),
+      CustomsCurrencyCode: data.preferences.currency,
+      ExportInvno: data.invoiceNumber,
+      Handling: "N",
+      CSB: data.csbv ? "Y" : "N",
+      Descriptions: data.products.map((p: any) => ({
+        Box: 1,
+        Content: p.name,
+        HSNCode: p.hsn,
+        Qty: p.quantity,
+        Rate: p.price,
+        Amt: p.price * p.quantity,
+      })),
+      ShipmentContent: data.products.map((p: any) => p.name).join(", "),
+      OTP: typeof req.body.otp === "string" ? req.body.otp : "",
+    };
+    for (const field of [
+      "ConsignorName",
+      "ConsignorAddressLine1",
+      "ConsignorCity",
+      "ConsignorPostCode",
+      "ConsignorState",
+      "ConsignorPhoneNo",
+      "KYCType",
+      "KYCNo",
+    ])
+      if (!shipment[field])
+        throw new AppError(
+          400,
+          `Complete sender ${field} in pickup/KYC settings`,
+        );
+    if (
+      shipment.ShipmentContent.length > 60 ||
+      data.address1.length > 35 ||
+      data.name.length > 35
+    )
+      throw new AppError(
+        400,
+        "M5C limits recipient name/address line to 35 and shipment content to 60 characters",
+      );
+    if (data.csbv) {
+      if (!kyc.iec || !kyc.adCode || !data.invoiceNumber || !data.exportType)
+        throw new AppError(
+          400,
+          "CSB-V needs IEC, AD code, invoice number and export type",
+        );
+      Object.assign(shipment, {
+        KCYNo: shipment.KYCNo,
+        IECNumber: kyc.iec,
+        AdCode: kyc.adCode,
+        TermsOfInvoice: data.preferences.incoterm,
+        InvoiceNo: data.invoiceNumber,
+        InvoiceDate: data.orderDate.split("-").reverse().join("/"),
+        Ecomm: "NA",
+        MEIS: data.preferences.meis ? "Y" : "NA",
+        ExportType: data.exportType,
+        CSBVContent: shipment.Descriptions.map((p: any,index:number) => ({
+          ...p,
+          Currency: data.preferences.currency,
+          IGSTPaid: data.products[index].igstPaid,
+          Cess: data.products[index].cess,
+          UOM: "PCS",
+        })),
+      });
+    }
+    if (req.body.shipperKyc) {
+      const file = req.body.shipperKyc;
+      if (
+        typeof file.data !== "string" ||
+        file.data.length > 4200000 ||
+        typeof file.name !== "string"
+      )
+        throw new AppError(400, "Invalid shipper KYC attachment");
+      const buffer = Buffer.from(file.data, "base64");
+      validateInternationalFile(buffer, file.mime);
+      shipment.ShipperKYC = buffer.toString("base64");
+      shipment.FileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      shipment.FileExt =
+        file.mime === "application/pdf"
+          ? ".PDF"
+          : file.mime === "image/png"
+            ? ".PNG"
+            : ".JPG";
+    }
+    const key = `m5c.booking.${order.id}`;
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${key},0))`,
+      );
+      const prior = await tx.query.platformSettings.findFirst({
+        where: eq(platformSettings.key, key),
+      });
+      if (prior)
+        throw new AppError(
+          409,
+          "This reference was already submitted. Reconcile with M5C before retrying.",
+        );
+      const locked = await tx.execute(
+        sql`SELECT status,encrypted_data FROM wowshipping_international_orders WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid FOR UPDATE`,
+      );
+      if(locked.rows[0]?.encrypted_data!==order.encrypted_data)throw new AppError(409,"Order changed during booking. Review it and try again.");
+      if (!["draft", "ready"].includes(String(locked.rows[0]?.status)))
+        throw new AppError(409, "Order is no longer available for booking");
+      await tx
+        .insert(platformSettings)
+        .values({
+          key,
+          value: {
+            state: "submitted",
+            accountCode: account.accountCode,
+            submittedAt: new Date().toISOString(),
+          },
+        });
+      await tx.execute(
+        sql`UPDATE wowshipping_international_orders SET status='booking_pending',updated_at=now() WHERE id=${order.id}::uuid`,
+      );
+    });
+    const result = await client.call(data.csbv ? "csbv" : "shipment", {
+      Shipment: [shipment],
+    });
+    const detail = result.shipmentDetails[0];
+    await db.transaction(async (tx) => {
+      await tx
+        .update(platformSettings)
+        .set({
+          value: {
+            state: "booked",
+            encrypted: sealInternational(
+              JSON.stringify({ accountCode: account.accountCode, result }),
+              key,
+            ),
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(platformSettings.key, key));
+      await tx.execute(
+        sql`UPDATE wowshipping_international_orders SET awb=${String(detail.AwbNo)},status='booked',updated_at=now() WHERE id=${order.id}::uuid AND user_id=${req.userId!}::uuid`,
+      );
+    });
+    await internationalAudit(
+      req.actorId!,
+      req.userId!,
+      "m5c-live-booking",
+      order.id,
+    );
+    res.json({
+      awb: detail.AwbNo,
+      providerAmount: detail.Amount,
+      message:
+        "Shipment booked with M5C. Charges are billed to the configured M5C account.",
+    });
+  }),
+);
+m5cSellerRouter.get(
+  "/orders/:id/label",
+  asyncHandler(async (req, res) => {
+    const booking = await m5cBookingFor(req.userId!, req.params.id);
+    const pdf = m5cPdf(booking.result.shipmentDetails[0].PDF);
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
+    });
+    res.send(pdf);
+  }),
+);
+m5cSellerRouter.get(
+  "/orders/:id/tracking",
+  asyncHandler(async (req, res) => {
+    const order = await orderFor(req.userId!, req.params.id);
+    const booking = await m5cBookingFor(req.userId!, req.params.id);
+    const { client } = await m5cAccount(booking.accountCode);
+    res.json(await client.call("tracking", { Awbno: order.awb }));
+  }),
+);

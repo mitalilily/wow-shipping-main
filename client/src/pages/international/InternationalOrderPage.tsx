@@ -1,3 +1,4 @@
+import { M5cBooking } from "./M5cBooking";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -417,8 +418,7 @@ export function InternationalOrderPage() {
           <Notice>
             International orders are prepaid. Preview{" "}
             <Link to="/settings/international/kyc">International KYC</Link> to
-            see the compliance workflow. Do not upload real identity documents
-            for this demo.
+            complete the compliance requirements for your shipment.
           </Notice>
           {pickupError && <Notice error>{errorMessage(pickupError)}</Notice>}
           <form onSubmit={(e) => e.preventDefault()} className="wow-form-stack">
@@ -785,6 +785,7 @@ export function InternationalOrderPage() {
               <Notice error>{errorMessage(save.error || ship.error)}</Notice>
             )}
             {notice && <Notice>{notice}</Notice>}
+            {form.carrier === "m5c" && <M5cBooking form={form} setForm={setForm} id={id} booked={!!saved.data?.awb} pending={saved.data?.status === "booking_pending"} />}
             <div className="wow-sticky-actions">
               <Link className="wow-secondary" to="/international/orders">
                 Back to Orders
@@ -810,7 +811,7 @@ export function InternationalOrderPage() {
                   <button
                     className="wow-secondary"
                     type="button"
-                    disabled={save.isPending || ship.isPending}
+                    disabled={form.carrier === "m5c" || save.isPending || ship.isPending}
                     onClick={reviewShipment}
                   >
                     Review & Book Demo

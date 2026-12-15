@@ -1,3 +1,7 @@
+import { m5cBookingFor } from "./m5cSeller.js";
+import { m5cAccount } from "../services/m5cAccounts.js";
+import { m5cPdf } from "../services/m5c.js";
+import { m5cConfigured } from "../services/m5cAccounts.js";
 import { Router } from "express";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
@@ -115,15 +119,15 @@ internationalRouter.get(
   "/carriers",
   asyncHandler(async (req, res) => {
     res.json({
-      carriers: (await assignedInternationalCarriers(req.userId!)).map(
-        (id) => ({
+      carriers: await Promise.all((await assignedInternationalCarriers(req.userId!)).filter(id=>id!=="m5c"||!res.locals.isDemo).map(
+        async (id) => ({
           id,
           name:
-            id === "dhl" ? "DHL Express" : id === "fedex" ? "FedEx" : "Aramex",
-          bookingAvailable: demoEnabled(),
-          mode: "demo",
+            id === "m5c" ? "M5C International" : id === "dhl" ? "DHL Express" : id === "fedex" ? "FedEx" : "Aramex",
+          bookingAvailable: id === "m5c" ? !res.locals.isDemo && process.env.LIVE_COURIER_BOOKING_ENABLED === "true" && await m5cConfigured() : demoEnabled(),
+          mode: id === "m5c" ? "live" : "demo",
         }),
-      ),
+      )),
     });
   }),
 );
@@ -411,6 +415,10 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!row) throw new AppError(404, "Order not found");
+    if(row.carrier === "m5c" && row.awb){
+      if(kind!=="label")throw new AppError(409,"M5C supplies the carrier label. Obtain customs invoice and packing list from your export documents.");
+      const booking=await m5cBookingFor(req.userId!,row.id);res.set({"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="M5C-label.pdf"',"Cache-Control":"no-store"});res.send(m5cPdf(booking.result.shipmentDetails[0].PDF));return;
+    }
     if (kind === "label" && !row.demo_booking)
       throw new AppError(
         409,
@@ -516,6 +524,7 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`,
     );
     if (!order) throw new AppError(404, "Order not found");
+    if(order.carrier === "m5c")throw new AppError(409,"M5C has no quote endpoint. Use the live M5C booking section.");
     if (
       !(await assignedInternationalCarriers(req.userId!)).includes(
         order.carrier,
@@ -559,6 +568,7 @@ internationalRouter.post(
         )) as any
       ).rows[0];
       if (!order) throw new AppError(404, "Order not found");
+      if(order.carrier === "m5c")throw new AppError(409,"Use the live M5C booking section");
       if (order.demo_booking) return order;
       if (order.status !== "ready")
         throw new AppError(
@@ -664,7 +674,7 @@ internationalRouter.post(
       positiveNumber(req.body[k], k, 0.51, 1000),
     );
     const assigned = await assignedInternationalCarriers(req.userId!);
-    const quotes = assigned.map((carrier) =>
+    const quotes = assigned.filter(carrier=>carrier!=="m5c").map((carrier) =>
       demoQuote(carrier, {
         weight,
         length: dims[0],
@@ -694,6 +704,10 @@ internationalRouter.get(
         404,
         "No international shipment with this AWB was found in your account",
       );
+    if(order.carrier === "m5c"){
+      const booking=await m5cBookingFor(req.userId!,order.id);const {client}=await m5cAccount(booking.accountCode);const data=await client.call("tracking",{Awbno:order.awb});
+      res.json({order:{...order,status:data.trackDetails?.[0]?.Status||order.status},events:(data.Event||[]).map((e:any)=>({title:e.EventDescription,description:e.Location,occurred_at:`${String(e.EventDate).slice(0,10)} ${e.EventTime}`})),mode:"live",canAdvance:false,message:"Live tracking from M5C"});return;
+    }
     const events = await rows(
       sql`SELECT stage,status,title,description,occurred_at FROM wowshipping_international_tracking WHERE order_id=${order.id}::uuid AND user_id=${req.userId!}::uuid ORDER BY stage DESC`,
     );

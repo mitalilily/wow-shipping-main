@@ -4,6 +4,7 @@ import type { AxiosInstance } from "axios";
 import { api } from "@/lib/api";
 
 const names: Record<string, string> = {
+  m5c: "M5C International",
   aramex: "Aramex",
   dhl: "DHL Express",
   fedex: "FedEx",
