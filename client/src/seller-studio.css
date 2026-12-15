@@ -486,3 +486,9 @@
  .seller-studio .studio-home-heading { flex-wrap:wrap;gap:14px; }
  .seller-studio .studio-date-filter { flex:1;min-width:160px; }
 }
+
+.seller-studio .studio-hero .studio-hero-text-link,
+.seller-studio .studio-wallet-card .studio-wallet-top > a { color:#d2e4f0 !important; }
+.seller-studio .studio-hero .studio-hero-text-link:hover { color:#fff !important; }
+.seller-studio .studio-parcel-chip div { font-size:11px; }
+.seller-studio .studio-sculpture-controls { color:#b5d8e5;font-size:11px; }

@@ -168,7 +168,7 @@ export async function listCouriers(opts?: {
       .from(couriers)
       .leftJoin(courierBrands, eq(courierBrands.id, couriers.brandId))
       .where(whereClause)
-      .orderBy(asc(couriers.serviceProvider), asc(couriers.name))
+      .orderBy(asc(couriers.serviceProvider), asc(couriers.name), asc(couriers.id))
       .offset(skip)
       .limit(limit)
       .then((rows) =>
