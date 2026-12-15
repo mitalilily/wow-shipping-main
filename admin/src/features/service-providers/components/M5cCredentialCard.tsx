@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Button, Input, Switch, Alert, Select, Table } from "antd";
@@ -11,7 +11,13 @@ const blank = {
   enabled: false,
   makeDefault: false,
 };
-export default function M5cCredentialCard() {
+export default function M5cCredentialCard({
+  compact = false,
+  accountCode,
+}: {
+  compact?: boolean;
+  accountCode?: string;
+}) {
   const qc = useQueryClient();
   const [form, setForm] = useState(blank);
   const [result, setResult] = useState<any>();
@@ -51,45 +57,67 @@ export default function M5cCredentialCard() {
       qc.invalidateQueries({ queryKey: ["m5c-accounts"] });
     },
   });
+  useEffect(() => {
+    if (!accountCode || !config.data) return;
+    const account = config.data.accounts.find(
+      (a: any) => a.accountCode === accountCode,
+    );
+    if (account)
+      setForm({
+        ...blank,
+        ...account,
+        makeDefault: config.data.defaultAccount === accountCode,
+      });
+  }, [accountCode, config.data]);
   const error: any = action.error || config.error;
   return (
-    <section className="bg-background-elevated border border-border-light rounded-xl p-5 mb-6 space-y-4">
-      <div>
-        <h2 className="text-lg font-bold">
-          M5C International · Courier credentials
-        </h2>
-        <p className="text-sm text-muted">
-          Separate accounts share one integration. Secrets are encrypted and
-          never returned to this page. Blank secrets retain saved values.
-        </p>
-      </div>
+    <section
+      className={
+        compact
+          ? "space-y-4"
+          : "bg-background-elevated border border-border-light rounded-xl p-5 mb-6 space-y-4"
+      }
+    >
+      {!compact && (
+        <div>
+          <h2 className="text-lg font-bold">
+            M5C International · Courier credentials
+          </h2>
+          <p className="text-sm text-muted">
+            Separate accounts share one integration. Secrets are encrypted and
+            never returned to this page. Blank secrets retain saved values.
+          </p>
+        </div>
+      )}
       {error && (
         <Alert
           type="error"
           message={error.response?.data?.error || error.message}
         />
       )}
-      <Select
-        aria-label="Saved M5C account"
-        value={form.accountCode || undefined}
-        placeholder="Choose an account or enter a new one below"
-        className="w-full"
-        options={(config.data?.accounts || []).map((a: any) => ({
-          value: a.accountCode,
-          label: `${a.accountCode}${config.data.defaultAccount === a.accountCode ? " · Default" : ""}`,
-        }))}
-        onChange={(code) => {
-          const a = config.data.accounts.find(
-            (a: any) => a.accountCode === code,
-          );
-          setForm({
-            ...blank,
-            ...a,
-            makeDefault: config.data.defaultAccount === code,
-          });
-          setResult(undefined);
-        }}
-      />
+      {!accountCode && (
+        <Select
+          aria-label="Saved M5C account"
+          value={form.accountCode || undefined}
+          placeholder="Choose an account or enter a new one below"
+          className="w-full"
+          options={(config.data?.accounts || []).map((a: any) => ({
+            value: a.accountCode,
+            label: `${a.accountCode}${config.data.defaultAccount === a.accountCode ? " · Default" : ""}`,
+          }))}
+          onChange={(code) => {
+            const a = config.data.accounts.find(
+              (a: any) => a.accountCode === code,
+            );
+            setForm({
+              ...blank,
+              ...a,
+              makeDefault: config.data.defaultAccount === code,
+            });
+            setResult(undefined);
+          }}
+        />
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {(
           [

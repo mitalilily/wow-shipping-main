@@ -364,3 +364,21 @@
 .themed-table .cod-remittance-row-selected > .ant-table-cell.ant-table-cell-fix-right {
   background: var(--color-primary-bg-solid) !important;
 }
+
+/* Readable operational controls across the light admin workspace. */
+[data-theme="light"] .themed-table .ant-table-thead > tr > th {
+ color:#43536c !important;background:#e9f0fa !important;font-weight:700 !important;
+}
+[data-theme="light"] :is(input,textarea)::placeholder {color:#65748b;opacity:1;}
+[data-theme="light"] .ant-select-selection-placeholder {color:#65748b !important;}
+[data-theme="light"] .ant-btn-primary {color:#fff;}
+[data-theme="light"] .ant-btn-default {color:#24364c;border-color:#b9c8da;}
+[data-theme="light"] .ant-btn:disabled {color:#52627a;background:#e5eaf2;border-color:#c5cfde;}
+
+.portal-shell[data-theme="light"] .portal-main {
+ background:
+ radial-gradient(ellipse at 0 0,#ffad471c,transparent 45%),
+ radial-gradient(ellipse at 100% 10%,#20b9b51c,transparent 40%),
+ radial-gradient(#43536c14 .8px,transparent .8px) 0 0/24px 24px,
+ #f6f8fc;
+}

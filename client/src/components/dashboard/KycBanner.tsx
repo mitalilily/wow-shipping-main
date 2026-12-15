@@ -94,7 +94,8 @@ export function KycBanner() {
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -8 }}
-        className={`relative rounded-xl border p-4 mb-6 flex items-center gap-4 ${
+        data-status={isRejected ? "rejected" : isPending ? "pending" : "incomplete"}
+        className={`studio-kyc-banner relative rounded-xl border p-4 mb-6 flex items-center gap-4 ${
           isRejected
             ? "bg-error/[0.06] border-error/20"
             : isPending
@@ -124,13 +125,7 @@ export function KycBanner() {
 
         <div className="flex-1 min-w-0">
           <p
-            className={`text-sm font-bold ${
-              isRejected
-                ? "text-error"
-                : isPending
-                  ? "text-primary"
-                  : "text-accent"
-            }`}
+            className="studio-kyc-title text-sm font-bold text-foreground"
           >
             {isRejected
               ? "KYC Rejected — Action Required"
@@ -149,7 +144,7 @@ export function KycBanner() {
 
         <Link
           to="/settings/kyc"
-          className="shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-primary hover:bg-primary-hover transition-colors"
+          className="studio-kyc-cta shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-primary hover:bg-primary-hover transition-colors"
         >
           {isRejected ? "Fix Now" : isPending ? "View Status" : "Start KYC"}
           <ArrowRight className="w-3.5 h-3.5" />

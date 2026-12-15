@@ -7,7 +7,6 @@ import {
   Truck,
   CheckCircle2,
   XCircle,
-  Link2,
   Plus,
   ShieldCheck,
   ShieldX,
@@ -17,11 +16,10 @@ import {
 } from "lucide-react";
 import ServiceProviderBadge from "@/components/common/ServiceProviderBadge";
 import PageHeader from "@/components/common/PageHeader";
-import ResponsiveTable, { type ResponsiveColumnsType } from "@/components/common/ResponsiveTable";
-import {
-  useServiceProviders,
-  useUpdateProvider,
-} from "./queries";
+import ResponsiveTable, {
+  type ResponsiveColumnsType,
+} from "@/components/common/ResponsiveTable";
+import { useServiceProviders, useUpdateProvider } from "./queries";
 import type { ProviderListItem } from "./types";
 import { resolveLogoUrl } from "./config";
 import ProviderCredentialsExpanded from "./components/ProviderCredentialsExpanded";
@@ -31,7 +29,9 @@ const DEV_MODE_KEY = "devMode";
 
 function useDevMode(): boolean {
   const [enabled, setEnabled] = useState<boolean>(
-    () => typeof window !== "undefined" && window.localStorage.getItem(DEV_MODE_KEY) === "true",
+    () =>
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(DEV_MODE_KEY) === "true",
   );
 
   useEffect(() => {
@@ -67,8 +67,13 @@ function ProviderLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   );
 }
 
-
-function CredentialBadge({ configured, label }: { configured: boolean; label: string }) {
+function CredentialBadge({
+  configured,
+  label,
+}: {
+  configured: boolean;
+  label: string;
+}) {
   if (configured) {
     return (
       <span className="badge-success inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md">
@@ -126,10 +131,16 @@ export default function ServiceProvidersPage() {
         <div className="flex items-center gap-3">
           <ProviderLogo name={name} logoUrl={record.logoUrl} />
           <div className="min-w-0">
-            <Text strong className="!text-foreground block text-sm leading-tight">
+            <Text
+              strong
+              className="!text-foreground block text-sm leading-tight"
+            >
               {name}
             </Text>
-            <ServiceProviderBadge slug={record.serviceProvider} label={record.serviceProviderDisplayName}/>
+            <ServiceProviderBadge
+              slug={record.serviceProvider}
+              label={record.serviceProviderDisplayName}
+            />
           </div>
         </div>
       ),
@@ -149,22 +160,21 @@ export default function ServiceProvidersPage() {
       ),
     },
     {
-      title: "B2C Credentials",
-      key: "b2c",
-      render: (_, record) => <CredentialBadge configured={record.b2c.configured} label="Configured" />,
-    },
-    {
-      title: "B2B Credentials",
-      key: "b2b",
+      title: "Credentials",
+      key: "credentials",
       render: (_, record) => (
-        <div className="flex items-center gap-2">
-          <CredentialBadge configured={record.b2b.configured} label="Configured" />
-          {record.b2b.sameAsB2c && (
-            <span className="badge-primary inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md font-medium">
-              <Link2 size={12} />
-              Uses B2C
-            </span>
-          )}
+        <div className="space-y-1">
+          <CredentialBadge
+            configured={!!record.savedCredentials}
+            label="Saved securely"
+          />
+          <div className="text-xs text-muted">
+            {["m5c", "skynet"].includes(record.serviceProvider)
+              ? "International"
+              : record.serviceProvider === "shipmozo"
+                ? "Domestic / International"
+                : "B2C / B2B"}
+          </div>
         </div>
       ),
     },
@@ -176,35 +186,38 @@ export default function ServiceProvidersPage() {
       key: "pollTracking",
       align: "center",
       width: 190,
-      render: (_, record) => (
-        <Tooltip
-          title={
-            record.pollTracking
-              ? "We pull this provider's tracking API every 3 hours, on top of any webhooks it sends. Turn off once its webhooks are proven."
-              : "Webhooks only — the tracking cron skips this provider entirely and makes no API calls for it."
-          }
-        >
-          <div className="inline-flex items-center gap-2">
-            <Switch
-              size="small"
-              checked={record.pollTracking}
-              onChange={() => handlePollToggle(record)}
-              loading={pendingToggle === `${record.id}:poll`}
-            />
-            {record.pollTracking ? (
-              <span className="badge-primary inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md">
-                <RefreshCw size={13} />
-                Poller + webhooks
-              </span>
-            ) : (
-              <span className="badge-muted inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md">
-                <Webhook size={13} />
-                Webhooks only
-              </span>
-            )}
-          </div>
-        </Tooltip>
-      ),
+      render: (_, record) =>
+        ["m5c", "skynet"].includes(record.serviceProvider) ? (
+          <span className="text-sm text-muted">On demand</span>
+        ) : (
+          <Tooltip
+            title={
+              record.pollTracking
+                ? "We pull this provider's tracking API every 3 hours, on top of any webhooks it sends. Turn off once its webhooks are proven."
+                : "Webhooks only — the tracking cron skips this provider entirely and makes no API calls for it."
+            }
+          >
+            <div className="inline-flex items-center gap-2">
+              <Switch
+                size="small"
+                checked={record.pollTracking}
+                onChange={() => handlePollToggle(record)}
+                loading={pendingToggle === `${record.id}:poll`}
+              />
+              {record.pollTracking ? (
+                <span className="badge-primary inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md">
+                  <RefreshCw size={13} />
+                  Poller + webhooks
+                </span>
+              ) : (
+                <span className="badge-muted inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md">
+                  <Webhook size={13} />
+                  Webhooks only
+                </span>
+              )}
+            </div>
+          </Tooltip>
+        ),
     },
     {
       title: "Status",
@@ -246,9 +259,6 @@ export default function ServiceProvidersPage() {
 
   return (
     <div className="space-y-6">
-      <ShipmozoCredentialCard />
-      <M5cCredentialCard />
-      <SkynetCredentialCard />
       <PageHeader
         icon={Truck}
         title="Service Providers"
@@ -271,9 +281,11 @@ export default function ServiceProvidersPage() {
       <div className="flex items-center gap-2 text-sm text-muted bg-primary-bg border border-primary/10 rounded-lg px-3.5 py-2.5">
         <Info size={15} className="text-primary shrink-0" />
         <span className="hidden sm:inline">
-          Expand a row to view or edit credentials (API keys, tokens, passwords). Switch
+          Expand a row to view or edit credentials (API keys, tokens,
+          passwords). Switch
           <strong className="text-foreground"> Tracking Updates </strong>
-          off for providers whose webhooks you trust — the tracking cron will skip them.
+          off for providers whose webhooks you trust — the tracking cron will
+          skip them.
         </span>
         <span className="sm:hidden">
           Tap "View details" to edit credentials. Turn Tracking Updates off for
@@ -286,30 +298,42 @@ export default function ServiceProvidersPage() {
         dataSource={providers}
         rowKey="id"
         loading={isLoading}
-        pagination={pagination && pagination.totalPages > 1 ? {
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          onChange: setPage,
-          showSizeChanger: false,
-        } : false}
+        pagination={
+          pagination && pagination.totalPages > 1
+            ? {
+                current: pagination.page,
+                pageSize: pagination.limit,
+                total: pagination.total,
+                onChange: setPage,
+                showSizeChanger: false,
+              }
+            : false
+        }
         locale={{
           emptyText: (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
               description={
-                <span className="text-muted">
-                  No service providers found
-                </span>
+                <span className="text-muted">No service providers found</span>
               }
             />
           ),
         }}
         expandable={{
-          expandedRowRender: (record) => (
-            <ProviderCredentialsExpanded provider={record} />
-          ),
-          rowExpandable: (record) => record.serviceProvider !== "shipmozo",
+          expandedRowRender: (record) =>
+            record.serviceProvider === "shipmozo" ? (
+              <ShipmozoCredentialCard compact />
+            ) : record.serviceProvider === "m5c" ? (
+              <M5cCredentialCard
+                compact
+                accountCode={record.credentialAccountCode}
+              />
+            ) : record.serviceProvider === "skynet" ? (
+              <SkynetCredentialCard compact />
+            ) : (
+              <ProviderCredentialsExpanded provider={record} />
+            ),
+          rowExpandable: () => true,
         }}
       />
 

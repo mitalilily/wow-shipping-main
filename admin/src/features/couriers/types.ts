@@ -1,6 +1,7 @@
 import type { Pagination } from "../service-providers/types";
 
 export interface CourierListItem {
+  serviceProviderId?: string;
   id: string;
   name: string;
   serviceProvider: string;
@@ -42,6 +43,7 @@ export interface UpdateCourierPayload {
 }
 
 export interface ListCouriersResponse {
+  filters?: { brands:Array<{id:string;name:string}>; providers:Array<{id:string;name:string;slug:string}>; businessTypes:string[]; unmapped:boolean };
   couriers: CourierListItem[];
   pagination: Pagination;
   stats: CourierStats;

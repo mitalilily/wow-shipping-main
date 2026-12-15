@@ -15,6 +15,7 @@ export function getAntdTheme(mode: ThemeMode): ThemeConfig {
       colorPrimary: colors.primary,
       borderRadius: theme.radius.md,
       fontFamily: theme.fontFamily.sans,
+      ...(mode === "light" && {colorTextSecondary: "#43536c", colorTextTertiary:"#52627a", colorTextPlaceholder:"#65748b",colorBorder:"#cad6e6"}),
       ...(mode === "dark" && {
         colorBgContainer: darkColors.bgElevated,
         colorBgElevated: "#243147",

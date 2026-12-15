@@ -3,6 +3,10 @@ import { db } from "../config/db.js";
 import { couriers, serviceProviders } from "../db/schema.js";
 import type { Pagination } from "../types/index.js";
 import { AppError } from "../utils/AppError.js";
+import { configuredProviderAccounts } from "./configuredProviders.js";
+import { m5cAccounts, saveM5cAccount } from "./m5cAccounts.js";
+import { skynetConfig, saveSkynetAccount } from "./skynetAccount.js";
+import { shipmozoConfig, saveShipmozoConfig } from "./shipmozoAccount.js";
 
 // ── Custom Error ──
 
@@ -21,6 +25,8 @@ interface CredentialStatus {
 }
 
 export interface ProviderListItem {
+  savedCredentials?: boolean;
+  credentialAccountCode?: string;
   id: string;
   serviceProvider: string;
   displayName: string;
@@ -50,7 +56,12 @@ type ServiceProviderRow = typeof serviceProviders.$inferSelect;
  * Anything that drifts from that shape is treated as missing/empty.
  */
 interface CredentialBlock {
-  fields?: Array<{ key: string; label: string; type: "text" | "password"; required: boolean }>;
+  fields?: Array<{
+    key: string;
+    label: string;
+    type: "text" | "password";
+    required: boolean;
+  }>;
   description?: string;
   values?: Record<string, string>;
 }
@@ -72,23 +83,29 @@ interface CourierCounts {
 async function getCourierCountsMap(): Promise<Record<string, CourierCounts>> {
   const rows = await db
     .select({
-      serviceProvider: couriers.serviceProvider,
+      serviceProvider: sql<string>`${couriers.metaData}->>'serviceProviderId'`,
       total: count(),
       enabled: sql<number>`sum(case when ${couriers.isEnabled} then 1 else 0 end)::int`,
     })
     .from(couriers)
-    .groupBy(couriers.serviceProvider);
+    .groupBy(sql`${couriers.metaData}->>'serviceProviderId'`);
 
   const map: Record<string, CourierCounts> = {};
   for (const row of rows) {
-    map[row.serviceProvider] = { total: row.total, enabled: Number(row.enabled) };
+    map[row.serviceProvider] = {
+      total: row.total,
+      enabled: Number(row.enabled),
+    };
   }
   return map;
 }
 
 function hasValues(values: Record<string, string> | undefined): boolean {
   if (!values) return false;
-  return Object.keys(values).length > 0 && Object.values(values).some((v) => v !== "");
+  return (
+    Object.keys(values).length > 0 &&
+    Object.values(values).some((v) => v !== "")
+  );
 }
 
 function extractCredentials(doc: ServiceProviderRow): CredentialsShape {
@@ -173,16 +190,25 @@ export async function listProviders(opts?: {
   const skip = (page - 1) * limit;
 
   const [rawDocs, countsMap] = await Promise.all([
-    db.select().from(serviceProviders).orderBy(asc(serviceProviders.slug)),
+    configuredProviderAccounts(),
     getCourierCountsMap(),
   ]);
 
-  const allDocs = rawDocs.map(projectProvider);
+  const allDocs = rawDocs
+    .sort(
+      (a, b) => a.slug.localeCompare(b.slug) || a.name.localeCompare(b.name),
+    )
+    .map((row) => ({
+      ...projectProvider(row),
+      savedCredentials: row.saved,
+      credentialAccountCode: row.accountCode,
+    }));
 
   // Apply configured filter if provided
-  const filteredDocs = opts?.configured !== undefined
-    ? allDocs.filter((doc) => (opts.configured ? doc.b2cConfigured : !doc.b2cConfigured))
-    : allDocs;
+  const filteredDocs =
+    opts?.configured !== undefined
+      ? allDocs.filter((doc) => doc.savedCredentials === opts.configured)
+      : allDocs;
 
   // Stats computed from full dataset
   const stats = {
@@ -194,8 +220,12 @@ export async function listProviders(opts?: {
   // Paginate
   const paginatedDocs = filteredDocs.slice(skip, skip + limit);
   const providers = paginatedDocs.map((doc) => {
-    const counts = countsMap[doc.serviceProvider] ?? { total: 0, enabled: 0 };
-    return toListItem(doc, counts);
+    const counts = countsMap[doc.id] ?? { total: 0, enabled: 0 };
+    return {
+      ...toListItem(doc, counts),
+      savedCredentials: doc.savedCredentials,
+      credentialAccountCode: doc.credentialAccountCode,
+    };
   });
 
   return {
@@ -219,7 +249,6 @@ export async function createProvider(data: {
   isActive?: boolean;
   pollTracking?: boolean;
 }): Promise<ProviderListItem> {
-
   const [inserted] = await db
     .insert(serviceProviders)
     .values({
@@ -236,8 +265,13 @@ export async function createProvider(data: {
   return toListItem(projectProvider(inserted), { total: 0, enabled: 0 });
 }
 
-export async function updateProviderLogo(id: string, logoUrl: string): Promise<void> {
-  const doc = await db.query.serviceProviders.findFirst({ where: eq(serviceProviders.id, id) });
+export async function updateProviderLogo(
+  id: string,
+  logoUrl: string,
+): Promise<void> {
+  const doc = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.id, id),
+  });
   if (!doc) throw new ServiceProviderError(404, "Service provider not found");
 
   await db
@@ -247,7 +281,9 @@ export async function updateProviderLogo(id: string, logoUrl: string): Promise<v
 }
 
 export async function getProviderById(id: string): Promise<ProviderListItem> {
-  const doc = await db.query.serviceProviders.findFirst({ where: eq(serviceProviders.id, id) });
+  const doc = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.id, id),
+  });
   if (!doc) throw new ServiceProviderError(404, "Service provider not found");
 
   const [countsRow] = await db
@@ -256,7 +292,7 @@ export async function getProviderById(id: string): Promise<ProviderListItem> {
       enabled: sql<number>`sum(case when ${couriers.isEnabled} then 1 else 0 end)::int`,
     })
     .from(couriers)
-    .where(eq(couriers.serviceProvider, doc.slug));
+    .where(sql`${couriers.metaData}->>'serviceProviderId'=${doc.id}`);
 
   const counts: CourierCounts = countsRow
     ? { total: countsRow.total, enabled: Number(countsRow.enabled ?? 0) }
@@ -274,11 +310,15 @@ export async function updateProvider(
     b2bSameAsB2c?: boolean;
   },
 ): Promise<ServiceProviderRow> {
-  const doc = await db.query.serviceProviders.findFirst({ where: eq(serviceProviders.id, id) });
+  const doc = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.id, id),
+  });
   if (!doc) throw new ServiceProviderError(404, "Service provider not found");
 
   const creds = extractCredentials(doc);
-  const patch: Partial<typeof serviceProviders.$inferInsert> = { updatedAt: new Date() };
+  const patch: Partial<typeof serviceProviders.$inferInsert> = {
+    updatedAt: new Date(),
+  };
 
   // status / isEnabled both collapse to the schema's single `isActive` column.
   if (data.status !== undefined) patch.isActive = data.status === "active";
@@ -303,6 +343,26 @@ export async function updateProvider(
     .where(eq(serviceProviders.id, id))
     .returning();
 
+  if (patch.isActive !== undefined) {
+    if (doc.slug === "shipmozo") {
+      const account = await shipmozoConfig();
+      if (account)
+        await saveShipmozoConfig({ ...account, enabled: patch.isActive });
+    }
+    if (doc.slug === "skynet") {
+      const account = await skynetConfig();
+      if (account)
+        await saveSkynetAccount({ ...account, enabled: patch.isActive });
+    }
+    if (doc.slug === "m5c") {
+      const config = await m5cAccounts();
+      const account = config.accounts.find(
+        (a) => doc.name === `M5C ${a.accountCode}`,
+      );
+      if (account)
+        await saveM5cAccount({ ...account, enabled: patch.isActive });
+    }
+  }
   return updated;
 }
 
@@ -311,16 +371,22 @@ export async function updateCredentials(
   type: "b2c" | "b2b",
   credentials: Record<string, string>,
 ): Promise<void> {
-  const doc = await db.query.serviceProviders.findFirst({ where: eq(serviceProviders.id, id) });
+  const doc = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.id, id),
+  });
   if (!doc) throw new ServiceProviderError(404, "Service provider not found");
 
   const creds = extractCredentials(doc);
 
   if (type === "b2b" && creds.b2b?.sameAsB2c) {
-    throw new ServiceProviderError(400, "B2B is set to use B2C credentials. Unlink first.");
+    throw new ServiceProviderError(
+      400,
+      "B2B is set to use B2C credentials. Unlink first.",
+    );
   }
 
-  const block: CredentialBlock = type === "b2c" ? (creds.b2c ?? {}) : (creds.b2b ?? {});
+  const block: CredentialBlock =
+    type === "b2c" ? (creds.b2c ?? {}) : (creds.b2b ?? {});
   block.values = credentials;
 
   // Ensure every saved key has a matching field definition so the UI can render it
@@ -334,7 +400,12 @@ export async function updateCredentials(
         .replace(/[_-]/g, " ")
         .replace(/\b\w/g, (c) => c.toUpperCase())
         .trim();
-      fields.push({ key, label, type: isSecret ? "password" : "text", required: false });
+      fields.push({
+        key,
+        label,
+        type: isSecret ? "password" : "text",
+        required: false,
+      });
     }
   }
   block.fields = fields;
@@ -351,7 +422,9 @@ export async function updateCredentials(
 }
 
 export async function getCredentials(id: string) {
-  const doc = await db.query.serviceProviders.findFirst({ where: eq(serviceProviders.id, id) });
+  const doc = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.id, id),
+  });
   if (!doc) throw new ServiceProviderError(404, "Service provider not found");
 
   const creds = (doc.credentials as CredentialsShape | null) ?? {};
@@ -379,16 +452,23 @@ export async function getProviderCredentials(
   slug: string,
   type: "b2c" | "b2b",
 ): Promise<Record<string, string>> {
-  const doc = await db.query.serviceProviders.findFirst({ where: eq(serviceProviders.slug, slug) });
-  if (!doc) throw new ServiceProviderError(404, `Provider "${slug}" not configured`);
-  if (!doc.isActive) throw new ServiceProviderError(400, `Provider "${slug}" is inactive`);
+  const doc = await db.query.serviceProviders.findFirst({
+    where: eq(serviceProviders.slug, slug),
+  });
+  if (!doc)
+    throw new ServiceProviderError(404, `Provider "${slug}" not configured`);
+  if (!doc.isActive)
+    throw new ServiceProviderError(400, `Provider "${slug}" is inactive`);
 
   const creds = (doc.credentials as CredentialsShape | null) ?? {};
   const resolvedType = type === "b2b" && creds.b2b?.sameAsB2c ? "b2c" : type;
   const values = resolvedType === "b2c" ? creds.b2c?.values : creds.b2b?.values;
 
   if (!values || !hasValues(values)) {
-    throw new ServiceProviderError(400, `No ${type.toUpperCase()} credentials configured for "${slug}"`);
+    throw new ServiceProviderError(
+      400,
+      `No ${type.toUpperCase()} credentials configured for "${slug}"`,
+    );
   }
 
   return values;

@@ -83,7 +83,7 @@ export default function AddCourierModal({ open, onClose }: Props) {
             }
             options={providers.map((p) => ({
               label: p.displayName,
-              value: p.serviceProvider,
+              value: p.id,
             }))}
           />
         </Form.Item>

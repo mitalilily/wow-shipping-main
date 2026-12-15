@@ -2,7 +2,8 @@ import { body, param, query } from "express-validator";
 
 export const listCouriersValidation = [
   query("serviceProvider").optional().isString().trim().toLowerCase(),
-  query("businessType").optional().isIn(["b2c", "b2b"]).withMessage("businessType must be b2c or b2b"),
+  query("businessType").optional().isIn(["b2c", "b2b", "international"]).withMessage("Invalid business type"),
+  query("configured").optional().isIn(["true", "false"]),
   query("isEnabled").optional().isIn(["true", "false"]).withMessage("isEnabled must be true or false"),
   // "unmapped" is the sentinel for couriers with no brand yet.
   query("brandId")

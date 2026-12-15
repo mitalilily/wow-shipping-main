@@ -4,7 +4,11 @@ import { Alert, Button, Input, Switch, Table } from "antd";
 import { api } from "@/lib/api";
 const base = "/service-providers/skynet";
 const blank = { email: "", password: "", customerCode: "", enabled: false };
-export default function SkynetCredentialCard() {
+export default function SkynetCredentialCard({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
   const qc = useQueryClient();
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState(false);
@@ -60,17 +64,25 @@ export default function SkynetCredentialCard() {
   });
   const error: any = action.error || config.error;
   return (
-    <section className="bg-background-elevated border border-border-light rounded-xl p-5 mb-6 space-y-4">
-      <div>
-        <h2 className="text-lg font-bold">
-          SkyNet Worldwide Express · Courier credentials
-        </h2>
-        <p className="text-sm text-muted">
-          Company 3 · Enter your SkyNet login and assigned customer code. Bearer
-          tokens and customer ID are obtained automatically. Passwords are
-          encrypted and never returned.
-        </p>
-      </div>
+    <section
+      className={
+        compact
+          ? "space-y-4"
+          : "bg-background-elevated border border-border-light rounded-xl p-5 mb-6 space-y-4"
+      }
+    >
+      {!compact && (
+        <div>
+          <h2 className="text-lg font-bold">
+            SkyNet Worldwide Express · Courier credentials
+          </h2>
+          <p className="text-sm text-muted">
+            Company 3 · Enter your SkyNet login and assigned customer code.
+            Bearer tokens and customer ID are obtained automatically. Passwords
+            are encrypted and never returned.
+          </p>
+        </div>
+      )}
       {error && (
         <Alert
           type="error"

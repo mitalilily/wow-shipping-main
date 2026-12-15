@@ -1,18 +1,16 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Input, Switch, Select } from "antd";
+import { Alert, Button, Input, Switch } from "antd";
 import { api } from "@/lib/api";
-export default function ShipmozoCredentialCard() {
+export default function ShipmozoCredentialCard({
+  compact = false,
+}: {
+  compact?: boolean;
+}) {
   const qc = useQueryClient();
   const [publicKey, setPublicKey] = useState(""),
     [privateKey, setPrivateKey] = useState("");
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [lane, setLane] = useState({
-    origin: "122001",
-    destination: "110001",
-    weight: "500",
-    packageType: "SPS",
-  });
   const [result, setResult] = useState<any>();
   const config = useQuery({
     queryKey: ["shipmozo-account"],
@@ -28,12 +26,7 @@ export default function ShipmozoCredentialCard() {
               enabled: enabled ?? config.data?.enabled ?? false,
             })
           ).data
-        : (
-            await api.post(
-              `/service-providers/shipmozo/${kind}`,
-              kind === "load-couriers" ? lane : {},
-            )
-          ).data,
+        : (await api.post(`/service-providers/shipmozo/${kind}`, {})).data,
     onSuccess: (data, kind) => {
       setResult(data);
       if (kind === "save") {
@@ -48,14 +41,23 @@ export default function ShipmozoCredentialCard() {
   });
   const error: any = config.error || action.error;
   return (
-    <section className="bg-background-elevated border border-border-light rounded-xl p-5 mb-6 space-y-4">
-      <div>
-        <h2 className="text-lg font-bold">Shipmozo · Courier credentials</h2>
-        <p className="text-sm text-muted">
-          One key pair for domestic, B2B and international APIs. Keys are
-          encrypted and never returned. Leave both blank to keep the saved pair.
-        </p>
-      </div>
+    <section
+      className={
+        compact
+          ? "space-y-4"
+          : "bg-background-elevated border border-border-light rounded-xl p-5 mb-6 space-y-4"
+      }
+    >
+      {!compact && (
+        <div>
+          <h2 className="text-lg font-bold">Shipmozo · Courier credentials</h2>
+          <p className="text-sm text-muted">
+            One key pair for domestic, B2B and international APIs. Keys are
+            encrypted and never returned. Leave both blank to keep the saved
+            pair.
+          </p>
+        </div>
+      )}
       {error && (
         <Alert
           type="error"
@@ -108,47 +110,6 @@ export default function ShipmozoCredentialCard() {
           onClick={() => action.mutate("check")}
         >
           Test connection
-        </Button>
-      </div>
-      <div className="border-t border-border-light pt-4 space-y-3">
-        <p className="font-semibold text-sm">Load available courier services</p>
-        <p className="text-xs text-muted">
-          Returns the services available for this lane and package type. Manage
-          seller prices and plans in your existing rate cards.
-        </p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {(["origin", "destination", "weight"] as const).map((key) => (
-            <label key={key} className="text-xs">
-              {key === "origin"
-                ? "Pickup PIN"
-                : key === "destination"
-                  ? "Delivery PIN"
-                  : "Weight (g)"}
-              <Input
-                value={lane[key]}
-                onChange={(e) => setLane({ ...lane, [key]: e.target.value })}
-              />
-            </label>
-          ))}
-          <label className="text-xs">
-            Package type
-            <Select
-              className="w-full"
-              value={lane.packageType}
-              options={[
-                { value: "SPS", label: "Single parcel" },
-                { value: "B2B", label: "B2B freight" },
-              ]}
-              onChange={(packageType) => setLane({ ...lane, packageType })}
-            />
-          </label>
-        </div>
-        <Button
-          loading={action.isPending && action.variables === "load-couriers"}
-          disabled={!config.data?.enabled || action.isPending}
-          onClick={() => action.mutate("load-couriers")}
-        >
-          Load couriers
         </Button>
       </div>
       {result && (

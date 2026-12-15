@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { platformSettings } from "../db/schema.js";
+import { platformSettings, serviceProviders } from "../db/schema.js";
 import { openInternational, sealInternational } from "./international.js";
 import { M5cClient, type M5cCredentials } from "./m5c.js";
 import { AppError } from "../utils/AppError.js";
@@ -51,6 +51,15 @@ export async function saveM5cAccount(input: any) {
       target: platformSettings.key,
       set: { value, updatedAt: new Date() },
     });
+  await db
+    .update(serviceProviders)
+    .set({ isActive: account.enabled, updatedAt: new Date() })
+    .where(
+      and(
+        eq(serviceProviders.slug, "m5c"),
+        eq(serviceProviders.name, `M5C ${account.accountCode}`),
+      ),
+    );
 }
 export async function m5cAccount(code?: string) {
   const config = await m5cAccounts();

@@ -26,7 +26,7 @@ export interface CreateProviderPayload {
 
 export const serviceProvidersApi = {
   list: async (params?: { page?: number; limit?: number; configured?: boolean }): Promise<ListProvidersResponse> => {
-    const { data } = await api.get("/service-providers", { params });
+    const { data } = await api.get("/service-providers", { params: { configured: true, ...params } });
     return data as ListProvidersResponse;
   },
 

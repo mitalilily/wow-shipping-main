@@ -74,8 +74,8 @@ export const lightColors: ColorPalette = {
   accentBg: "rgba(249, 115, 22, 0.10)",
 
   text: "#17191F",
-  textSecondary: "#51607A",
-  textTertiary: "#8B97AC",
+  textSecondary: "#43536C",
+  textTertiary: "#52627A",
 
   border: "#E2E8F2",
   borderLight: "rgba(226, 232, 242, 0.6)",

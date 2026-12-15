@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { platformSettings } from "../db/schema.js";
+import { platformSettings, serviceProviders } from "../db/schema.js";
 import { openInternational, sealInternational } from "./international.js";
 import { SkynetClient, type SkynetCredentials } from "./skynet.js";
 import { AppError } from "../utils/AppError.js";
@@ -50,6 +50,10 @@ export async function saveSkynetAccount(input: any) {
       target: platformSettings.key,
       set: { value, updatedAt: new Date() },
     });
+  await db
+    .update(serviceProviders)
+    .set({ isActive: account.enabled, updatedAt: new Date() })
+    .where(eq(serviceProviders.slug, "skynet"));
 }
 export async function skynetAccount() {
   const account = await skynetConfig();

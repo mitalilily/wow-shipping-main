@@ -11,6 +11,8 @@ export interface CredentialStatus {
 }
 
 export interface ProviderListItem {
+  savedCredentials?: boolean;
+  credentialAccountCode?: string;
   id: string;
   serviceProvider: string;
   displayName: string;

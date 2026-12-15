@@ -14,7 +14,7 @@ export async function handleListCouriers(req: Request, res: Response) {
   const brandId = req.query.brandId as string | undefined;
   const page = req.query.page ? Number(req.query.page) : undefined;
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
-  const result = await listCouriers({ serviceProvider, businessType, isEnabled, brandId, page, limit });
+  const result = await listCouriers({ serviceProvider, businessType, isEnabled, brandId, page, limit, configured: req.query.configured !== "false" });
   res.json(result);
 }
 

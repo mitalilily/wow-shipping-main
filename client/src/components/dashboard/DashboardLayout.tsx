@@ -1,6 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { DemoWorkspace } from "@/pages/demo/DemoWorkspace";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import { Sidebar } from "./Sidebar";
@@ -41,16 +41,30 @@ export function DashboardLayout() {
           borderRadius: 12,
           borderRadiusLG: 20,
           controlHeight: 42,
-          colorBgLayout: "#f3f6fb",
-          colorBorder: "#dde5ef",
+          colorBgLayout: "#f5f7fc",
+          colorBorder: "#cad6e6",
           colorText: "#18263c",
-          colorTextSecondary: "#66758b",
+          colorTextSecondary: "#43536c",
+          colorTextPlaceholder: "#65748b",
         },
       }}
     >
       <div
         className={`min-h-screen bg-background flex wow-workspace seller-shell seller-studio ${user?.isDemo ? "demo-shell" : ""}`}
-        style={getThemeVarsStyle(mode)}
+        style={
+          {
+            ...getThemeVarsStyle(mode),
+            "--color-bg": "#f5f7fc",
+            "--color-text-secondary": "#43536c",
+            "--color-text-tertiary": "#52627a",
+            "--color-border": "#cad6e6",
+            "--color-border-light": "#d6dfec",
+            "--color-accent": "#a9460b",
+            "--color-accent-hover": "#8a3808",
+            "--color-success": "#08745b",
+            "--color-danger": "#bb2b40",
+          } as CSSProperties
+        }
         data-theme={mode}
       >
         <Sidebar
@@ -65,7 +79,8 @@ export function DashboardLayout() {
             sidebarCollapsed={sidebarCollapsed}
             onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           />
-          <main id="seller-main"
+          <main
+            id="seller-main"
             className={`studio-main flex-1 overflow-y-auto p-4 sm:p-6 ${user?.isDemo && !preserved ? "demo-fitted" : ""}`}
           >
             {(!preserved || user?.isDemo) &&

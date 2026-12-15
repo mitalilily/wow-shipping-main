@@ -1,14 +1,35 @@
 import { useState } from "react";
-import { Tag, Button, Switch, Typography, Select, Popconfirm, message } from "antd";
-import { Plus, Trash2, Truck, CheckCircle2, XCircle, PackageCheck } from "lucide-react";
+import {
+  Tag,
+  Button,
+  Switch,
+  Typography,
+  Select,
+  Popconfirm,
+  message,
+} from "antd";
+import {
+  Plus,
+  Trash2,
+  Truck,
+  CheckCircle2,
+  XCircle,
+  PackageCheck,
+} from "lucide-react";
 import ServiceProviderBadge from "@/components/common/ServiceProviderBadge";
 import CourierBrandLogo from "@/components/common/CourierBrandLogo";
 import PageHeader from "@/components/common/PageHeader";
 import CollapsibleFilters from "@/components/common/CollapsibleFilters";
-import ResponsiveTable, { type ResponsiveColumnsType } from "@/components/common/ResponsiveTable";
+import ResponsiveTable, {
+  type ResponsiveColumnsType,
+} from "@/components/common/ResponsiveTable";
 import { useDeferredFilters } from "@/hooks/useDeferredFilters";
-import { useCouriers, useDeleteCourier, useToggleCourier, useUpdateCourier } from "./queries";
-import { useServiceProviders } from "../service-providers/queries";
+import {
+  useCouriers,
+  useDeleteCourier,
+  useToggleCourier,
+  useUpdateCourier,
+} from "./queries";
 import { useCourierBrands } from "../courier-brands/queries";
 import type { CourierListItem } from "./types";
 import AddCourierModal from "./components/AddCourierModal";
@@ -39,7 +60,6 @@ export default function CouriersPage() {
     page,
     limit: pageSize,
   });
-  const { data: spData } = useServiceProviders();
   const { data: brandData } = useCourierBrands({ activeOnly: true });
   const deleteCourier = useDeleteCourier();
   const toggleCourier = useToggleCourier();
@@ -50,7 +70,6 @@ export default function CouriersPage() {
   const couriers = data?.couriers ?? [];
   const pagination = data?.pagination;
   const stats = data?.stats;
-  const providers = spData?.providers ?? [];
   const brands = brandData?.brands ?? [];
   const brandOptions = brands.map((b) => ({ label: b.name, value: b.id }));
 
@@ -58,10 +77,16 @@ export default function CouriersPage() {
     toggleCourier.mutate(courier.id);
   }
 
-  function handleBrandChange(courier: CourierListItem, brandId: string | undefined) {
+  function handleBrandChange(
+    courier: CourierListItem,
+    brandId: string | undefined,
+  ) {
     updateCourier.mutate(
       { id: courier.id, payload: { brandId: brandId ?? null } },
-      { onSuccess: () => message.success(brandId ? "Brand updated" : "Brand cleared") },
+      {
+        onSuccess: () =>
+          message.success(brandId ? "Brand updated" : "Brand cleared"),
+      },
     );
   }
 
@@ -78,8 +103,13 @@ export default function CouriersPage() {
       key: "name",
       render: (name: string, record) => (
         <div className="flex items-center gap-3">
-          <CourierBrandLogo name={record.brandName ?? name} logoUrl={record.logo} />
-          <Text strong className="!text-foreground">{name}</Text>
+          <CourierBrandLogo
+            name={record.brandName ?? name}
+            logoUrl={record.logo}
+          />
+          <Text strong className="!text-foreground">
+            {name}
+          </Text>
         </div>
       ),
     },
@@ -120,7 +150,9 @@ export default function CouriersPage() {
       render: (types: string[]) => (
         <div className="flex gap-1">
           {types.map((t) => (
-            <Tag key={t} bordered={false}>{t.toUpperCase()}</Tag>
+            <Tag key={t} bordered={false}>
+              {t.toUpperCase()}
+            </Tag>
           ))}
         </div>
       ),
@@ -174,11 +206,31 @@ export default function CouriersPage() {
         stats={
           stats
             ? [
-              { icon: Truck, iconColor: "text-indigo-500", value: stats.total, label: "total" },
-              { icon: CheckCircle2, iconColor: "text-emerald-500", value: stats.enabled, label: "enabled" },
-              { icon: XCircle, iconColor: "text-red-400", value: stats.disabled, label: "disabled" },
-              { icon: PackageCheck, iconColor: "text-blue-500", value: stats.delivery, label: "delivery" },
-            ]
+                {
+                  icon: Truck,
+                  iconColor: "text-indigo-500",
+                  value: stats.total,
+                  label: "total",
+                },
+                {
+                  icon: CheckCircle2,
+                  iconColor: "text-emerald-500",
+                  value: stats.enabled,
+                  label: "enabled",
+                },
+                {
+                  icon: XCircle,
+                  iconColor: "text-red-400",
+                  value: stats.disabled,
+                  label: "disabled",
+                },
+                {
+                  icon: PackageCheck,
+                  iconColor: "text-blue-500",
+                  value: stats.delivery,
+                  label: "delivery",
+                },
+              ]
             : undefined
         }
         titleExtra={
@@ -192,7 +244,14 @@ export default function CouriersPage() {
         }
         filters={
           <CollapsibleFilters
-            activeCount={[filters.draft.serviceProvider, filters.draft.businessType, filters.draft.isEnabled, filters.draft.brandId].filter(Boolean).length}
+            activeCount={
+              [
+                filters.draft.serviceProvider,
+                filters.draft.businessType,
+                filters.draft.isEnabled,
+                filters.draft.brandId,
+              ].filter(Boolean).length
+            }
             onApply={filters.apply}
             onClearAll={filters.clearAll}
             primary={[
@@ -206,13 +265,25 @@ export default function CouriersPage() {
                     showSearch
                     placeholder="All brands"
                     value={filters.draft.brandId}
-                    onChange={(val) => filters.setFilter("brandId", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("brandId", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
                     filterOption={(input, option) =>
-                      (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+                      (option?.label ?? "")
+                        .toLowerCase()
+                        .includes(input.toLowerCase())
                     }
-                    options={[{ label: "Unmapped", value: "unmapped" }, ...brandOptions]}
+                    options={[
+                      ...(data?.filters?.unmapped
+                        ? [{ label: "Unmapped", value: "unmapped" }]
+                        : []),
+                      ...(data?.filters?.brands || []).map((b) => ({
+                        label: b.name,
+                        value: b.id,
+                      })),
+                    ]}
                   />
                 ),
               },
@@ -225,12 +296,14 @@ export default function CouriersPage() {
                     allowClear
                     placeholder="All providers"
                     value={filters.draft.serviceProvider}
-                    onChange={(val) => filters.setFilter("serviceProvider", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("serviceProvider", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
-                    options={providers.map((p) => ({
-                      label: p.displayName,
-                      value: p.serviceProvider,
+                    options={(data?.filters?.providers || []).map((p) => ({
+                      label: p.name,
+                      value: p.id,
                     }))}
                   />
                 ),
@@ -244,12 +317,15 @@ export default function CouriersPage() {
                     allowClear
                     placeholder="All"
                     value={filters.draft.businessType}
-                    onChange={(val) => filters.setFilter("businessType", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("businessType", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
                     options={[
                       { label: "B2C", value: "b2c" },
                       { label: "B2B", value: "b2b" },
+                      { label: "International", value: "international" },
                     ]}
                   />
                 ),
@@ -263,7 +339,9 @@ export default function CouriersPage() {
                     allowClear
                     placeholder="All statuses"
                     value={filters.draft.isEnabled}
-                    onChange={(val) => filters.setFilter("isEnabled", val || undefined)}
+                    onChange={(val) =>
+                      filters.setFilter("isEnabled", val || undefined)
+                    }
                     className="w-full"
                     size="middle"
                     options={[
@@ -283,22 +361,27 @@ export default function CouriersPage() {
         dataSource={couriers}
         rowKey="id"
         loading={isLoading}
-        pagination={pagination ? {
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          onChange: (p, size) => {
-            if (size !== pageSize) {
-              setPageSize(size);
-              setPage(1);
-            } else {
-              setPage(p);
-            }
-          },
-          showSizeChanger: true,
-          pageSizeOptions: PAGE_SIZE_OPTIONS,
-          showTotal: (total, range) => `${range[0]}–${range[1]} of ${total}`,
-        } : false}
+        pagination={
+          pagination
+            ? {
+                current: pagination.page,
+                pageSize: pagination.limit,
+                total: pagination.total,
+                onChange: (p, size) => {
+                  if (size !== pageSize) {
+                    setPageSize(size);
+                    setPage(1);
+                  } else {
+                    setPage(p);
+                  }
+                },
+                showSizeChanger: true,
+                pageSizeOptions: PAGE_SIZE_OPTIONS,
+                showTotal: (total, range) =>
+                  `${range[0]}–${range[1]} of ${total}`,
+              }
+            : false
+        }
         locale={{ emptyText: "No couriers found" }}
       />
 

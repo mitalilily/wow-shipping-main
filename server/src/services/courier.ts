@@ -3,6 +3,7 @@ import { db } from "../config/db.js";
 import { courierBrands, couriers, serviceProviders } from "../db/schema.js";
 import type { Pagination } from "../types/index.js";
 import { brandFor } from "../config/courierBrands.js";
+import { configuredProviderAccounts } from "./configuredProviders.js";
 import { AppError } from "../utils/AppError.js";
 
 export class CourierError extends AppError {
@@ -43,6 +44,7 @@ export interface CourierListItem extends CourierBrandRef {
   name: string;
   serviceProvider: string;
   serviceProviderDisplayName: string;
+  serviceProviderId?: string;
   courierType: "delivery";
   businessType: string[];
   isEnabled: boolean;
@@ -51,13 +53,20 @@ export interface CourierListItem extends CourierBrandRef {
   updatedAt: Date;
 }
 
-function toListItem(doc: CourierRow & Partial<CourierBrandRef>): CourierListItem {
+function toListItem(
+  doc: CourierRow & Partial<CourierBrandRef>,
+  accountName?: string,
+): CourierListItem {
   const provider = brandFor(doc.serviceProvider);
   return {
     id: doc.id,
     name: doc.name,
     serviceProvider: doc.serviceProvider,
-    serviceProviderDisplayName: provider.name,
+    serviceProviderDisplayName: accountName || provider.name,
+    serviceProviderId:
+      typeof (doc.metaData as any)?.serviceProviderId === "string"
+        ? (doc.metaData as any).serviceProviderId
+        : undefined,
     brandId: doc.brandId ?? null,
     brandName: doc.brandName ?? null,
     brandLogo: doc.brandLogo ?? null,
@@ -79,6 +88,12 @@ export interface CourierStats {
 }
 
 export interface ListCouriersResult {
+  filters?: {
+    brands: Array<{ id: string; name: string }>;
+    providers: Array<{ id: string; name: string; slug: string }>;
+    businessTypes: string[];
+    unmapped: boolean;
+  };
   couriers: CourierListItem[];
   pagination: Pagination;
   stats: CourierStats;
@@ -91,13 +106,30 @@ export async function listCouriers(opts?: {
   brandId?: string;
   page?: number;
   limit?: number;
+  configured?: boolean;
 }): Promise<ListCouriersResult> {
   const page = opts?.page ?? 1;
   const limit = opts?.limit ?? 50;
   const skip = (page - 1) * limit;
 
-  const conditions = [] as ReturnType<typeof eq>[];
-  if (opts?.serviceProvider) conditions.push(eq(couriers.serviceProvider, opts.serviceProvider));
+  const accounts = await configuredProviderAccounts();
+  const accountMap = new Map(accounts.map((a) => [a.id, a]));
+  const configuredIds = accounts.filter((a) => a.saved).map((a) => a.id);
+  const configuredScope = opts?.configured
+    ? configuredIds.length
+      ? sql`${couriers.metaData}->>'serviceProviderId' IN (${sql.join(
+          configuredIds.map((id) => sql`${id}`),
+          sql`,`,
+        )}) AND EXISTS (SELECT 1 FROM service_providers p WHERE p.id::text=${couriers.metaData}->>'serviceProviderId' AND p.slug=${couriers.serviceProvider})`
+      : sql`false`
+    : sql`true`;
+  const conditions = [configuredScope] as ReturnType<typeof eq>[];
+  if (opts?.serviceProvider)
+    conditions.push(
+      /^[a-f0-9-]{36}$/i.test(opts.serviceProvider)
+        ? sql`${couriers.metaData}->>'serviceProviderId'=${opts.serviceProvider}`
+        : eq(couriers.serviceProvider, opts.serviceProvider),
+    );
   if (opts?.brandId) {
     conditions.push(
       opts.brandId === "unmapped"
@@ -107,17 +139,26 @@ export async function listCouriers(opts?: {
   }
   if (opts?.businessType) {
     // businessType is jsonb<string[]> — use `?` containment operator.
-    conditions.push(sql`${couriers.businessType} ? ${opts.businessType}` as unknown as ReturnType<typeof eq>);
+    conditions.push(
+      sql`${couriers.businessType} ? ${opts.businessType}` as unknown as ReturnType<
+        typeof eq
+      >,
+    );
   }
-  if (opts?.isEnabled !== undefined) conditions.push(eq(couriers.isEnabled, opts.isEnabled));
+  if (opts?.isEnabled !== undefined)
+    conditions.push(eq(couriers.isEnabled, opts.isEnabled));
 
   const whereClause = conditions.length ? and(...conditions) : undefined;
   const enabledWhere = conditions.length
     ? and(...conditions, eq(couriers.isEnabled, true))
     : eq(couriers.isEnabled, true);
 
-  const [totalRow, docs, enabledCountRow] = await Promise.all([
-    db.select({ value: count() }).from(couriers).where(whereClause).then((r) => r[0]?.value ?? 0),
+  const [totalRow, docs, enabledCountRow, scopeRows] = await Promise.all([
+    db
+      .select({ value: count() })
+      .from(couriers)
+      .where(whereClause)
+      .then((r) => r[0]?.value ?? 0),
     db
       .select({
         courier: couriers,
@@ -130,15 +171,68 @@ export async function listCouriers(opts?: {
       .orderBy(asc(couriers.serviceProvider), asc(couriers.name))
       .offset(skip)
       .limit(limit)
-      .then((rows) => rows.map((r) => ({ ...r.courier, brandName: r.brandName, brandLogo: r.brandLogo }))),
-    db.select({ value: count() }).from(couriers).where(enabledWhere).then((r) => r[0]?.value ?? 0),
+      .then((rows) =>
+        rows.map((r) => ({
+          ...r.courier,
+          brandName: r.brandName,
+          brandLogo: r.brandLogo,
+        })),
+      ),
+    db
+      .select({ value: count() })
+      .from(couriers)
+      .where(enabledWhere)
+      .then((r) => r[0]?.value ?? 0),
+    db
+      .select({
+        brandId: couriers.brandId,
+        brandName: courierBrands.name,
+        metadata: couriers.metaData,
+        businessType: couriers.businessType,
+      })
+      .from(couriers)
+      .leftJoin(courierBrands, eq(courierBrands.id, couriers.brandId))
+      .where(configuredScope),
   ]);
 
   const total = totalRow;
   const enabledCount = enabledCountRow;
 
   return {
-    couriers: docs.map((doc) => toListItem(doc)),
+    couriers: docs.map((doc) =>
+      toListItem(
+        doc,
+        accountMap.get(String((doc.metaData as any)?.serviceProviderId))?.name,
+      ),
+    ),
+    filters: {
+      brands: [
+        ...new Map(
+          scopeRows
+            .filter((row) => row.brandId && row.brandName)
+            .map((row) => [
+              row.brandId!,
+              { id: row.brandId!, name: row.brandName! },
+            ]),
+        ).values(),
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+      providers: [
+        ...new Set(
+          scopeRows.map((row) =>
+            String((row.metadata as any)?.serviceProviderId),
+          ),
+        ),
+      ]
+        .flatMap((id) => {
+          const a = accountMap.get(id);
+          return a ? [{ id: a.id, name: a.name, slug: a.slug }] : [];
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      businessTypes: [
+        ...new Set(scopeRows.flatMap((row) => row.businessType || [])),
+      ].sort(),
+      unmapped: scopeRows.some((row) => !row.brandId),
+    },
     pagination: {
       page,
       limit,
@@ -158,7 +252,9 @@ export async function listCouriers(opts?: {
  * Resolve courier display names for a set of courier ids in one query.
  * Returns a Map of courierId → couriers.name (the seller-facing courier name).
  */
-export async function getCourierNameMap(ids: Array<string | null | undefined>): Promise<Map<string, string>> {
+export async function getCourierNameMap(
+  ids: Array<string | null | undefined>,
+): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
   if (!unique.length) return new Map();
   const rows = await db
@@ -208,7 +304,10 @@ export async function getCourierDisplayMap(
     .leftJoin(courierBrands, eq(courierBrands.id, couriers.brandId))
     .where(inArray(couriers.id, unique));
   return new Map(
-    rows.map((r) => [r.id, { name: r.name, logo: resolveCourierLogo(r.logo, r.brandLogo) }]),
+    rows.map((r) => [
+      r.id,
+      { name: r.name, logo: resolveCourierLogo(r.logo, r.brandLogo) },
+    ]),
   );
 }
 
@@ -220,10 +319,25 @@ export async function createCourier(data: {
   isEnabled?: boolean;
   logo?: string | null;
 }): Promise<CourierRow> {
-  const sp = await db.query.serviceProviders.findFirst({
-    where: eq(serviceProviders.slug, data.serviceProvider),
-  });
-  if (!sp) throw new CourierError(400, `Service provider "${data.serviceProvider}" does not exist`);
+  const matches = await db
+    .select()
+    .from(serviceProviders)
+    .where(
+      /^[a-f0-9-]{36}$/i.test(data.serviceProvider)
+        ? eq(serviceProviders.id, data.serviceProvider)
+        : eq(serviceProviders.slug, data.serviceProvider),
+    );
+  if (matches.length > 1)
+    throw new CourierError(
+      400,
+      "Select the specific provider account for this courier",
+    );
+  const sp = matches[0];
+  if (!sp)
+    throw new CourierError(
+      400,
+      `Service provider "${data.serviceProvider}" does not exist`,
+    );
 
   if (data.brandId) await assertBrandExists(data.brandId);
 
@@ -231,7 +345,8 @@ export async function createCourier(data: {
     .insert(couriers)
     .values({
       name: data.name,
-      serviceProvider: data.serviceProvider,
+      serviceProvider: sp.slug,
+      metaData: { serviceProviderId: sp.id },
       brandId: data.brandId ?? null,
       courierType: "delivery",
       businessType: data.businessType ?? ["b2c"],
@@ -244,7 +359,9 @@ export async function createCourier(data: {
 }
 
 async function assertBrandExists(brandId: string): Promise<void> {
-  const brand = await db.query.courierBrands.findFirst({ where: eq(courierBrands.id, brandId) });
+  const brand = await db.query.courierBrands.findFirst({
+    where: eq(courierBrands.id, brandId),
+  });
   if (!brand) throw new CourierError(400, "Courier brand does not exist");
 }
 
@@ -255,18 +372,27 @@ export async function updateCourier(
 ): Promise<CourierRow> {
   if (data.brandId) await assertBrandExists(data.brandId);
 
-  const patch: Partial<typeof couriers.$inferInsert> = { updatedAt: new Date() };
+  const patch: Partial<typeof couriers.$inferInsert> = {
+    updatedAt: new Date(),
+  };
   if (data.name !== undefined) patch.name = data.name;
   if (data.brandId !== undefined) patch.brandId = data.brandId;
   if (data.logo !== undefined) patch.logo = data.logo;
 
-  const [doc] = await db.update(couriers).set(patch).where(eq(couriers.id, id)).returning();
+  const [doc] = await db
+    .update(couriers)
+    .set(patch)
+    .where(eq(couriers.id, id))
+    .returning();
   if (!doc) throw new CourierError(404, "Courier not found");
   return doc;
 }
 
 export async function deleteCourier(id: string): Promise<void> {
-  const [doc] = await db.delete(couriers).where(eq(couriers.id, id)).returning();
+  const [doc] = await db
+    .delete(couriers)
+    .where(eq(couriers.id, id))
+    .returning();
   if (!doc) throw new CourierError(404, "Courier not found");
 }
 
