@@ -29,7 +29,7 @@ export function DashboardLayout() {
           ...getAntdTheme("light").token,
           colorPrimary: lightColors.primary,
           fontFamily: "Manrope, system-ui, sans-serif",
-          fontSize: 15,
+          fontSize: 14,
           borderRadius: 12,
           borderRadiusLG: 20,
           controlHeight: 42,
