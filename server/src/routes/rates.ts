@@ -11,6 +11,7 @@ import { handleFetchAvailableCouriers } from "../controllers/courierAvailability
 import { b2bAvailableCouriersValidation } from "../validators/b2bRateAvailability.validator.js";
 import { handleFetchB2bAvailableCouriers } from "../controllers/b2bRateAvailability.controller.js";
 import { requireAuth, requireAnyAuth } from "../middleware/auth.js";
+import { sellerRateCardCouriers } from "../services/sellerRateCard.js";
 
 const router = Router();
 
@@ -18,7 +19,7 @@ router.get("/delhivery", delhiveryRateValidation, validate, asyncHandler(handleG
 router.post("/available", requireAnyAuth, availableCouriersValidation, validate, asyncHandler(handleFetchAvailableCouriers));
 router.post("/b2b/available", requireAnyAuth, b2bAvailableCouriersValidation, validate, asyncHandler(handleFetchB2bAvailableCouriers));
 
-/** GET /rates/rate-card — Return B2C pricing for the logged-in user's plan (enabled couriers only) */
+/** Seller plan prices plus available configured couriers, including those awaiting pricing. */
 router.get(
   "/rate-card",
   requireAuth,
@@ -34,8 +35,6 @@ router.get(
       .select({
         id: couriers.id,
         name: couriers.name,
-        serviceProvider: couriers.serviceProvider,
-        brandName: courierBrands.name,
         logo: sql<string | null>`coalesce(nullif(${couriers.logo}, ''), ${courierBrands.logoUrl})`,
       })
       .from(couriers)
@@ -45,7 +44,8 @@ router.get(
     const courierById = new Map(enabledCouriers.map((c) => [c.id, c]));
 
     if (idList.length === 0) {
-      res.json({ plan, pricing: [] });
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ plan, pricing: [], couriers: [] });
       return;
     }
 
@@ -88,7 +88,10 @@ router.get(
         ),
       );
 
-    res.json({ plan, pricing });
+    const catalogue = await sellerRateCardCouriers(req.userId!, plan, pricing.map(p => p.courierId));
+    const visibleB2c = new Set(catalogue.filter(c => c.shippingType === "b2c").map(c => c.id));
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ plan, pricing: pricing.filter(p => visibleB2c.has(p.courierId)), couriers: catalogue });
   }),
 );
 

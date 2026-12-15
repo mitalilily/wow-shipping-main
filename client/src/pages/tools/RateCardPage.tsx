@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Select, Segmented, Tag, Tooltip } from "antd";
+import { Alert, Button, Select, Segmented, Tag, Tooltip } from "antd";
 import type { ColumnGroupType } from "antd/es/table";
 import ResponsiveTable, { type ResponsiveColumnsType } from "@/components/common/ResponsiveTable";
 import { CourierMark } from "@/components/common/CourierMark";
@@ -8,12 +8,11 @@ import { Loading } from "@/components/common/Loading";
 import { EmptyState } from "@/components/common/EmptyState";
 import { useRateCard } from "@/queries/useDelhiveryRate";
 import { formatCurrency, formatKeyword } from "@/lib/utils";
-import type { WeightSlabItem } from "@/lib/ratesApi";
+import type { RateCardCourier, WeightSlabItem } from "@/lib/ratesApi";
 
 interface FlatRow {
   key: string;
   courierName: string;
-  serviceProvider: string;
   logo: string | null;
   mode: "air" | "surface";
   slabLabel: string;
@@ -35,17 +34,21 @@ function formatSlab(slab: WeightSlabItem): string {
 }
 
 export function RateCardPage() {
-  const { data, isLoading } = useRateCard();
+  const { data, isLoading, isError, refetch } = useRateCard();
+  const [shippingType, setShippingType] = useState<RateCardCourier["shippingType"]>("b2c");
   const [modeFilter, setModeFilter] = useState<"all" | "air" | "surface">("all");
   const [courierFilter, setCourierFilter] = useState<string>("all");
   const [slabIndex, setSlabIndex] = useState<number>(0);
 
   const pricing = data?.pricing ?? [];
+  const catalogue = data?.couriers ?? [];
+  const visibleCouriers = catalogue.filter(c => c.shippingType === shippingType &&
+    (courierFilter === "all" || c.name === courierFilter));
 
   // Filter by courier name (never the provider/aggregator).
   const courierNames = useMemo(
-    () => [...new Set(pricing.map((p) => p.courier.name))].sort(),
-    [pricing],
+    () => [...new Set(catalogue.filter(c => c.shippingType === shippingType).map(c => c.name))].sort(),
+    [catalogue, shippingType],
   );
 
   // Take the union of slabs across pricing docs (in practice all docs share slabs per plan).
@@ -103,7 +106,6 @@ export function RateCardPage() {
         const row: FlatRow = {
           key: p.id,
           courierName: p.courier.name,
-          serviceProvider: p.courier.serviceProvider,
           logo: p.courier.logo ?? null,
           mode: p.mode,
           slabLabel: slab ? formatSlab(slab) : "—",
@@ -245,6 +247,23 @@ export function RateCardPage() {
   }, [allZones]);
 
   if (isLoading) return <Loading tip="Loading rate card..." />;
+  if (isError) return <Alert type="error" showIcon message="Unable to load your rate card"
+    description="Please try again." action={<Button onClick={() => void refetch()}>Retry</Button>} />;
+
+  const catalogueColumns: ResponsiveColumnsType<RateCardCourier> = [
+    { title: "Courier", key: "name", mobileTitle: true,
+      render: (_, courier) => <div className="flex items-center gap-2.5">
+        <CourierMark size="sm" name={courier.name} logo={courier.logo} />
+        <span className="font-medium text-foreground">{courier.name}</span>
+      </div> },
+    { title: "Pricing", key: "pricingStatus", width: 220,
+      render: (_, courier) => <Tag color={courier.pricingStatus === "pricing_pending" ? "gold" :
+        courier.pricingStatus === "quote_unavailable" ? "orange" : "cyan"}>
+        {courier.pricingStatus === "rates_available" ? "Plan rates configured" :
+          courier.pricingStatus === "quote_on_booking" ? "Quoted at booking" :
+          courier.pricingStatus === "quote_unavailable" ? "Quote unavailable" : "Pricing pending"}
+      </Tag> },
+  ];
 
   return (
     <div>
@@ -253,7 +272,29 @@ export function RateCardPage() {
         subtitle={`Your current pricing plan: ${formatKeyword(data?.plan ?? "basic")}`}
       />
 
-      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <Segmented
+          value={shippingType}
+          onChange={value => { setShippingType(value as RateCardCourier["shippingType"]); setCourierFilter("all"); setModeFilter("all"); }}
+          options={[{ label: "B2C", value: "b2c" }, { label: "B2B", value: "b2b" }, { label: "International", value: "international" }]}
+        />
+        <Select showSearch optionFilterProp="label"
+          value={courierFilter} onChange={setCourierFilter} className="min-w-[220px]"
+          options={[{ label: "All couriers", value: "all" }, ...courierNames.map(name => ({ label: name, value: name }))]}
+        />
+        <span className="ml-auto text-sm text-foreground">{visibleCouriers.length} available service{visibleCouriers.length !== 1 ? "s" : ""}</span>
+      </div>
+      <p className="text-sm text-muted mb-4">
+        Availability depends on the shipment and destination. Services with pricing pending or quotes unavailable cannot be booked.
+        {shippingType === "international" && " Your final shipping price is shown when you request a quote."}
+      </p>
+      {visibleCouriers.length ? <ResponsiveTable<RateCardCourier>
+        rowKey="id" columns={catalogueColumns} dataSource={visibleCouriers}
+        pagination={{ defaultPageSize: 10, hideOnSinglePage: true }} size="middle"
+      /> : <EmptyState description="No enabled couriers are available for this shipping type." />}
+
+      {shippingType === "b2c" && pricing.length > 0 && <>
+      <h2 className="text-lg font-semibold text-foreground mt-6 mb-3">Plan rates</h2>
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <Segmented
           value={modeFilter}
@@ -262,15 +303,6 @@ export function RateCardPage() {
             { label: "All", value: "all" },
             { label: "Air (Express)", value: "air" },
             { label: "Surface", value: "surface" },
-          ]}
-        />
-        <Select
-          value={courierFilter}
-          onChange={setCourierFilter}
-          className="min-w-[180px]"
-          options={[
-            { label: "All Couriers", value: "all" },
-            ...courierNames.map((name) => ({ label: name, value: name })),
           ]}
         />
         {slabs.length > 0 && (
@@ -304,6 +336,7 @@ export function RateCardPage() {
           )}
         />
       )}
+      </>}
     </div>
   );
 }

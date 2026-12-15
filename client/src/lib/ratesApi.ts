@@ -143,7 +143,7 @@ export interface WeightSlabItem {
 
 export interface RateCardPricing {
   id: string;
-  courier: { id: string; name: string; serviceProvider: string; logo?: string | null };
+  courier: { id: string; name: string; logo?: string | null };
   plan: string;
   mode: "air" | "surface";
   otherCharges: number;
@@ -153,9 +153,18 @@ export interface RateCardPricing {
   updatedAt: string;
 }
 
+export interface RateCardCourier {
+  id: string;
+  name: string;
+  logo: string | null;
+  shippingType: "b2c" | "b2b" | "international";
+  pricingStatus: "rates_available" | "quote_on_booking" | "pricing_pending" | "quote_unavailable";
+}
+
 export interface RateCardResponse {
   plan: string;
   pricing: RateCardPricing[];
+  couriers: RateCardCourier[];
 }
 
 export const ratesApi = {

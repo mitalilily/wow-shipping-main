@@ -79,6 +79,9 @@ function load(filename) {
   if (cache.has(filename)) return cache.get(filename).exports;
   const name = path.relative(root, filename).replaceAll("\\", "/");
   if (name === "config/db.ts") return { db: driver };
+  if (name === "services/configuredProviders.ts")
+    return { configuredProviderAccounts: async () =>
+      (await driver.select().from(load(root + "/db/schema.ts").serviceProviders)).map(a => ({ ...a, saved: true })) };
   if (name === "config/logger.ts")
     return {
       __esModule: true,
@@ -292,6 +295,14 @@ function load(filename) {
         metaData: { customerCode: "QA", serviceCode: "QA" },
       },
     ]);
+    const sellerCatalogue = await load(root + "/services/sellerRateCard.ts")
+      .sellerRateCardCouriers(ids.seller, "basic", []);
+    assert.equal(sellerCatalogue.length, 1);
+    assert.equal(sellerCatalogue[0].id, courierId);
+    assert.equal(sellerCatalogue[0].pricingStatus, "pricing_pending");
+    assert.equal(sellerCatalogue[0].serviceProvider, undefined);
+    assert.equal(sellerCatalogue[0].accountName, undefined);
+    assert.equal((await driver.execute(sql`SELECT * FROM wowshipping_international_plan_couriers`)).rows.length, 0);
     const app = express();
     app.use(express.json());
     app.use("/m5c", load(root + "/routes/m5cSeller.ts").m5cSellerRouter);
