@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   useQuery,
@@ -36,12 +36,9 @@ export default function InternationalBookingPage() {
     ? detail.data?.userId ||
       data.data?.orders.find((o: any) => o.id === id)?.user_id
     : seller;
-  const [cache] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-      }),
-  );
+  const cache = useMemo(() => new QueryClient({
+    defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+  }), [owner]);
   if (detail.error)
     return (
       <p role="alert">
