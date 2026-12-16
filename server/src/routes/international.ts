@@ -526,7 +526,7 @@ internationalRouter.get(
     if (!row) throw new AppError(404, "Order not found");
     if (
       !row.demo_booking &&
-      ["shipmozo", "skynet", "m5c"].includes(row.carrier) &&
+      ["shipmozo", "skynet", "m5c", "unassigned"].includes(row.carrier) &&
       kind !== "label"
     ) {
       const data = JSON.parse(
@@ -590,7 +590,7 @@ internationalRouter.get(
     if (kind === "label" && !row.demo_booking)
       throw new AppError(
         409,
-        "Book the demo shipment before downloading its sample label",
+        "A carrier label is available after the shipment has been booked",
       );
     const order = serializeOrder(row);
     order.data = validateInternationalOrder(order.data, true);
