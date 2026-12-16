@@ -86,7 +86,7 @@ export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
             <tbody>
               {quote.data.quotes.map((q: any) => (
                 <tr key={`${q.carrier}-${q.id}`}>
-                  <td>{q.name}</td>
+                  <td>{q.name}{q.quoteBasis && <small className="block wow-description">{q.quoteBasis}</small>}</td>
                   <td>INR {Number(q.total).toFixed(2)}</td>
                   <td>
                     <button

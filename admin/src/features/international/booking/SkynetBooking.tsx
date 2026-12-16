@@ -180,7 +180,7 @@ export function SkynetBooking({
           {rates && (
             <>
               <Notice>
-                {rates.message} Quotes expire after 15 minutes. Amounts are in
+                {rates.message} This quote uses actual weight and destination country; postal-code coverage, volumetric weight and surcharges are subject to courier confirmation. Quotes expire after 15 minutes. Amounts are in
                 INR.
               </Notice>
               {!rates.rates.length && (

@@ -141,6 +141,7 @@ export function InternationalOrderPage() {
             country: p.country || f.country,
             postalCode: p.postalCode || "",
             packages: p.packages || f.packages,
+            shipmentType: p.shipmentType || f.shipmentType,
             carrier: "unassigned",
             preferences: {
               ...f.preferences,
@@ -180,7 +181,7 @@ export function InternationalOrderPage() {
     if (!id && defaults.data && !defaultsApplied.current) {
       setForm((f: any) => ({
         ...f,
-        preferences: { ...f.preferences, ...defaults.data.preferences },
+        preferences: { ...f.preferences, ...defaults.data.preferences, purpose: f.preferences.purpose || defaults.data.preferences?.purpose || "" },
       }));
       defaultsApplied.current = true;
     }

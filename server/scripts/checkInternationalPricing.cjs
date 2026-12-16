@@ -41,6 +41,7 @@ const rawRate = {
   sgst: 0,
   note: "PRIVATE account cost 1000",
 };
+let shipRateTotal = 1000;
 const client = {
   rates: async () => [
     { ...rawRate },
@@ -63,7 +64,7 @@ const client = {
     }
     if (action === "internationalRates")
       return [
-        { id: "rate-1", name: "QA service", total_charges: 1000 },
+        { id: "rate-1", name: "QA service", total_charges: shipRateTotal },
         { id: "not-added", name: "Not on the plan", total_charges: 2000 },
       ];
     if (action === "shipper") return { shipper_id: "shipper-1" };
@@ -613,6 +614,13 @@ function load(filename) {
       assert.equal(quote.providerCostMinor, undefined);
       assert.equal(quote.markupPercent, undefined);
     }
+    for (const [amount, expected] of [[3532.6400000000003, 4133.19], [3093.8999999999996, 3619.86]]) {
+      shipRateTotal = amount;
+      const fractional = await calculator.calculateInternationalRates(ids.seller, { country: "GB", originPostalCode: "110001", postalCode: "SW1A 1AA", shipmentType: "goods", purpose: "Commercial", orderValue: 1000, packages: [{ weight: 1, length: 20, breadth: 10, height: 10 }] });
+      assert.equal(fractional.quotes.find(q=>q.carrier==="shipmozo").total,expected);
+      assert.deepEqual(fractional.warnings,[]);
+    }
+    shipRateTotal=1000;
     const postal = load(root + "/services/globalPostcodes.ts");
     await postal.ensureGlobalPostcodeSchema(driver);
     await driver.execute(

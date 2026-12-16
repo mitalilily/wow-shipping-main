@@ -107,7 +107,7 @@ export function InternationalOrderPage() {
         const raw = sessionStorage.getItem("wow-international-prefill");
         if (raw) {
           const p = JSON.parse(raw);
-          setForm((f: any) => ({ ...f, country: p.country || f.country, postalCode: p.postalCode || "", packages: p.packages || f.packages, carrier: "unassigned", preferences: { ...f.preferences, purpose: p.preferences?.purpose || "" } }));
+          setForm((f: any) => ({ ...f, country: p.country || f.country, postalCode: p.postalCode || "", packages: p.packages || f.packages, shipmentType: p.shipmentType || f.shipmentType, carrier: "unassigned", preferences: { ...f.preferences, purpose: p.preferences?.purpose || "" } }));
           sessionStorage.removeItem("wow-international-prefill");
         }
       } catch { /* An expired local quote never prevents manual entry. */ }
@@ -134,7 +134,7 @@ export function InternationalOrderPage() {
     if (!id && defaults.data && !defaultsApplied.current) {
       setForm((f: any) => ({
         ...f,
-        preferences: { ...f.preferences, ...defaults.data.preferences },
+        preferences: { ...f.preferences, ...defaults.data.preferences, purpose: f.preferences.purpose || defaults.data.preferences?.purpose || "" },
       }));
       defaultsApplied.current = true;
     }

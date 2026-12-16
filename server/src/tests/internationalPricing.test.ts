@@ -73,6 +73,23 @@ test("booking rejects stale policy, legacy quotes, tampered totals, and unaccept
   );
 });
 
+test("courier numeric addition tails round to paise without losing valid live offers", () => {
+  const policy = { plan: "basic", courierId: "qa", id: "saved-plan", percent: 12.5 };
+  for (const [numeric, decimal, minor] of [
+    [3532.6400000000003, "3532.64", 353264],
+    [3093.8999999999996, "3093.90", 309390],
+    [0.1 + 0.2, "0.30", 30],
+    [1.005, "1.005", 101],
+  ] as const) {
+    const price = internationalPrice(numeric, policy);
+    assert.equal(price.providerCostMinor, minor);
+    assert.deepEqual(price, internationalPrice(decimal, policy));
+    assert.equal(assertAcceptedPrice(price, price.sellingTotalMinor / 100, policy), price);
+  }
+  for (const value of [true, {}, 1e20, 0.0000001, "3532.6400000000003"])
+    assert.throws(() => internationalPrice(value, policy));
+});
+
 test("M5C cannot invent a verified purchase quote", async () => {
   await assert.rejects(
     () => manualInternationalQuote("user", {}, "account"),

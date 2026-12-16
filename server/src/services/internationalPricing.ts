@@ -31,7 +31,12 @@ export function internationalPrice(
   validateMarkup(policy.percent);
   if (!policy.id || !policy.plan || !policy.courierId)
     throw new AppError(409, "Configure international pricing before quoting.");
-  const text = String(value ?? "").trim();
+  // Carrier JSON numbers may include IEEE-754 addition tails (e.g.
+  // 3532.6400000000003). Normalize numeric precision before decimal-to-paise
+  // parsing; preserve strict validation of string amounts and currencies.
+  const text = typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1_000_000_000
+    ? value.toFixed(6)
+    : String(value ?? "").trim();
   if (currency !== "INR" || !/^\d+(?:\.\d{1,6})?$/.test(text))
     throw new AppError(
       502,
@@ -115,6 +120,7 @@ export function sellerSkynetRate(rate: any, price: InternationalPrice) {
     serviceCode: rate.serviceCode,
     name: rate.name,
     bookable: rate.bookable,
+    quoteBasis: "Country and actual-weight quote. Postal-code coverage, volumetric weight and remote-area surcharges are confirmed by the courier at booking/billing.",
     total: price.sellingTotalMinor / 100,
     currency: price.currency,
   };

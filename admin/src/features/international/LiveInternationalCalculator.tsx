@@ -35,8 +35,8 @@ export function LiveInternationalCalculator({ admin = false, embedded = false }:
     {(error || countries.error || sellers.error) && <div role="alert" className="wow-notice wow-error">{error || "Unable to load form options. Please retry."}</div>}
     {quote.data && <section className="wow-section"><h2>Available shipping prices</h2><p>{quote.data.message}</p>{quote.data.warnings?.map((w: string) => <p className="wow-notice" key={w}>{w}</p>)}
       {!quote.data.quotes.length && <p className="wow-empty">No priced services are available for this shipment. Check plan pricing and destination availability.</p>}
-      <div className="wow-carrier-grid">{quote.data.quotes.map((q: any) => <article className="wow-rate-result" key={`${q.carrier}-${q.id}`}><h3>{q.name}</h3><strong>INR {Number(q.total).toFixed(2)}</strong>{!admin && <button type="button" className="wow-primary" onClick={() => {
-        sessionStorage.setItem("wow-international-prefill", JSON.stringify({ country: form.country, postalCode: form.postalCode,  packages: [{ weight: form.weight, length: form.length, breadth: form.breadth, height: form.height }], preferences: { purpose: form.purpose } }));
+      <div className="wow-carrier-grid">{quote.data.quotes.map((q: any) => <article className="wow-rate-result" key={`${q.carrier}-${q.id}`}><h3>{q.name}</h3><strong>INR {Number(q.total).toFixed(2)}</strong>{q.quoteBasis && <p className="wow-description">{q.quoteBasis}</p>}{!admin && <button type="button" className="wow-primary" onClick={() => {
+        sessionStorage.setItem("wow-international-prefill", JSON.stringify({ country: form.country, postalCode: form.postalCode, shipmentType: form.shipmentType, packages: [{ weight: form.weight, length: form.length, breadth: form.breadth, height: form.height }], preferences: { purpose: form.purpose } }));
         navigate("/international/orders/create");
       }}>Create shipment</button>}</article>)}</div></section>}
   </div>;
