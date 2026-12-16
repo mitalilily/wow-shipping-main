@@ -326,12 +326,12 @@ export function InternationalOrderPage() {
           <Link to="/international">Complete international KYC</Link>
         </Notice>
       )}
-      <div className="seller-subtabs">
-        <button className="active">Single shipment</button>
+      <nav className="seller-subtabs" aria-label="Booking mode">
+        <span className="active" aria-current="page">Single shipment</span>
         <Link className="seller-button" to="/international/bulk-upload">
           Bulk Upload
         </Link>
-      </div>
+      </nav>
       {saved.isLoading || (!id && defaults.isLoading) ? (
         <p role="status">Loading order…</p>
       ) : saved.error || (!id && defaults.error) ? (

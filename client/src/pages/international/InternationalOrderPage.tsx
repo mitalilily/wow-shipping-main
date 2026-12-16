@@ -257,12 +257,12 @@ export function InternationalOrderPage() {
       {kyc.data && kyc.data.status !== "approved" && <Notice>
         Complete account-level international KYC before booking. You can save drafts now. <Link to="/settings/international/kyc">Complete international KYC</Link>
       </Notice>}
-      <div className="seller-subtabs">
-        <button className="active">Single shipment</button>
+      <nav className="seller-subtabs" aria-label="Booking mode">
+        <span className="active" aria-current="page">Single shipment</span>
         <Link className="seller-button" to="/international/orders/bulk-upload">
           Bulk Upload
         </Link>
-      </div>
+      </nav>
       {saved.isLoading || (!id && defaults.isLoading) ? (
         <p role="status">Loading order…</p>
       ) : saved.error || (!id && defaults.error) ? (
