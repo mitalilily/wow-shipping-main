@@ -73,6 +73,8 @@ export function SkynetBooking({
     onSuccess: (data, kind) => {
       if (kind === "rates") {
         setRates(data);
+        const match=data.rates?.find((r:any)=>String(r.id)===String(form.requestedCourierId));
+        if(match)setForm((f:any)=>({...f,serviceCode:match.serviceCode,skynet:{...f.skynet,rateId:match.id}}));
         setConfirmed(false);
       } else setResult(data);
       if (kind === "book") {

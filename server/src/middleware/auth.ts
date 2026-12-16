@@ -86,7 +86,17 @@ function requireRoles(...allowed: UserRole[]) {
 }
 
 /** Protects customer routes — requires role: "user" */
-export const requireAuth = requireRoles(UserRole.USER);
+const requireSellerToken = requireRoles(UserRole.USER);
+export const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
+  // Only the authenticated, audited admin workspace router can set this
+  // server-side context. Never read delegation from headers or request bodies.
+  if (res.locals.internationalAdminSeller && req.userRole === UserRole.SUPERADMIN) {
+    req.userId = res.locals.internationalAdminSeller;
+    next();
+    return;
+  }
+  requireSellerToken(req, res, next);
+};
 
 /** Protects admin routes — accepts both admin and superadmin */
 export const requireAdminAuth = requireRoles(

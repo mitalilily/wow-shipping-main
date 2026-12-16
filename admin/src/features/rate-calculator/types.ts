@@ -22,6 +22,7 @@ export interface AvailableCourier {
 }
 
 export interface AvailableCouriersParams {
+  plan?: string;
   origin: string;
   destination: string;
   weight: number;

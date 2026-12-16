@@ -90,7 +90,7 @@ export default function OrderTrackingPage() {
         icon={Search}
         title="Order Tracking"
         subtitle="Track any shipment by Order ID, AWB number, email, or phone"
-      />
+      /><nav className="wow-tabs" aria-label="Tracking type"><Link aria-current="page" to="/order-tracking">Domestic</Link><Link to="/international/tracking">International</Link></nav>
 
       {/* Search form */}
       <div className="bg-background-elevated border border-border-light rounded-xl p-5">

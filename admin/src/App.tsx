@@ -1,3 +1,5 @@
+import InternationalTrackingPage from "@/features/international/InternationalTrackingPage";
+import InternationalBookingPage from "@/features/international/InternationalBookingPage";
 import InternationalBulkUpload from "@/features/international/InternationalBulkUpload";
 import InternationalOrdersPage from "@/features/international/InternationalOrdersPage";
 import InternationalPricingPage from "@/features/international-pricing";
@@ -107,6 +109,9 @@ export default function App() {
 
         {/* Orders & Reports */}
         <Route path="orders" element={<OrdersPage />} />
+        <Route path="international/bookings" element={<Navigate to="/orders/international" replace />} />
+        <Route path="international/bookings/create" element={<SuperadminRoute><InternationalBookingPage /></SuperadminRoute>} />
+        <Route path="international/bookings/:id" element={<SuperadminRoute><InternationalBookingPage /></SuperadminRoute>} />
         <Route path="orders/international" element={<SuperadminRoute><InternationalOrdersPage /></SuperadminRoute>} />
         <Route path="international/bulk-upload" element={<SuperadminRoute><InternationalBulkUpload admin /></SuperadminRoute>} />
         <Route
@@ -327,6 +332,7 @@ export default function App() {
 
         {/* Tools */}
         <Route path="rate-calculator" element={<RateCalculatorPage />} />
+        <Route path="international/tracking" element={<SuperadminRoute><InternationalTrackingPage /></SuperadminRoute>} />
         <Route path="order-tracking" element={<OrderTrackingPage />} />
         <Route
           path="api-integration"

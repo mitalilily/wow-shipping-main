@@ -22,6 +22,7 @@ export const verifyOtpValidation = [
   body("email").isEmail().withMessage("Valid email is required").customSanitizer(normalizeEmailInput),
   body("code")
     .isString()
+    .trim()
     .isLength({ min: 6, max: 6 })
     .isNumeric()
     .withMessage("OTP must be exactly 6 digits"),

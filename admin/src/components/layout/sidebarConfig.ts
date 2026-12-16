@@ -48,6 +48,9 @@ export const sidebarConfig: SidebarEntry[] = [
     section: "MAIN",
     items: [
       item("Domestic Orders", "/orders", Package),
+      { ...item("Book International Shipment", "/international/bookings/create", Package), requiresRole: "superadmin" },
+      { ...item("Track Shipments", "/order-tracking", Truck) },
+      { ...item("International Tracking", "/international/tracking", Truck), requiresRole: "superadmin" },
       { ...item("International Orders", "/orders/international", Truck), requiresRole: "superadmin" },
       { ...item("International Bulk Upload", "/international/bulk-upload", Package), requiresRole: "superadmin" },
       item(
@@ -201,7 +204,7 @@ export const sidebarConfig: SidebarEntry[] = [
         "/operational-settings?setting=dimensions",
         Settings,
       ),
-      item("International Shipping", "/international", Truck),
+      item("International KYC & Documents", "/international", Truck),
       item("Activity Log", "/activity-log", FileText),
     ],
   },

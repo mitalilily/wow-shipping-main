@@ -113,7 +113,7 @@ shipmozoInternationalRouter.post(
           `${req.userId}:order:${order.id}`,
         ),
       ),
-      true,
+      false,
     );
     const pickup = await db.query.pickupAddresses.findFirst({
       where: eq(pickupAddresses.id, data.pickupAddressId),
@@ -121,7 +121,7 @@ shipmozoInternationalRouter.post(
     if (!pickup?.isActive || pickup.userId !== req.userId)
       throw new AppError(404, "Pickup address not found");
     const { client, account } = await shipmozoAccount();
-    const destination = await shipmozoDestination(client, data);
+    const destination = await shipmozoDestination(client, data, false);
     const rules = await internationalOfferRules(
       "shipmozo",
       req.userId!,

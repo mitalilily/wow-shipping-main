@@ -125,7 +125,8 @@ api.interceptors.response.use(
       hadToken &&
       isOurAuthFailure &&
       !originalRequest._retry &&
-      !isRefreshEndpoint
+      !isRefreshEndpoint &&
+      !/\/auth\/(login|send-otp|verify-otp|google)$/.test(originalRequest.url || "")
     ) {
       originalRequest._retry = true;
 

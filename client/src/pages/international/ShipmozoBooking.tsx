@@ -60,7 +60,7 @@ export function ShipmozoBooking({
       if (kind === "tracking")
         return (await api.get(`/international/shipmozo/orders/${id}/tracking`))
           .data;
-      if (kind === "quote") await api.put(`/international/orders/${id}`, { data: form, submit: true });
+      if (kind === "quote") await api.put(`/international/orders/${id}`, { data: form, submit: false });
       return (
         await api.post(
           `/international/shipmozo/orders/${id}/${kind}`,
@@ -82,7 +82,7 @@ export function ShipmozoBooking({
     onSuccess: (data, kind) => {
       if (kind === "quote") {
         setQuote(data);
-        setCourierId("");
+        setCourierId(data.offers?.some((o:any)=>String(o.id)===String(form.requestedCourierId)) ? form.requestedCourierId : "");
         setConfirmed(false);
       } else setResult(data);
       qc.invalidateQueries({ queryKey: ["international-order", id] });

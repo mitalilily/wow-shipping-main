@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, publicApi } from "@/lib/api";
 import type {
   B2bZone,
   B2bPincode,
@@ -135,7 +135,7 @@ export const b2bAdditionalChargesApi = {
 
 export const b2bRateCalculatorApi = {
   calculate: async (payload: CalculateB2bRatePayload): Promise<{ data: B2bAvailableCourier[] }> => {
-    const { data } = await api.post("/b2b/calculate-rate", payload);
+    const { data } = await publicApi.post("/rates/b2b/available", payload);
     return data;
   },
 };

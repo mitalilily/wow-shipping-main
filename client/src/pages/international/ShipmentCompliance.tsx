@@ -166,7 +166,7 @@ export function ShipmentCompliance({
   const set = (key: string, value: any) =>
     setForm((f: any) => ({ ...f, [key]: value }));
   const input = (key: string, label: string, type = "text") => (
-    <Field label={label} key={key}>
+    <Field label={label} key={key} optional>
       <input
         type={type}
         value={form[key] || ""}
@@ -178,62 +178,6 @@ export function ShipmentCompliance({
   const packages = form.packages || [];
   return (
     <fieldset disabled={readOnly} className="wow-form-stack">
-      {goods && (
-        <Section title="Customs invoice & delivery terms">
-          <div className="wow-field-grid">
-            {input("invoiceNumber", "Invoice / pro-forma number")}
-            {input("invoiceDate", "Invoice date", "date")}
-            <Field label="Invoice type">
-              <select
-                value={form.invoiceType || ""}
-                onChange={(e) => set("invoiceType", e.target.value)}
-              >
-                <option value="">Select type</option>
-                <option value="commercial">Commercial invoice</option>
-                <option value="proforma">Pro-forma invoice</option>
-              </select>
-            </Field>
-            <Field label="Export tax treatment">
-              <select
-                value={form.preferences.igst || "A"}
-                onChange={(e) =>
-                  setForm((f: any) => ({
-                    ...f,
-                    preferences: { ...f.preferences, igst: e.target.value },
-                  }))
-                }
-              >
-                <option value="A">Not applicable / reviewed exemption</option>
-                <option value="B">Export under LUT / bond</option>
-                <option value="C">Export with payment of IGST</option>
-              </select>
-            </Field>
-            <Field label="Terms of delivery">
-              <select
-                value={form.preferences.incoterm}
-                onChange={(e) =>
-                  setForm((f: any) => ({
-                    ...f,
-                    preferences: { ...f.preferences, incoterm: e.target.value },
-                  }))
-                }
-              >
-                {["FOB", "CIF", "FCA", "CPT", "CIP", "DAP", "DDP", "EXW"].map(
-                  (t) => (
-                    <option key={t}>{t}</option>
-                  ),
-                )}
-              </select>
-            </Field>
-          </div>
-          {form.preferences.igst === "B" && (
-            <div className="wow-field-grid">
-              {input("lutReference", "LUT / bond reference")}
-              {input("lutExpiry", "LUT / bond valid until", "date")}
-            </div>
-          )}
-        </Section>
-      )}
       <Section
         title="Packages"
         description="Enter each physical package separately. Weight is in kilograms; dimensions are in centimetres."
@@ -303,9 +247,68 @@ export function ShipmentCompliance({
           kg. Carrier validates chargeable weight and dimensions.
         </p>
       </Section>
+      <details className="wow-details wow-section">
+        <summary>Additional invoice, importer & special handling details (optional)</summary>
+        <p className="wow-description">Expand to override invoice defaults or declare special goods. Destination or courier requirements are checked before booking. Duties default to the recipient unless changed here.</p>
+      {goods && (
+        <Section title="Customs invoice & delivery terms">
+          <div className="wow-field-grid">
+            {input("invoiceNumber", "Invoice / pro-forma number")}
+            {input("invoiceDate", "Invoice date", "date")}
+            <Field label="Invoice type" optional>
+              <select
+                value={form.invoiceType || ""}
+                onChange={(e) => set("invoiceType", e.target.value)}
+              >
+                <option value="">Select type</option>
+                <option value="commercial">Commercial invoice</option>
+                <option value="proforma">Pro-forma invoice</option>
+              </select>
+            </Field>
+            <Field label="Export tax treatment" optional>
+              <select
+                value={form.preferences.igst || "A"}
+                onChange={(e) =>
+                  setForm((f: any) => ({
+                    ...f,
+                    preferences: { ...f.preferences, igst: e.target.value },
+                  }))
+                }
+              >
+                <option value="A">Not applicable / reviewed exemption</option>
+                <option value="B">Export under LUT / bond</option>
+                <option value="C">Export with payment of IGST</option>
+              </select>
+            </Field>
+            <Field label="Terms of delivery" optional>
+              <select
+                value={form.preferences.incoterm}
+                onChange={(e) =>
+                  setForm((f: any) => ({
+                    ...f,
+                    preferences: { ...f.preferences, incoterm: e.target.value },
+                  }))
+                }
+              >
+                {["FOB", "CIF", "FCA", "CPT", "CIP", "DAP", "DDP", "EXW"].map(
+                  (t) => (
+                    <option key={t}>{t}</option>
+                  ),
+                )}
+              </select>
+            </Field>
+          </div>
+          {form.preferences.igst === "B" && (
+            <div className="wow-field-grid">
+              {input("lutReference", "LUT / bond reference")}
+              {input("lutExpiry", "LUT / bond valid until", "date")}
+            </div>
+          )}
+        </Section>
+      )}
       <Section title="Importer, taxes & special handling">
         <div className="wow-field-grid">
-          <Field label="Recipient type">
+          <Field label="Recipient type" optional>
             <select
               value={form.recipientType || "individual"}
               onChange={(e) => set("recipientType", e.target.value)}
@@ -314,7 +317,7 @@ export function ShipmentCompliance({
               <option value="business">Business / importer</option>
             </select>
           </Field>
-          <Field label="Who pays destination duties and taxes?">
+          <Field label="Who pays destination duties and taxes?" optional>
             <select
               value={form.dutyPayer || ""}
               onChange={(e) => set("dutyPayer", e.target.value)}
@@ -382,6 +385,7 @@ export function ShipmentCompliance({
           merely by uploading a document.
         </Notice>
       </Section>
+      </details>
       <Section
         title="Shipment documents & declaration"
         description="Select the exact documents for this shipment. Upload or replace PDFs, JPGs and PNGs in International Documents."
@@ -459,5 +463,5 @@ export function ProductCustomsFields({ form, setForm, index }: { form: any; setF
     <Field label="Unit of measurement"><select value={product.unit || ""} onChange={e => change("unit", e.target.value)}><option value="">Select unit</option>{["PCS", "KGS", "GMS", "MTR", "LTR", "SET", "PAIR", "BOX"].map(u => <option key={u}>{u}</option>)}</select></Field>
     <Field label="Packed in box"><select value={product.box || 1} onChange={e => change("box", Number(e.target.value))}>{form.packages.map((_: any, i: number) => <option key={i} value={i + 1}>Box {i + 1}</option>)}</select></Field>
   </div>;
-  return form.carrier === "shipmozo" ? <details className="wow-details"><summary>Country of manufacture, unit and box allocation (optional)</summary>{fields}</details> : fields;
+  return <details className="wow-details"><summary>Country of manufacture, unit and box allocation (optional)</summary>{fields}</details>;
 }

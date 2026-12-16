@@ -1,5 +1,7 @@
+import {usePlans} from "@/features/plans/queries";
 import { LiveInternationalCalculator } from "@/features/international/LiveInternationalCalculator";
 import { useState } from "react";
+import {useSearchParams} from "react-router-dom";
 import {
   Button,
   InputNumber,
@@ -39,7 +41,8 @@ import type { B2bAvailableCourier } from "@/features/b2b-pricing/types";
 type OrderType = "B2C" | "B2B" | "International";
 
 export default function RateCalculatorPage() {
-  const [orderType, setOrderType] = useState<OrderType>("B2C");
+  const [params]=useSearchParams();
+  const [orderType, setOrderType] = useState<OrderType>(params.get("type")==="International"?"International":"B2C");
 
   return (
     <div className="space-y-5">
@@ -77,6 +80,7 @@ interface B2cFormState {
   height: string;
   paymentType: "prepaid" | "cod";
   orderAmount: string;
+  plan: string;
 }
 
 const initialB2c: B2cFormState = {
@@ -88,9 +92,11 @@ const initialB2c: B2cFormState = {
   height: "",
   paymentType: "prepaid",
   orderAmount: "",
+  plan: "basic",
 };
 
 function B2cCalculator() {
+  const plans=usePlans({isActive:true});
   const [form, setForm] = useState<B2cFormState>(initialB2c);
   const { mutate, data: couriers, isPending, reset } = useAvailableCouriers();
 
@@ -114,6 +120,7 @@ function B2cCalculator() {
         paymentType: form.paymentType,
         orderAmount: form.orderAmount ? Number(form.orderAmount) : undefined,
         orderType: "B2C",
+        plan: form.plan,
       },
       { onError: (err) => message.error(err.message) },
     );
@@ -127,7 +134,7 @@ function B2cCalculator() {
   return (
     <>
       <div className="bg-background-elevated border border-border-light rounded-xl p-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"><div><label className="block text-xs font-medium text-muted mb-1.5">Selling plan</label><Select className="w-full" value={form.plan} onChange={v=>set("plan",v)} options={(plans.data?.plans||[]).map(p=>({value:p.slug,label:p.name}))} /></div>
           <div>
             <label className="block text-xs font-medium text-muted mb-1.5">
               <MapPin className="inline w-3 h-3 mr-1" />Origin Pincode
@@ -337,6 +344,7 @@ const initialB2b: B2bFormState = {
 };
 
 function B2bCalculator() {
+  const plans=usePlans({isActive:true});
   const [form, setForm] = useState<B2bFormState>(initialB2b);
   const [results, setResults] = useState<B2bAvailableCourier[] | null>(null);
   const calculateRate = useCalculateB2bRate();
@@ -441,12 +449,7 @@ function B2bCalculator() {
               className="!w-full"
               value={form.plan}
               onChange={(v) => setField("plan", v)}
-              options={[
-                { label: "Basic", value: "basic" },
-                { label: "Gold", value: "gold" },
-                { label: "Platinum", value: "platinum" },
-                { label: "Diamond", value: "diamond" },
-              ]}
+              options={(plans.data?.plans||[]).map(p=>({value:p.slug,label:p.name}))}
             />
           </div>
           <div>

@@ -16,14 +16,12 @@ export function internationalFormIssues(f: any): BookingIssue[] {
     if (!f.noCommercialValue) issues.push({ label: "What are you sending?", message: "Confirm that the documents have no commercial value." });
     if (!["CSB-III", "Other"].includes(f.customsRoute)) issues.push({ label: "How will customs clear it?", message: "Documents require CSB-III or another approved route." });
   } else {
-    need(f.invoiceNumber, "Invoice / pro-forma number");
-    need(f.invoiceDate, "Invoice date");
-    need(f.invoiceType, "Invoice type");
+
     if (!f.products?.length) issues.push({ label: "Product Name", message: "Add at least one product." });
     f.products?.forEach((p: any, i: number) => {
       const row = `Product ${i + 1}: `;
-      for (const [key, label] of Object.entries({ name: "Product Name", ...(f.carrier === "shipmozo" ? {} : { description: "HSN Description", originCountry: `${p.name || `Product ${i + 1}`} · Country of manufacture`, unit: "Unit of measurement" }) })) need(p[key], label, `${row}complete ${label.toLowerCase()}.`, ["name", "description", "unit"].includes(key) ? i : undefined);
-      if (!(f.carrier === "shipmozo" ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : /^\d{8}$/).test(String(p.hsn || ""))) issues.push({ label: "HSN Code", message: `${row}enter a valid ${f.carrier === "shipmozo" ? "6, 8 or 10-digit" : "8-digit Indian export"} HSN code.`, index: i });
+      for (const [key, label] of Object.entries({ name: "Product Name",  })) need(p[key], label, `${row}complete ${label.toLowerCase()}.`, ["name", "description", "unit"].includes(key) ? i : undefined);
+      if (!(["shipmozo","unassigned"].includes(f.carrier) ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : /^\d{8}$/).test(String(p.hsn || ""))) issues.push({ label: "HSN Code", message: `${row}enter a valid ${["shipmozo","unassigned"].includes(f.carrier) ? "6, 8 or 10-digit" : "8-digit Indian export"} HSN code.`, index: i });
       if (!(Number(p.quantity) >= 1)) issues.push({ label: "Quantity", message: `${row}enter a valid quantity.`, index: i });
       if (!(Number(p.price) > 0)) issues.push({ label: "Unit Price", message: `${row}enter a positive declared unit value.`, index: i });
     });
@@ -32,7 +30,7 @@ export function internationalFormIssues(f: any): BookingIssue[] {
   if (f.customsRoute === "Other") need(f.otherRoute, "Alternative clearance instructions");
   if (f.preferences?.purpose === "Commercial") {
     if (!["CSB-V", "Other"].includes(f.customsRoute)) issues.push({ label: "How will customs clear it?", message: "Commercial sales require CSB-V or another approved route." });
-    if (f.invoiceType !== "commercial") issues.push({ label: "Invoice type", message: "Select Commercial invoice for a commercial sale." });
+    if (f.invoiceType && f.invoiceType !== "commercial") issues.push({ label: "Invoice type", message: "Select Commercial invoice for a commercial sale." });
     if (!["B", "C"].includes(f.preferences?.igst)) issues.push({ label: "Export tax treatment", message: "Select LUT/bond or payment of IGST for this commercial export." });
   }
   if (["Gift", "Sample"].includes(f.preferences?.purpose) && !f.nonSaleDeclaration) issues.push({ label: "Why are you sending it?", message: "Confirm that the gift/sample is supplied without sale consideration." });
@@ -44,7 +42,7 @@ export function internationalFormIssues(f: any): BookingIssue[] {
       if (!Number.isFinite(n) || n < min || n > 1000) issues.push({ label: key === "weight" ? "Weight (kg)" : `${key} (cm)`, message: `Package ${i + 1}: ${key} must be between ${min} and 1000.`, index: i });
     }
   });
-  need(f.dutyPayer, "Who pays destination duties and taxes?");
+
   if (f.recipientType === "business") need(f.company, "Buyer’s Company Name");
   if (f.dutyPayer === "thirdParty") need(f.importerName, "Importer / third-party legal name");
   if (f.ecommerce) { need(f.ecommercePlatform, "Platform / marketplace"); need(f.marketplaceOrderId, "Platform order reference"); }

@@ -99,7 +99,7 @@ export function OrderTrackingPage() {
       <PageHeader
         title="Order Tracking"
         subtitle="Track shipments by Order ID, AWB number, email, or phone"
-      />
+      /><nav className="wow-tabs" aria-label="Tracking type"><Link aria-current="page" to="/tools/order-tracking">Domestic</Link><Link to="/tools/international-tracking">International</Link></nav>
 
       <nav className="wow-tabs" aria-label="Tracking type"><Link to="/tools/order-tracking" aria-current="page">Domestic</Link><Link to="/tools/international-tracking">International</Link></nav>
       {/* Search */}

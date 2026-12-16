@@ -17,3 +17,15 @@
 /* Preserve the original light selected surface with legible blue text. */
 .seller-studio .studio-sidebar nav :is(a[aria-current="page"],a[data-sidebar-action="true"]) { color:#085897 !important;background:#fff !important; }
 .seller-studio .studio-sidebar nav :is(a[aria-current="page"],a[data-sidebar-action="true"]) :is(span,svg) { color:#085897 !important; }
+
+/* Compact international operations, aligned with domestic order tables. */
+.wow-order-navigation,.wow-order-toolbar,.wow-bulk-toolbar,.wow-status-tabs{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.wow-order-navigation a{color:#075b91;font-weight:600;padding:8px 12px;border:1px solid #cbd9e6;border-radius:8px;background:#fff}
+.wow-order-toolbar .wow-field{flex:1;min-width:220px;max-width:560px}
+.wow-status-tabs{border-bottom:1px solid #dce4ed;padding-bottom:12px}.wow-status-tabs button{border:1px solid #d5e0eb;border-radius:8px;background:white;color:#314e68;padding:9px 12px}.wow-status-tabs button[aria-pressed=true]{background:#e6f3ff;border-color:#087cc2;color:#07517d}.wow-status-tabs b{margin-left:6px;font-size:inherit}
+.wow-bulk-toolbar{background:#edf6ff;border:1px solid #b5d9f1;padding:12px;border-radius:10px}.wow-bulk-toolbar button{background:white;border:1px solid #aac1d6;border-radius:7px;padding:7px 10px;color:#153b57}.wow-bulk-toolbar .wow-danger{color:#a52828;border-color:#d8a0a0}
+.wow-orders-table{min-width:1000px}.wow-orders-table td{vertical-align:top}.wow-orders-table td small{display:block;max-width:260px;overflow-wrap:anywhere;margin-top:5px;color:#5c7085}.wow-orders-table td:first-child{width:36px}
+.wow-modal-backdrop{position:fixed;inset:0;z-index:1000;background:#0a223d88;display:flex;align-items:center;justify-content:center;padding:20px}.wow-bulk-dialog{background:white;border-radius:16px;padding:24px;max-width:1150px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 24px 70px #09294340}.wow-bulk-dialog select{padding:9px;border:1px solid #c3d2e2;border-radius:8px;max-width:100%}.wow-details>summary{cursor:pointer;font-weight:600;padding:12px 0;color:#075b91}
+@media(max-width:640px){.wow-modal-backdrop{padding:8px}.wow-bulk-dialog{padding:14px}.wow-order-toolbar .wow-field{min-width:0;width:100%}}
+
+.wow-native-dialog{border:0;padding:0;border-radius:16px;background:transparent;width:min(1150px,95vw);max-width:95vw;max-height:92vh}.wow-native-dialog::backdrop{background:#0a223d88}.wow-native-dialog .wow-bulk-dialog{box-sizing:border-box;max-height:90vh}

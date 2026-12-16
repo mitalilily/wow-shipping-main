@@ -8,14 +8,14 @@ export function LiveInternationalCalculator({ admin = false, embedded = false }:
   const [sellerId, setSellerId] = useState("");
   const [form, setForm] = useState({ originPostalCode: "", postalCode: "", country: "US", shipmentType: "goods", purpose: "Commercial", orderValue: "", originCode: "", weight: "", length: "", breadth: "", height: "" });
   const countries = useQuery({ queryKey: ["calculator-countries", admin], queryFn: async () => (await api.get("/global-postcodes/countries")).data.countries });
-  const sellers = useQuery({ queryKey: ["calculator-sellers"], enabled: admin, queryFn: async () => (await api.get("/users", { params: { limit: 500, isActive: "true" } })).data.users });
+  const sellers = useQuery({ queryKey: ["calculator-sellers"], enabled: admin, queryFn: async () => (await api.get("/international")).data.sellers });
   const quote = useMutation({ mutationFn: async () => (await api.post("/international/calculator", {
     ...form, ...(admin ? { sellerId } : {}), packages: [{ weight: form.weight, length: form.length, breadth: form.breadth, height: form.height }],
   })).data });
   const field = (key: keyof typeof form, label: string, type = "text") => <label className="wow-field" key={key}><span>{label}</span><input type={type} required={key !== "originCode"} step="any" min={type === "number" ? (key === "orderValue" ? 0 : .05) : undefined} value={form[key]} onChange={e => { setForm({ ...form, [key]: e.target.value }); quote.reset(); }} /></label>;
   const error = (quote.error as any)?.response?.data?.error || quote.error?.message;
   return <div className="wow-international">
-    {!embedded && <><h1>Rate Calculator</h1><nav className="wow-tabs" aria-label="Calculator type"><Link to="/tools/rate-calculator">Domestic</Link><Link to="/tools/international-rate-calculator" aria-current="page">International</Link></nav></>}
+    {!embedded && <><h1>Rate Calculator</h1><nav className="wow-tabs" aria-label="Calculator type"><Link to="/rate-calculator">Domestic</Link><Link to="/rate-calculator?type=International" aria-current="page">International</Link></nav></>}
     <section className="wow-section"><h2>International shipping quote</h2><p className="wow-description">Compare live selling prices for the selected plan. No shipment is created or charged by this calculator.</p>
       <form onSubmit={e => { e.preventDefault(); quote.mutate(); }}>
         <div className="wow-field-grid wow-three-columns">
@@ -23,7 +23,7 @@ export function LiveInternationalCalculator({ admin = false, embedded = false }:
           {field("originPostalCode", "Pickup pincode")}
           <label className="wow-field"><span>Destination country</span><select required value={form.country} onChange={e => { setForm({ ...form, country: e.target.value }); quote.reset(); }}>{countries.data?.filter((c: any) => c.code !== "IN").map((c: any) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
           {field("postalCode", "Destination postal / ZIP code")}
-          <label className="wow-field"><span>Contents</span><select value={form.shipmentType} onChange={e => { setForm({ ...form, shipmentType: e.target.value }); quote.reset(); }}><option value="goods">Non-document goods</option><option value="documents">Documents</option></select></label>
+          <label className="wow-field"><span>Contents</span><select value={form.shipmentType} onChange={e => { setForm({ ...form, shipmentType: e.target.value, purpose: e.target.value === "documents" ? "Other" : form.purpose }); quote.reset(); }}><option value="goods">Non-document goods</option><option value="documents">Documents</option></select></label>
           <label className="wow-field"><span>Purpose</span><select value={form.purpose} onChange={e => { setForm({ ...form, purpose: e.target.value }); quote.reset(); }}>{["Commercial", "Gift", "Sample", "Other"].map(p => <option key={p}>{p}</option>)}</select></label>
           {field("orderValue", "Declared value (INR)", "number")}
           {field("weight", "Weight (kg)", "number")}{field("length", "Length (cm)", "number")}{field("breadth", "Breadth (cm)", "number")}{field("height", "Height (cm)", "number")}
@@ -36,8 +36,8 @@ export function LiveInternationalCalculator({ admin = false, embedded = false }:
     {quote.data && <section className="wow-section"><h2>Available shipping prices</h2><p>{quote.data.message}</p>{quote.data.warnings?.map((w: string) => <p className="wow-notice" key={w}>{w}</p>)}
       {!quote.data.quotes.length && <p className="wow-empty">No priced services are available for this shipment. Check plan pricing and destination availability.</p>}
       <div className="wow-carrier-grid">{quote.data.quotes.map((q: any) => <article className="wow-rate-result" key={`${q.carrier}-${q.id}`}><h3>{q.name}</h3><strong>INR {Number(q.total).toFixed(2)}</strong>{!admin && <button type="button" className="wow-primary" onClick={() => {
-        sessionStorage.setItem("wow-international-prefill", JSON.stringify({ country: form.country, postalCode: form.postalCode, carrier: q.carrier, packages: [{ weight: form.weight, length: form.length, breadth: form.breadth, height: form.height }], preferences: { purpose: form.purpose } }));
-        navigate(`/international/orders/create?carrier=${q.carrier}`);
+        sessionStorage.setItem("wow-international-prefill", JSON.stringify({ country: form.country, postalCode: form.postalCode,  packages: [{ weight: form.weight, length: form.length, breadth: form.breadth, height: form.height }], preferences: { purpose: form.purpose } }));
+        navigate("/international/orders/create");
       }}>Create shipment</button>}</article>)}</div></section>}
   </div>;
 }

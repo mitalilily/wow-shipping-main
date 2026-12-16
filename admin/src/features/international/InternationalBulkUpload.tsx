@@ -9,25 +9,21 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
   const qc = useQueryClient();
   const [sellerId, setSellerId] = useState("");
   const [pickup, setPickup] = useState("");
-  const [courier, setCourier] = useState("");
+  const courier = "";
   const [rows, setRows] = useState<any[]>([]);
   const [batchId, setBatchId] = useState("");
   const [error, setError] = useState("");
-  const sellers = useQuery({ queryKey: ["bulk-int-sellers"], enabled: admin, queryFn: async () => (await api.get("/users", { params: { limit: 500, isActive: "true" } })).data.users });
-  const pickups = useQuery({ queryKey: ["bulk-int-pickups", admin, sellerId], enabled: !admin || !!sellerId, queryFn: async () => (await api.get(admin ? `/users/${sellerId}/pickup-addresses` : "/pickup-addresses")).data.addresses });
-  const services = useQuery({ queryKey: ["bulk-int-services", admin, sellerId], enabled: !admin || !!sellerId, queryFn: async () => {
-    const data = (await api.get(admin ? "/international/orders/bulk/options" : "/rates/rate-card", { params: admin ? { sellerId } : {} })).data;
-    return data.couriers.filter((c: any) => c.shippingType === "international");
-  } });
+  const sellers = useQuery({ queryKey: ["bulk-int-sellers"], enabled: admin, queryFn: async () => (await api.get("/international")).data.sellers });
+  const pickups = useQuery({ queryKey: ["bulk-int-pickups", admin, sellerId], enabled: !admin || !!sellerId, queryFn: async () => (await api.get(admin ? `/international/sellers/${sellerId}/workspace/pickup-addresses` : "/pickup-addresses")).data.addresses });
   const preview = useMutation({ mutationFn: async (input: any[]) => (await api.post("/international/orders/bulk/preview", { rows: input, courierId: courier, ...(admin ? { sellerId } : {}) })).data });
   const upload = useMutation({ mutationFn: async () => (await api.post("/international/orders/bulk", { batchId, courierId: courier, rows: preview.data.rows.filter((r: any) => !r.error).map((r: any) => r.data), ...(admin ? { sellerId } : {}) })).data,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["international-orders"] }); qc.invalidateQueries({ queryKey: ["/international"] }); } });
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["international-orders"] }); qc.invalidateQueries({ queryKey: ["international-order-table"] }); qc.invalidateQueries({ queryKey: ["/international"] }); } });
   const reset = () => { setRows([]); setError(""); preview.reset(); upload.reset(); setBatchId(""); };
   function template() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([columns]), "International orders");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ["Field", "Instructions"], ["Limits", "Up to 100 orders per upload. Select the pickup and courier above."],
+      ["Field", "Instructions"], ["Limits", "Up to 100 orders per upload. Select the pickup above; choose couriers after checking live rates."],
       ["shipmentType", "documents or goods"], ["purpose", "Gift, Sample, Commercial or Other"], ["customsRoute", "CSB-III, CSB-IV, CSB-V or Other"],
       ["country", "Two-letter ISO country code outside India"], ["Dates", "YYYY-MM-DD"], ["HSN", "8 digits; format the cell as text to preserve leading zeros"],
       ["Simple packages/products", "Use weightKg/dimensions and the product columns for one package and one product."],
@@ -71,13 +67,13 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
   const valid = preview.data?.rows.filter((r: any) => !r.error) || [];
   return <div className="wow-international"><h1>International bulk upload</h1>
     <nav className="wow-tabs" aria-label="Upload type"><Link to={admin ? "/orders/bulk-create" : "/orders/bulk-upload"}>Domestic</Link><Link aria-current="page" to={admin ? "/international/bulk-upload" : "/international/orders/bulk-upload"}>International</Link></nav>
-    <section className="wow-section"><h2>1. Choose pickup and courier</h2><div className="wow-field-grid">
-      {admin && <label className="wow-field"><span>Seller</span><select value={sellerId} onChange={e => { setSellerId(e.target.value); setPickup(""); setCourier(""); reset(); }}><option value="">Select seller</option>{sellers.data?.map((s: any) => <option key={s.id} value={s.id}>{s.businessName || s.name || s.email}</option>)}</select></label>}
+    <section className="wow-section"><h2>1. Choose pickup location</h2><div className="wow-field-grid">
+      {admin && <label className="wow-field"><span>Seller</span><select value={sellerId} onChange={e => { setSellerId(e.target.value); setPickup(""); reset(); }}><option value="">Select seller</option>{sellers.data?.map((s: any) => <option key={s.id} value={s.id}>{s.businessName || s.name || s.email}</option>)}</select></label>}
       <label className="wow-field"><span>Pickup address</span><select value={pickup} onChange={e => { setPickup(e.target.value); reset(); }}><option value="">Select pickup</option>{pickups.data?.filter((p: any) => p.isActive).map((p: any) => <option key={p.id} value={p.id}>{p.nickname || p.contactName} · {p.city} {p.pincode}</option>)}</select></label>
-      <label className="wow-field"><span>Courier service</span><select value={courier} onChange={e => { setCourier(e.target.value); reset(); }}><option value="">Select courier</option>{services.data?.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <p className="wow-description">Couriers are selected after import, once destination availability and live plan prices have been checked.</p>
     </div><p className="wow-description">Imports create drafts. Complete any missing customs fields and confirm declarations before booking; no shipment is purchased by uploading.</p></section>
-    <section className="wow-section"><h2>2. Upload and preview</h2><div className="wow-form-actions"><button className="wow-secondary" type="button" onClick={template}>Download XLSX template</button><label className="wow-field"><span>Choose XLSX / CSV file (maximum 100 orders)</span><input type="file" accept=".xlsx,.csv" disabled={!pickup || !courier || upload.isPending} onChange={e => void fileSelected(e.target.files?.[0])} /></label><button type="button" className="wow-primary" disabled={!rows.length || preview.isPending || upload.isPending} onClick={() => preview.mutate(rows)}>{preview.isPending ? "Checking rows…" : "Preview rows"}</button></div>
-      {(error || apiError || services.error || pickups.error || sellers.error) && <div className="wow-notice wow-error" role="alert">{error || apiError?.response?.data?.error || apiError?.message || "Unable to load upload options."}</div>}
+    <section className="wow-section"><h2>2. Upload and preview</h2><div className="wow-form-actions"><button className="wow-secondary" type="button" onClick={template}>Download XLSX template</button><label className="wow-field"><span>Choose XLSX / CSV file (maximum 100 orders)</span><input type="file" accept=".xlsx,.csv" disabled={!pickup || upload.isPending} onChange={e => void fileSelected(e.target.files?.[0])} /></label><button type="button" className="wow-primary" disabled={!rows.length || preview.isPending || upload.isPending} onClick={() => preview.mutate(rows)}>{preview.isPending ? "Checking rows…" : "Preview rows"}</button></div>
+      {(error || apiError || pickups.error || sellers.error) && <div className="wow-notice wow-error" role="alert">{error || apiError?.response?.data?.error || apiError?.message || "Unable to load upload options."}</div>}
       {preview.data && <><p>{valid.length} valid · {preview.data.rows.length - valid.length} need correction</p><div className="wow-table-scroll"><table className="wow-table"><thead><tr><th>Spreadsheet row</th><th>Order reference</th><th>Recipient</th><th>Result</th></tr></thead><tbody>{preview.data.rows.map((r: any) => <tr key={r.row}><td>{r.row}</td><td>{r.data?.orderId || "—"}</td><td>{r.data?.name || "—"}</td><td>{r.error || "Ready to import as draft"}</td></tr>)}</tbody></table></div>
         <button className="wow-primary" type="button" disabled={!valid.length || upload.isPending || !!upload.data} onClick={() => upload.mutate()}>{upload.isPending ? "Importing…" : `Import ${valid.length} valid drafts`}</button></>}
       {upload.data && <div className="wow-notice" role="status">Imported {upload.data.orders.length} international drafts. <Link to={admin ? "/orders/international" : "/international/orders"}>Open International Orders</Link></div>}

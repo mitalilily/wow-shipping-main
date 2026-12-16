@@ -60,7 +60,7 @@ export function OtpVerificationStep({
       </div>
 
       <div className="mb-6">
-        <OtpInput onComplete={onOtpComplete} disabled={loading} length={6} />
+        <OtpInput key={identifier} onComplete={onOtpComplete} disabled={loading} length={6} />
       </div>
 
       {loading && (

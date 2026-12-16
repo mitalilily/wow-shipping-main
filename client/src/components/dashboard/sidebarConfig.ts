@@ -109,6 +109,8 @@ export const navGroups: NavGroup[] = [
         icon: Briefcase,
         requiresPermission: "tools.view",
         children: [
+          { label: "Track Shipments", href: "/tools/order-tracking", icon: Briefcase, requiresPermission: "tools.view" },
+          { label: "International Tracking", href: "/tools/international-tracking", icon: Briefcase, requiresPermission: "tools.view" },
           {
             label: "Rate Calculator",
             href: "/tools/rate-calculator",

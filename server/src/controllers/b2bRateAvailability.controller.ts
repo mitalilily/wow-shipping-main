@@ -20,7 +20,14 @@ export async function handleFetchB2bAvailableCouriers(req: Request, res: Respons
   } = req.body;
 
   // Resolve user's plan from their profile (admins can override via body.plan)
-  let plan = requestedPlan as string | undefined;
+  let plan = req.userRole !== "user" ? requestedPlan as string | undefined : undefined;
+  const sellerId = req.userRole !== "user" ? req.body.sellerId : undefined;
+  if (sellerId) {
+    if (!/^[a-f0-9-]{36}$/i.test(sellerId)) { res.status(400).json({error:"Select a valid seller"}); return; }
+    const seller = await db.query.users.findFirst({where:eq(users.id,sellerId)});
+    if (!seller?.isActive || seller.role !== "user" || seller.parentUserId) {res.status(400).json({error:"Select an active seller account"});return;}
+    plan = seller.plan || "basic";
+  }
   if (!plan) {
     const userId = (req as unknown as { userId: string }).userId;
     const user = await db.query.users.findFirst({

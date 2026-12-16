@@ -221,3 +221,16 @@ test("pickup changes invalidate the clearance approval", () => {
     ),
   );
 });
+
+test("ordinary invoice overrides may be omitted and derive from the order, while restricted goods remain checked",()=>{
+ const d=base();d.orderId="WOW-EXAMPLE";delete d.invoiceNumber;delete d.invoiceDate;delete d.invoiceType;
+ const saved=validateInternationalOrder(d);
+ assert.equal(saved.invoiceNumber,"WOW-EXAMPLE");assert.equal(saved.invoiceDate,d.orderDate);assert.equal(saved.invoiceType,"proforma");
+ d.containsBattery=true;assert.ok(requiredOrderDocuments(d).includes("msds"));
+});
+
+test("courier-free drafts cannot bypass live courier selection",()=>{
+ const d=base();d.carrier="unassigned";
+ assert.equal(validateInternationalOrder(d,false).carrier,"unassigned");
+ assert.throws(()=>validateInternationalOrder(d,true),/Select an assigned courier/);
+});

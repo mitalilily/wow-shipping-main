@@ -1,3 +1,4 @@
+import {useSearchParams,Link} from "react-router-dom";
 import { providerLogos } from "@/lib/providerLogos";
 import { ShipmentReview, ReviewValues } from "./ShipmentReview";
 import { useEffect, useState } from "react";
@@ -24,7 +25,8 @@ export default function InternationalManagementPage({
 }) {
   const qc = useQueryClient();
   const [orderReview, setOrderReview] = useState<string | null>(null);
-  const [seller, setSeller] = useState("");
+  const [params] = useSearchParams();
+  const [seller, setSeller] = useState(params.get("sellerId") || "");
   const [notice, setNotice] = useState("");
   const [carriers, setCarriers] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -92,7 +94,7 @@ export default function InternationalManagementPage({
   };
   return (
     <div className="wow-international">
-      <h1>International Shipping</h1>
+      <h1>International KYC & Documents</h1><nav className="wow-tabs"><Link to="/users-management?tab=pending_kyc">Domestic KYC</Link><Link to="/orders/international">Orders</Link><Link to="/international/bookings/create">Book shipment</Link><Link to="/international/tracking">Tracking</Link></nav>
       <p className="wow-description">
         Assign couriers, review seller compliance and maintain international
         rate cards.
@@ -126,6 +128,7 @@ export default function InternationalManagementPage({
           {sample.error && <p role="alert">{message(sample.error)}</p>}
         </div>
       )}
+      <section className="wow-section"><h2>Exporter KYC submissions</h2><p className="wow-description">Select a seller to review their uploaded identity, tax and authorisation documents below. Standard domestic KYC is in Seller Onboarding → KYC.</p><div className="wow-table-scroll"><table className="wow-table"><thead><tr><th>Seller</th><th>Status</th><th>Last updated</th><th>Review</th></tr></thead><tbody>{overview.data?.profiles.filter((p:any)=>p.section==='kyc').map((p:any)=><tr key={p.user_id}><td>{overview.data.sellers.find((s:any)=>s.id===p.user_id)?.seller_code||p.user_id}</td><td>{p.status}</td><td>{new Date(p.updated_at).toLocaleString()}</td><td><button type="button" className="wow-secondary" onClick={()=>setSeller(p.user_id)}>View KYC & documents</button></td></tr>)}</tbody></table>{!overview.data?.profiles.some((p:any)=>p.section==='kyc')&&<p>No exporter KYC submitted yet. Uploaded documents can still be viewed by selecting the seller.</p>}</div></section>
       <section className="wow-section">
         <label className="wow-field">
           <span>Seller</span>

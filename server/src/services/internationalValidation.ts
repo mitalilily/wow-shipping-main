@@ -1,4 +1,4 @@
-import { internationalExtras } from "./internationalCompliance.js";
+import { internationalExtras, complianceIssues } from "./internationalCompliance.js";
 import { AppError } from "../utils/AppError.js";
 import { validateShipmozoInternational } from "./shipmozoInternational.js";
 import { courierDeliveryTerms } from "./internationalBookingDefaults.js";
@@ -146,7 +146,7 @@ export function positiveNumber(
 export function validateInternationalOrder(value: any, complete = true) {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new AppError(400, "Invalid order");
-  if (!INTERNATIONAL_CARRIERS.includes(value.carrier))
+  if (!INTERNATIONAL_CARRIERS.includes(value.carrier) && !(value.carrier === "unassigned" && !complete))
     throw new AppError(400, "Select an assigned courier");
   // Drafts may be incomplete, but are bounded and never treated as booked shipments.
   if (JSON.stringify(value).length > 100000)
@@ -240,13 +240,19 @@ export function validateInternationalOrder(value: any, complete = true) {
   if (data.goodsType && !["Dox", "NDox"].includes(data.goodsType))
     throw new AppError(400, "Invalid goods type");
 
-  if (data.carrier === "shipmozo") {
+  {
     data.invoiceNumber ||= data.orderId || "";
     data.invoiceDate ||= data.orderDate || "";
     data.invoiceType ||= data.preferences.purpose === "Commercial" ? "commercial" : "proforma";
     data.products = data.products.map((p: any) => ({ ...p, description: p.description || p.name }));
   }
-  internationalExtras(value, data, complete);
+  internationalExtras(value, data, false);
+  data.invoiceDate ||= data.orderDate || "";
+  data.invoiceType ||= data.preferences.purpose === "Commercial" ? "commercial" : "proforma";
+  if (complete && data.complianceVersion === 2) {
+    const issues = complianceIssues(data);
+    if (issues.length) throw new AppError(400, issues.join(" • "));
+  }
   if (data.carrier === "shipmozo") {
     data.shipmozo = {};
     for (const field of ["stateId", "shipmentPurpose", "invoiceTerms", "incoterms", "exportType", "lutIssueDate", "documentValue", "ewaybill"]) {

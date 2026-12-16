@@ -1,3 +1,9 @@
+import { requireSuperadminAuth } from "../middleware/auth.js";
+import { db as workspaceDb } from "../config/db.js";
+import { users as workspaceUsers } from "../db/schema.js";
+import { eq as workspaceEq } from "drizzle-orm";
+import { internationalAudit as workspaceAudit } from "../services/international.js";
+import { AppError as WorkspaceError } from "../utils/AppError.js";
 import {
   adminGlobalPostcodesRouter,
   sellerGlobalPostcodesRouter,
@@ -138,6 +144,30 @@ if (demoEnabled()) {
   router.use("/demo", demoRouter);
   router.use("/demo/admin/international", demoInternationalAdminRouter);
 }
+// Admin actions reuse the seller's live booking, pricing and wallet handlers.
+// No impersonation token leaves the server; the authenticated admin stays actor.
+const internationalWorkspace = Router({ mergeParams: true });
+internationalWorkspace.use(requireSuperadminAuth, (req, res, next) => { void (async () => {
+ const id = req.params.sellerId;
+ if (!/^[a-f0-9-]{36}$/i.test(id)) throw new WorkspaceError(400,"Select a seller");
+ const seller = await workspaceDb.query.users.findFirst({where:workspaceEq(workspaceUsers.id,id)});
+ if (!seller?.isActive || seller.role !== "user" || seller.parentUserId) throw new WorkspaceError(404,"Active seller not found");
+ const path=req.path;
+ const read = req.method === "GET" && /^\/(international\/(orders(?:\/|$)|tracking$|(?:shipmozo|skynet|m5c)\/orders\/|documents(?:\/|$)|settings\/kyc$|order-defaults$|carriers$)|pickup-addresses(?:\/|$)|shipmozo\/(countries$|states\/)|global-postcodes(?:\/|$))/.test(path);
+ const write = ["POST","PUT","DELETE"].includes(req.method) && /^\/international\/(orders(?:\/|$)|calculator$|(?:shipmozo|skynet|m5c)\/orders\/)/.test(path);
+ if (!read&&!write) throw new WorkspaceError(403,"This action is outside the booking workspace");
+ res.locals.internationalAdminSeller=id;
+ if(req.method!=="GET") await workspaceAudit(req.actorId!,id,`admin-workspace-${req.method.toLowerCase()}`,path);
+ })().then(()=>next()).catch(next);
+});
+internationalWorkspace.use("/international/shipmozo",shipmozoInternationalRouter);
+internationalWorkspace.use("/international/skynet",skynetSellerRouter);
+internationalWorkspace.use("/international/m5c",m5cSellerRouter);
+internationalWorkspace.use("/international",internationalRouter);
+internationalWorkspace.use("/pickup-addresses",pickupAddressesRouter);
+internationalWorkspace.use("/shipmozo",shipmozoSellerRouter);
+internationalWorkspace.use("/global-postcodes",sellerGlobalPostcodesRouter);
+router.use("/admin/international/sellers/:sellerId/workspace",internationalWorkspace);
 router.use("/admin/international", adminInternationalRouter);
 router.use("/webhooks", webhooksRouter);
 router.use("/wallet", customerWalletRouter);

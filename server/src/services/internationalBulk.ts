@@ -11,12 +11,12 @@ export const INTERNATIONAL_BULK_LIMIT = 100;
 export async function previewInternationalBulk(userId: string, rows: unknown, courierId: string) {
   if (!Array.isArray(rows) || !rows.length || rows.length > INTERNATIONAL_BULK_LIMIT)
     throw new AppError(400, `Upload between 1 and ${INTERNATIONAL_BULK_LIMIT} orders`);
-  if (!/^[a-f0-9-]{36}$/i.test(courierId || "")) throw new AppError(400, "Select a courier service");
+  if (courierId && !/^[a-f0-9-]{36}$/i.test(courierId)) throw new AppError(400, "Select a courier service");
   const seller = await db.query.users.findFirst({ where: eq(users.id, userId) });
   const available = await sellerRateCardCouriers(userId, seller?.plan || "basic", []);
-  if (!available.some(c => c.id === courierId && c.shippingType === "international"))
+  if (courierId && !available.some(c => c.id === courierId && c.shippingType === "international"))
     throw new AppError(400, "Select an available international courier");
-  const selected = await db.query.couriers.findFirst({ where: eq(couriers.id, courierId) });
+  const selected = courierId ? await db.query.couriers.findFirst({ where: eq(couriers.id, courierId) }) : null;
   const [assigned, pickups] = await Promise.all([
     assignedInternationalCarriers(userId),
     db.select({ id: pickupAddresses.id }).from(pickupAddresses)
@@ -25,10 +25,10 @@ export async function previewInternationalBulk(userId: string, rows: unknown, co
   const seen = new Set<string>();
   return rows.map((source, index) => {
     try {
-      const input: any = { ...(source as any), carrier: selected!.serviceProvider };
-      if (input.courierSettings) input[selected!.serviceProvider] = input.courierSettings;
+      const input: any = { ...(source as any), carrier: selected?.serviceProvider || "unassigned" };
+      if (input.courierSettings && selected) input[selected.serviceProvider] = input.courierSettings;
       const data = validateInternationalOrder(input, false);
-      if (!assigned.includes(data.carrier)) throw new AppError(403, "Courier is not assigned to this seller");
+      if (data.carrier !== "unassigned" && !assigned.includes(data.carrier)) throw new AppError(403, "Courier is not assigned to this seller");
       if (!pickups.some(p => p.id === data.pickupAddressId)) throw new AppError(400, "Select your active pickup address");
       if (!data.orderId) throw new AppError(400, "Order reference is required for bulk import");
       if (seen.has(data.orderId)) throw new AppError(400, "Duplicate order reference in this file");

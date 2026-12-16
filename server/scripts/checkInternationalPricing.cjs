@@ -81,6 +81,7 @@ function load(filename) {
   if (cache.has(filename)) return cache.get(filename).exports;
   const name = path.relative(root, filename).replaceAll("\\", "/");
   if (name === "config/db.ts") return { db: driver };
+  if (name === "services/mailer.ts") return { sendOtpEmail: async () => true };
   if (name === "services/configuredProviders.ts")
     return { configuredProviderAccounts: async () =>
       (await driver.select().from(load(root + "/db/schema.ts").serviceProviders)).map(a => ({ ...a, saved: true })) };
@@ -205,6 +206,7 @@ function load(filename) {
       )
     ).apply();
     process.env.STORE_CREDENTIALS_KEY = "disposable-international-price-check";
+    process.env.JWT_SECRET = "disposable-auth-workflow-test";
     process.env.LIVE_COURIER_BOOKING_ENABLED = "true";
     const intl = load(root + "/services/international.ts");
     await intl.ensureInternationalSchema(driver);
@@ -298,6 +300,21 @@ function load(filename) {
         metaData: { customerCode: "QA", serviceCode: "QA" },
       },
     ]);
+    // Full OTP service round trip, including new-account and replay protection.
+    // Email delivery is mocked; no message or real account is created.
+    const authService=load(root+"/services/auth.ts");
+    const otpEmail="new-otp-workflow@example.invalid";
+    assert.equal((await authService.sendOtp(otpEmail)).isNewUser,true);
+    const firstOtp=(await driver.select().from(schema.otps).where(eq(schema.otps.identifier,otpEmail)))[0];
+    await authService.sendOtp(otpEmail);
+    const resentOtp=(await driver.select().from(schema.otps).where(eq(schema.otps.identifier,otpEmail)))[0];
+    assert.equal(firstOtp.code,resentOtp.code,"resends must not invalidate delayed mail");
+    await assert.rejects(()=>authService.verifyOtp(otpEmail,"000000"),/Invalid OTP/);
+    const verified=await authService.verifyOtp(otpEmail,resentOtp.code);
+    assert.equal(verified.user.email,otpEmail);assert.equal(verified.user.isVerified,true);assert.ok(verified.accessToken);assert.ok(verified.refreshToken);
+    await assert.rejects(()=>authService.verifyOtp(otpEmail,resentOtp.code),/No OTP found|already been used/);
+    const restored=await authService.rotateRefreshToken(verified.refreshToken);
+    assert.ok(restored.accessToken);
     const sellerCatalogue = await load(root + "/services/sellerRateCard.ts")
       .sellerRateCardCouriers(ids.seller, "basic", []);
     assert.equal(sellerCatalogue.length, 1);
@@ -313,6 +330,9 @@ function load(filename) {
     assert.match(preview[1].error, /Duplicate/);
     assert.match((await bulk.previewInternationalBulk(ids.other, [bulkData], courierId))[0].error, /pickup/);
     await assert.rejects(() => bulk.previewInternationalBulk(ids.seller, Array(101).fill(bulkData), courierId), /100/);
+    const unassignedPreview=await bulk.previewInternationalBulk(ids.seller,[bulkData],"");
+    assert.equal(unassignedPreview[0].data.carrier,"unassigned");
+    assert.equal(unassignedPreview[0].error,null);
     const batch = randomUUID();
     const imported = await bulk.importInternationalBulk(ids.seller, ids.seller, batch, [bulkData], courierId);
     assert.equal(imported.orders.length, 1);
@@ -666,7 +686,7 @@ function load(filename) {
       1,
     );
     console.log(
-      "PASS: explicit pricing, cost privacy, seller isolation, quote changes, concurrent booking, wallet charge, uncertain outcomes, insufficient funds, live gate, and global postcode search. Carrier purchases were mocked.",
+      "PASS: OTP signup/verification/resend/replay/session, explicit pricing, cost privacy, seller isolation, quote changes, concurrent booking, wallet charge, uncertain outcomes, insufficient funds, live gate, and global postcode search. Carrier purchases were mocked.",
     );
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

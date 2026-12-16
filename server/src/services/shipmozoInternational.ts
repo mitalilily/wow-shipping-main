@@ -1,7 +1,7 @@
 import { AppError } from "../utils/AppError.js";
 import { shipmozoArray, type ShipmozoClient } from "./shipmozo.js";
 
-export async function shipmozoDestination(client: ShipmozoClient, data: any) {
+export async function shipmozoDestination(client: ShipmozoClient, data: any, requireState = true) {
   const countries = shipmozoArray(await client.call("countries"));
   const country = countries.find((c) =>
     [c.country_code, c.iso_code].some(
@@ -18,14 +18,14 @@ export async function shipmozoDestination(client: ShipmozoClient, data: any) {
     await client.call("states", { country_id: country.id }),
   );
   const state = states.find(
-    (s) => String(s.id) === String(data.shipmozo?.stateId),
+    (s) => String(s.id) === String(data.shipmozo?.stateId) || [s.name,s.code,s.state_code].some(v=>v && String(v).toLowerCase()===String(data.state).toLowerCase()),
   );
-  if (!state)
+  if (!state && requireState)
     throw new AppError(
       400,
       "Select the destination state from the courier list",
     );
-  return { countryId: country.id, stateId: state.id };
+  return { countryId: country.id, stateId: state?.id };
 }
 export function validateShipmozoInternational(data: any, complete: boolean) {
   const settings = data.shipmozo || {};

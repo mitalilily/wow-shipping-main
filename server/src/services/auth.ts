@@ -241,12 +241,16 @@ export async function sendOtp(
   // message the password flow gives.
   if (existingUser) await assertAccountActive(existingUser);
 
-  const code = String(crypto.randomInt(100000, 999999));
+  // Resends retain the still-valid code, so delayed emails do not invalidate
+  // the code the seller just received. Failed/expired challenges get a new code.
+  const previous = await db.query.otps.findFirst({ where: eq(otps.identifier, normalizedEmail) });
+  const code = previous && previous.expiresAt > new Date() && previous.attempts < OTP_MAX_ATTEMPTS
+    ? previous.code : String(crypto.randomInt(100000, 999999));
   const expiresAt = new Date(Date.now() + OTP_EXPIRES_MINUTES * 60 * 1000);
 
   // At most one active OTP per identifier: delete then insert.
   await db.delete(otps).where(eq(otps.identifier, normalizedEmail));
-  await db.insert(otps).values({ identifier: normalizedEmail, code, expiresAt, attempts: 0 });
+  await db.insert(otps).values({ identifier: normalizedEmail, code, expiresAt, attempts: previous?.code === code ? previous.attempts : 0 });
 
   const delivered = await sendOtpEmail(normalizedEmail, code);
   if (!delivered) {
@@ -300,7 +304,8 @@ export async function verifyOtp(
   }
 
   // Valid OTP — consume it
-  await db.delete(otps).where(eq(otps.id, otp.id));
+  const consumed = await db.delete(otps).where(eq(otps.id, otp.id)).returning({id:otps.id});
+  if (!consumed.length) throw new AuthError(400,"This code has already been used. Request a fresh code.");
 
   let user = await findUserByEmail(normalizedEmail);
   let isNewUser = false;

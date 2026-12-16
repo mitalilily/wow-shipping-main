@@ -619,11 +619,13 @@ internationalRouter.get(
   }),
 );
 async function saveOrder(req: any, res: any) {
+  if (!req.body.data || typeof req.body.data !== "object" || Array.isArray(req.body.data)) throw new AppError(400,"Invalid shipment data");
+  const id = req.params.id ? uuid(req.params.id) : randomUUID();
   const data = validateInternationalOrder(
-    req.body.data,
+    { ...req.body.data, orderId: req.body.data.orderId || `WOW-${id.toUpperCase()}` },
     req.body.submit === true,
   );
-  if (!(await assignedInternationalCarriers(req.userId)).includes(data.carrier))
+  if (data.carrier !== "unassigned" && !(await assignedInternationalCarriers(req.userId)).includes(data.carrier))
     throw new AppError(403, "This courier is not assigned to your account");
   if (res.locals.isDemo && !req.params.id) {
     const [count] = await rows(
@@ -644,7 +646,6 @@ async function saveOrder(req: any, res: any) {
   }
   // Saving and comparing quotes do not purchase a shipment. Account KYC and
   // required evidence are enforced again by each live booking handler.
-  const id = req.params.id ? uuid(req.params.id) : randomUUID();
   const status = req.body.submit === true ? "ready" : "draft";
   const encrypted = sealInternational(
     JSON.stringify(data),
@@ -674,6 +675,12 @@ internationalRouter.post("/calculator", asyncHandler(async (req, res) => {
   res.json(await calculateInternationalRates(req.userId!, req.body));
 }));
 internationalRouter.put("/orders/:id", asyncHandler(saveOrder));
+internationalRouter.delete("/orders/:id", asyncHandler(async (req,res)=>{
+ const deleted=await rows(sql`DELETE FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid AND awb IS NULL AND status IN ('draft','ready','cancelled') RETURNING id`);
+ if(!deleted.length)throw new AppError(409,"Only unbooked drafts or cancelled drafts can be deleted. Booked shipment history is retained.");
+ await internationalAudit(req.actorId!,req.userId!,"delete-unbooked-order",req.params.id);
+ res.json({success:true});
+}));
 internationalRouter.post(
   "/orders/:id/cancel",
   asyncHandler(async (req, res) => {
@@ -1001,6 +1008,13 @@ export function createInternationalAdminRouter(demo = false) {
         throw new AppError(400, "Select an active seller account");
       return seller.id;
     };
+    adminInternationalRouter.get("/tracking/resolve",asyncHandler(async(req,res)=>{
+      const awb=String(req.query.awb||"").trim();
+      if(!/^[\w-]{4,100}$/.test(awb))throw new AppError(400,"Enter a valid AWB");
+      const [order]=await rows(sql`SELECT user_id,awb FROM wowshipping_international_orders WHERE awb=${awb} LIMIT 1`);
+      if(!order)throw new AppError(404,"No international shipment found for this AWB");
+      res.json({sellerId:order.user_id,awb:order.awb});
+    }));
     adminInternationalRouter.post("/calculator", asyncHandler(async (req, res) => {
       res.json(await calculateInternationalRates(await calculatorSeller(req.body.sellerId), req.body));
     }));
@@ -1128,13 +1142,13 @@ export function createInternationalAdminRouter(demo = false) {
         sql`SELECT id,name,email,seller_code FROM users WHERE role='user' AND parent_user_id IS NULL AND (${scope}::uuid IS NULL OR id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
       );
       const orders = await rows(
-        sql`SELECT id,user_id,reference,carrier,courier_name,courier_logo,status,awb,created_at FROM wowshipping_international_orders WHERE (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
+        sql`SELECT * FROM wowshipping_international_orders WHERE (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
       );
       const profiles = await rows(
         sql`SELECT user_id,section,status,review_note,revision,updated_at FROM wowshipping_international_profiles WHERE section IN ('kyc','bank') AND (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY updated_at DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
-      res.json({ sellers, orders, profiles });
+      res.json({ sellers, orders: orders.map(o => ({...serializeOrder(o),user_id:o.user_id,courier_name:o.courier_name})), profiles });
     }),
   );
   adminInternationalRouter.get(
@@ -1216,6 +1230,7 @@ export function createInternationalAdminRouter(demo = false) {
       res.setHeader("Cache-Control", "no-store");
       res.json({
         ...data,
+        userId: order.user_id,
         pricing: demo
           ? null
           : await internationalOrderPricing(order.id, order.carrier),
