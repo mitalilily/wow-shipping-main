@@ -31,7 +31,7 @@ export function BookingErrorSummary({
       if (issue.label === "International KYC")
         document
           .querySelector<HTMLAnchorElement>(
-            'a[href="/settings/international/kyc"]',
+            'a[href^="/international?sellerId="]',
           )
           ?.focus();
       return;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   useQuery,
   useQueryClient,
@@ -76,7 +76,7 @@ export default function InternationalBookingPage() {
         Booking for{" "}
         {data.data.sellers.find((s: any) => s.id === owner)?.seller_code}. The
         seller’s plan prices, wallet and exporter profile apply. Your admin
-        action is recorded.
+        action is recorded. <Link to={`/international?sellerId=${owner}`}>View this seller’s KYC & documents</Link>
       </div>
       <QueryClientProvider client={cache}>
         <InternationalOrderPage key={owner + String(id)} />
