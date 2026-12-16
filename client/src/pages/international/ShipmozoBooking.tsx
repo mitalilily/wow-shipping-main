@@ -24,6 +24,15 @@ export function ShipmozoBooking({
     [courierId, setCourierId] = useState(""),
     [confirmed, setConfirmed] = useState(false),
     [result, setResult] = useState<any>();
+  const quotedOffer = quote?.offers.find((offer: any) => String(offer.id) === courierId);
+  const formSnapshot = JSON.stringify(form);
+  const staleQuote = quote && quote.formSnapshot !== formSnapshot;
+  const shortfall =
+    typeof quote?.walletBalance === "number" && quotedOffer
+      ? quotedOffer.total - quote.walletBalance
+      : 0;
+  const formatINR = (amount: number) =>
+    new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
   const values = form.shipmozo || {};
   const change = (key: string, value: string) => {
     setForm({ ...form, shipmozo: { ...values, [key]: value } });
@@ -61,30 +70,33 @@ export function ShipmozoBooking({
         return (await api.get(`/international/shipmozo/orders/${id}/tracking`))
           .data;
       if (kind === "quote") await api.put(`/international/orders/${id}`, { data: form, submit: false });
-      return (
+      if (kind === "book" && staleQuote)
+        throw new Error("Shipment details changed. Load a fresh quote before booking.");
+      const response = (
         await api.post(
           `/international/shipmozo/orders/${id}/${kind}`,
           kind === "book"
             ? {
                 quoteId: quote?.quoteId,
                 courierId,
-                acceptedTotal: quote?.offers.find(
-                  (offer: any) => offer.id === courierId,
-                )?.total,
+                acceptedTotal: quotedOffer?.total,
                 expectedData: form,
                 confirmLive: confirmed,
               }
             : {},
         )
       ).data;
+      return kind === "quote" ? { ...response, formSnapshot } : response;
     },
     onError: (error) => onError?.(error),
     onSuccess: (data, kind) => {
       if (kind === "quote") {
         setQuote(data);
-        setCourierId(data.offers?.some((o:any)=>String(o.id)===String(form.requestedCourierId)) ? form.requestedCourierId : "");
+        setCourierId(data.offers?.some((o:any)=>String(o.id)===String(form.requestedCourierId)) ? String(form.requestedCourierId) : "");
         setConfirmed(false);
-      } else setResult(data);
+        return;
+      }
+      setResult(data);
       qc.invalidateQueries({ queryKey: ["international-order", id] });
       qc.invalidateQueries({ queryKey: ["international-orders"] });
     },
@@ -174,7 +186,8 @@ export function ShipmozoBooking({
           >
             Load live courier offers
           </button>
-          {quote && (
+          {staleQuote && <Notice>Shipment details changed. Load a fresh quote before booking.</Notice>}
+          {quote && !staleQuote && (
             <>
               <Field label="Courier service">
                 <select
@@ -196,6 +209,12 @@ export function ShipmozoBooking({
                 {quote.billing}. Offers expire at{" "}
                 {new Date(quote.expiresAt).toLocaleTimeString()}.
               </Notice>
+              {shortfall > 0.004 && (
+                <Notice error>
+                  Shipping costs {formatINR(quotedOffer.total)}. The wallet has {formatINR(quote.walletBalance)}.
+                  Add {formatINR(shortfall)} and reload courier offers.
+                </Notice>
+              )}
               <label className="flex gap-2 text-sm">
                 <input
                   type="checkbox"

@@ -3,6 +3,9 @@ let sellerId = "";
 export function setWorkspaceSeller(id: string) {
   sellerId = id;
 }
+export function getWorkspaceSeller() {
+  return sellerId;
+}
 function url(path: string) {
   path = path.replace("/international/bookings", "/international/orders");
   if (path.startsWith("/global-postcodes")) return { client: adminApi, path };

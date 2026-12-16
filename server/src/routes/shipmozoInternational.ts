@@ -12,7 +12,7 @@ import { Router } from "express";
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../config/db.js";
-import { users, pickupAddresses, platformSettings } from "../db/schema.js";
+import { users, pickupAddresses, platformSettings, wallets } from "../db/schema.js";
 import { requireAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { AppError } from "../utils/AppError.js";
@@ -168,7 +168,14 @@ shipmozoInternationalRouter.post(
         target: platformSettings.key,
         set: { value, updatedAt: new Date() },
       });
+    const wallet = req.actorId === req.userId || res.locals.internationalAdminSeller
+      ? await db.query.wallets.findFirst({
+          columns: { balance: true, currency: true },
+          where: eq(wallets.userId, req.userId!),
+        })
+      : undefined;
     res.json({
+      walletBalance: wallet?.currency === "INR" ? Number(wallet.balance) : null,
       quoteId: quote.id,
       expiresAt: new Date(quote.expires).toISOString(),
       offers: pricedOffers.map((r) => sellerShipmozoOffer(r, r.wowPrice)),

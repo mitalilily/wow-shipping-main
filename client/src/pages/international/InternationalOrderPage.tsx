@@ -94,6 +94,14 @@ export function InternationalOrderPage() {
   const [issues, setIssues] = useState<BookingIssue[]>([]);
   const reportError = (error: any) => setIssues(String(errorMessage(error)).split(" • ").map(message => {
     const lower = message.toLowerCase();
+    if (lower.startsWith("attach required shipment documents")) {
+      const label = lower.includes("food certificate")
+        ? "Upload Food certificate"
+        : "Shipment documents & declaration";
+      return { label, message };
+    }
+    if (/wallet balance|fresh quote|current form/.test(lower))
+      return { label: "International courier booking", message };
     const label = /kyc|exporter/.test(lower) ? "International KYC" : /state/.test(lower) ? "State" : /product|hsn|manufacture|origin country|unit of measurement/.test(lower) ? "Product Details" : /invoice|igst|export type|lut|bond/.test(lower) ? "Customs invoice & delivery terms" : /filing/.test(lower) ? "Customs filing" : /invoice terms/.test(lower) ? "Invoice terms" : /export type/.test(lower) ? "Export type" : /document.*value/.test(lower) ? "Document declaration value" : /delivery terms|ddu|ddp/.test(lower) ? "Delivery terms" : "Shipment documents & declaration";
     return { label, message };
   }));

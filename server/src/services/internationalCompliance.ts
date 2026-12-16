@@ -18,6 +18,21 @@ export const COMPLIANCE_DOCUMENT_KINDS = [
   "prescription",
   "otherPermit",
 ];
+export const SHIPMENT_DOCUMENT_LABELS: Readonly<Record<string, string>> = {
+  invoice: "Invoice / pro-forma",
+  packingList: "Packing list",
+  giftDeclaration: "Gift declaration",
+  sampleDeclaration: "Free sample declaration",
+  lut: "LUT",
+  bond: "Bond",
+  certificateOfOrigin: "Certificate of origin",
+  exportLicence: "Export licence",
+  msds: "MSDS / safety sheet",
+  batteryDeclaration: "Battery declaration",
+  foodCertificate: "Food certificate",
+  prescription: "Prescription / medical documentation",
+  otherPermit: "Other permit",
+};
 const textFields = [
   "recipientType",
   "dutyPayerReference",

@@ -21,6 +21,7 @@ import {
 } from "../services/internationalPricing.js";
 import {
   COMPLIANCE_DOCUMENT_KINDS,
+  SHIPMENT_DOCUMENT_LABELS,
   validateKycSubmission,
 } from "../services/internationalCompliance.js";
 import {
@@ -52,6 +53,7 @@ import { m5cConfigured } from "../services/m5cAccounts.js";
 import { Router } from "express";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { users, pickupAddresses } from "../db/schema.js";
@@ -369,6 +371,8 @@ internationalRouter.post(
   asyncHandler(async (req, res) => {
     if (!req.file || !documentKinds.includes(req.body.kind))
       throw new AppError(400, "Select a document type and file");
+    if (res.locals.internationalAdminSeller && !Object.hasOwn(SHIPMENT_DOCUMENT_LABELS, req.body.kind))
+      throw new AppError(403, "Manage exporter KYC from the seller’s KYC page");
     validateInternationalFile(req.file.buffer, req.file.mimetype);
     const id = randomUUID();
     const name = req.file.originalname
@@ -654,9 +658,25 @@ async function saveOrder(req: any, res: any) {
   );
   let saved;
   if (req.params.id)
-    saved = await rows(
-      sql`UPDATE wowshipping_international_orders SET carrier=${data.carrier},status=${status},encrypted_data=${encrypted},updated_at=now() WHERE id=${id}::uuid AND user_id=${req.userId}::uuid AND status IN ('draft','ready') RETURNING *`,
-    );
+    saved = await db.transaction(async (tx) => {
+      const current = (await tx.execute(
+        sql`SELECT * FROM wowshipping_international_orders
+            WHERE id=${id}::uuid AND user_id=${req.userId}::uuid AND status IN ('draft','ready')
+            FOR UPDATE`,
+      )).rows[0];
+      if (!current) return [];
+      // An unchanged save should keep the existing quote usable.
+      const unchanged = isDeepStrictEqual(
+        JSON.parse(openInternational(String(current.encrypted_data), `${req.userId}:order:${id}`)),
+        data,
+      );
+      if (unchanged && current.status === status) return [current];
+      return (await tx.execute(
+        sql`UPDATE wowshipping_international_orders SET carrier=${data.carrier},status=${status},
+            encrypted_data=${unchanged ? current.encrypted_data : encrypted},updated_at=now()
+            WHERE id=${id}::uuid RETURNING *`,
+      )).rows;
+    });
   else
     saved = await rows(
       sql`INSERT INTO wowshipping_international_orders(id,user_id,reference,carrier,status,encrypted_data) VALUES(${id}::uuid,${req.userId}::uuid,${`WOWI-${id.toUpperCase()}`},${data.carrier},${status},${encrypted}) RETURNING *`,

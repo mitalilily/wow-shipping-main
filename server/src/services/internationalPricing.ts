@@ -370,6 +370,11 @@ export async function reserveInternationalCharge(
       400,
       "An INR shipping wallet is required. Contact support.",
     );
+  const shippingTotal = input.price.sellingTotalMinor / 100;
+  if (Number(wallet.balance) < shippingTotal) {
+    const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+    throw new AppError(400, `Insufficient wallet balance for the ${inr.format(shippingTotal)} shipping charge.`);
+  }
   // This is committed together with the existing single-submission booking journal.
   // A timeout keeps the debit pending for reconciliation, never an automatic retry/refund.
   await tx.execute(sql`INSERT INTO wowshipping_international_charges

@@ -102,6 +102,14 @@ export function InternationalOrderPage() {
         .split(" • ")
         .map((message) => {
           const lower = message.toLowerCase();
+          if (lower.startsWith("attach required shipment documents")) {
+            const label = lower.includes("food certificate")
+              ? "Upload Food certificate"
+              : "Shipment documents & declaration";
+            return { label, message };
+          }
+          if (/wallet balance|fresh quote|current form/.test(lower))
+            return { label: "International courier booking", message };
           const label = /kyc|exporter/.test(lower)
             ? "International KYC"
             : /state/.test(lower)

@@ -155,7 +155,8 @@ internationalWorkspace.use(requireSuperadminAuth, (req, res, next) => { void (as
  const path=req.path;
  const read = req.method === "GET" && /^\/(international\/(orders(?:\/|$)|tracking$|(?:shipmozo|skynet|m5c)\/orders\/|documents(?:\/|$)|settings\/kyc$|order-defaults$|carriers$)|pickup-addresses(?:\/|$)|shipmozo\/(countries$|states\/)|global-postcodes(?:\/|$))/.test(path);
  const write = ["POST","PUT","DELETE"].includes(req.method) && /^\/international\/(orders(?:\/|$)|calculator$|(?:shipmozo|skynet|m5c)\/orders\/)/.test(path);
- if (!read&&!write) throw new WorkspaceError(403,"This action is outside the booking workspace");
+ const shipmentUpload = req.method === "POST" && path === "/international/documents";
+ if (!read&&!write&&!shipmentUpload) throw new WorkspaceError(403,"This action is outside the booking workspace");
  res.locals.internationalAdminSeller=id;
  if(req.method!=="GET") await workspaceAudit(req.actorId!,id,`admin-workspace-${req.method.toLowerCase()}`,path);
  })().then(()=>next()).catch(next);

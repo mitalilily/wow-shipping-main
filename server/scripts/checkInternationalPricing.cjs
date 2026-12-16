@@ -449,7 +449,7 @@ function load(filename) {
       const q = await quote(carrier, row);
       assert.equal((q.offers || q.rates).length, 1);
       assert.equal(q.total ?? (q.offers || q.rates)[0].total, 1130);
-      assert.ok(!JSON.stringify(q).includes("1000"));
+      assert.ok(!JSON.stringify(q.offers || q.rates).includes("1000"));
       assert.ok(!JSON.stringify(q).includes("wowPrice"));
       if (carrier === "skynet") {
         const tool = await call("/skynet/rates", {
@@ -570,7 +570,9 @@ function load(filename) {
       .where(eq(schema.wallets.userId, ids.seller));
     const unfunded = await order("shipmozo");
     const ufq = await quote("shipmozo", unfunded);
-    await book("shipmozo", unfunded, ufq, 1170, 400);
+    assert.equal(ufq.walletBalance, 0);
+    const insufficient = await book("shipmozo", unfunded, ufq, 1170, 400);
+    assert.match(insufficient.error, /Insufficient wallet balance/);
     assert.equal(purchases, 3);
     assert.equal(
       (

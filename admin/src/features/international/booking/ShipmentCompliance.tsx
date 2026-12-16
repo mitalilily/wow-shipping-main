@@ -1,7 +1,8 @@
 // Shared booking flow mirrored from seller panel; keep API contracts aligned.
-import { useQuery } from "@tanstack/react-query";
-import { api } from "./api";
-import { Field, Section, Notice, countries } from "./common";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, getWorkspaceSeller } from "./api";
+import { Field, Section, Notice, countries, errorMessage } from "./common";
 const documentLabels: Record<string, string> = {
   invoice: "Invoice / pro-forma",
   packingList: "Packing list",
@@ -159,11 +160,6 @@ export function ShipmentCompliance({
   setForm: (f: any) => void;
   readOnly: boolean;
 }) {
-  const docs = useQuery({
-    queryKey: ["international-documents"],
-    queryFn: async () =>
-      (await api.get("/international/documents")).data.documents,
-  });
   const set = (key: string, value: any) =>
     setForm((f: any) => ({ ...f, [key]: value }));
   const input = (key: string, label: string, type = "text") => (
@@ -402,75 +398,151 @@ export function ShipmentCompliance({
           </Notice>
         </Section>
       </details>
-      <Section
-        title="Shipment documents & declaration"
-        description="Select the exact documents for this shipment. Upload or replace PDFs, JPGs and PNGs in International Documents."
-      >
-        <a
-          className="wow-text-button"
-          href="/international"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Manage international documents
-        </a>
-        {docs.error && (
-          <Notice error>
-            Unable to load documents. Retry before submitting.
-          </Notice>
-        )}
-        <div className="wow-field-grid">
-          {(docs.data || [])
-            .filter((d: any) => documentLabels[d.kind])
-            .map((d: any) => (
-              <label key={d.id} className="wow-check">
-                <input
-                  type="checkbox"
-                  checked={(form.documentIds || []).includes(d.id)}
-                  onChange={(e) =>
-                    set(
-                      "documentIds",
-                      e.target.checked
-                        ? [...(form.documentIds || []), d.id]
-                        : (form.documentIds || []).filter(
-                            (id: string) => id !== d.id,
-                          ),
-                    )
-                  }
-                />
-                {documentLabels[d.kind]} · {d.name}
-              </label>
-            ))}
-        </div>
-        <p className="wow-description">
-          {form.carrier === "shipmozo"
-            ? "Your saved exporter profile is reused. Attach an invoice or other supporting documents when needed; special goods still require the applicable permits."
-            : "Goods: invoice and packing list. Gifts/samples: the corresponding declaration. LUT/bond exports: valid evidence. Special goods: applicable permits and safety documents. Saved courier authorisation is reused."}
-        </p>
-        <label className="wow-check">
-          <input
-            type="checkbox"
-            checked={!!form.customsDeclaration}
-            onChange={(e) => set("customsDeclaration", e.target.checked)}
-          />
-          I declare the contents, quantities, origin, values and documents
-          accurately and confirm that no prohibited goods are included.
-        </label>
-        <label className="wow-check">
-          <input
-            type="checkbox"
-            checked={!!form.exporterConfirmed}
-            onChange={(e) => set("exporterConfirmed", e.target.checked)}
-          />
-          The exporter’s legal identity and address match the approved KYC and
-          shipment documents.
-        </label>
-        <Notice>
-          Required information and documents are checked automatically before
-          booking. AWB creation does not mean customs clearance.
-        </Notice>
-      </Section>
+      <ShipmentDocuments form={form} setForm={setForm} />
     </fieldset>
+  );
+}
+
+
+type ShipmentDocument = { id: string; kind: string; name: string };
+
+function ShipmentDocuments({ form, setForm }: {
+  form: any;
+  setForm: (update: (current: any) => any) => void;
+}) {
+  const queryClient = useQueryClient();
+  const queryKey = ["international-documents", getWorkspaceSeller()];
+  const docs = useQuery<ShipmentDocument[]>({
+    queryKey,
+    queryFn: async () => (await api.get("/international/documents")).data.documents,
+  });
+  const selected = new Set<string>(form.documentIds || []);
+  const required = new Set<string>();
+  if (form.shipmentType === "goods") {
+    if (!["shipmozo", "unassigned"].includes(form.carrier)) {
+      required.add("invoice");
+      required.add("packingList");
+      if (form.preferences?.purpose === "Gift") required.add("giftDeclaration");
+      if (form.preferences?.purpose === "Sample") required.add("sampleDeclaration");
+    }
+    if (form.preferences?.igst === "B") required.add("lut");
+  }
+  if (form.containsBattery) {
+    required.add("batteryDeclaration");
+    required.add("msds");
+  }
+  if (form.containsLiquid) required.add("msds");
+  if (form.containsFood) required.add("foodCertificate");
+  if (form.containsMedicine) required.add("prescription");
+  if (form.restrictedGoods) required.add("exportLicence");
+
+  function attach(id: string, checked: boolean) {
+    setForm(current => {
+      const ids = new Set<string>(current.documentIds || []);
+      if (checked) ids.add(id);
+      else ids.delete(id);
+      return { ...current, documentIds: [...ids] };
+    });
+  }
+
+  const upload = useMutation({
+    mutationFn: async ({ kind, file }: { kind: string; file: File }): Promise<ShipmentDocument> => {
+      if (file.size > 3 * 1024 * 1024) throw new Error("Choose a PDF, JPG or PNG up to 3 MB.");
+      const body = new FormData();
+      body.append("kind", kind);
+      body.append("document", file);
+      return (await api.post("/international/documents", body, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })).data;
+    },
+    onSuccess: (doc) => {
+      queryClient.setQueryData<ShipmentDocument[]>(queryKey, (current = []) =>
+        [...current.filter(item => item.id !== doc.id), doc],
+      );
+      attach(doc.id, true);
+      void queryClient.invalidateQueries({ queryKey });
+    },
+  });
+  const uploadField = (kind: string, label: string) => (
+    <Field label={label}>
+      <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={upload.isPending}
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (file) upload.mutate({ kind, file });
+        }}
+      />
+    </Field>
+  );
+  const [otherKind, setOtherKind] = useState("");
+  const otherTypes = Object.keys(documentLabels).filter(kind =>
+    kind !== "authorisation" && !required.has(kind) && !(kind === "bond" && required.has("lut")),
+  );
+  function existingFile(doc: ShipmentDocument, label: string) {
+    return (
+      <label key={doc.id} className="wow-check">
+        <input type="checkbox" checked={selected.has(doc.id)} onChange={e => attach(doc.id, e.target.checked)} />
+        {label}
+      </label>
+    );
+  }
+  return (
+    <Section title="Shipment documents & declaration"
+      description="Upload a PDF, JPG or PNG up to 3 MB, or select a file already on the account.">
+      {docs.error && <Notice error>Could not load saved documents. <button type="button" className="wow-text-button" onClick={() => docs.refetch()}>Retry</button></Notice>}
+      <div role="status">
+        {upload.isPending ? "Uploading document…" : upload.isSuccess ? upload.data.name + " attached to the shipment." : ""}
+      </div>
+      {upload.error && <Notice error>{errorMessage(upload.error)}</Notice>}
+      {required.size > 0 && (
+        <div className="wow-field-grid">
+          {[...required].map(kind => {
+            const eligible = (docs.data || []).filter(doc => doc.kind === kind || (kind === "lut" && doc.kind === "bond"));
+            const attached = eligible.some(doc => selected.has(doc.id));
+            const reused = kind === "lut" && eligible.length > 0;
+            const label = kind === "lut" ? "LUT / bond" : documentLabels[kind];
+            return (
+              <div className="wow-product" key={kind}>
+                <h3>{label}</h3>
+                <p className="wow-description">{attached ? "Attached" : reused ? "Saved exporter evidence available" : "Required for booking"}</p>
+                {eligible.map(doc => existingFile(doc, doc.name))}
+                {uploadField(kind, "Upload " + (kind === "lut" ? "LUT" : label))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <details className="wow-details">
+        <summary>Other shipment documents</summary>
+        {(docs.data || [])
+          .filter(doc => documentLabels[doc.kind] && !required.has(doc.kind) && !(doc.kind === "bond" && required.has("lut")))
+          .map(doc => existingFile(doc, documentLabels[doc.kind] + " · " + doc.name))}
+        <div className="wow-field-grid">
+          <Field label="Document type" optional>
+            <select value={otherTypes.includes(otherKind) ? otherKind : ""} onChange={e => setOtherKind(e.target.value)}>
+              <option value="">Choose a type</option>
+              {otherTypes.map(kind => <option key={kind} value={kind}>{documentLabels[kind]}</option>)}
+            </select>
+          </Field>
+          {otherTypes.includes(otherKind) && uploadField(otherKind, "Upload " + documentLabels[otherKind])}
+        </div>
+      </details>
+      <p className="wow-description">Saved courier authorisation and valid LUT or bond evidence are reused automatically.</p>
+      <label className="wow-check">
+        <input type="checkbox" checked={!!form.customsDeclaration} onChange={e => {
+          const checked = e.target.checked;
+          setForm(current => ({ ...current, customsDeclaration: checked }));
+        }} />
+        I declare the contents, quantities, origin, values and documents accurately and confirm that no prohibited goods are included.
+      </label>
+      <label className="wow-check">
+        <input type="checkbox" checked={!!form.exporterConfirmed} onChange={e => {
+          const checked = e.target.checked;
+          setForm(current => ({ ...current, exporterConfirmed: checked }));
+        }} />
+        The exporter’s legal identity and address match the approved KYC and shipment documents.
+      </label>
+    </Section>
   );
 }
 

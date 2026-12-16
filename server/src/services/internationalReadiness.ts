@@ -5,6 +5,7 @@ import { pickupAddresses } from "../db/schema.js";
 import { rows, openInternational } from "./international.js";
 import {
   requiredOrderDocuments,
+  SHIPMENT_DOCUMENT_LABELS,
   validateKycSubmission,
 } from "./internationalCompliance.js";
 import { AppError } from "../utils/AppError.js";
@@ -82,7 +83,7 @@ export async function internationalReadiness(user: string, data: any) {
   if (missing.length)
     throw new AppError(
       400,
-      `Attach required shipment documents: ${missing.join(", ")}`,
+      `Attach required shipment documents: ${missing.map(kind => SHIPMENT_DOCUMENT_LABELS[kind] || "Courier authorisation").join(", ")}`,
     );
   return { profile, kyc, documents: selected, pickup };
 }
