@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, Moon, Sun } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Check, Copy, Moon, Sun } from "lucide-react";
 import "./ApiDocsPage.css";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -24,6 +25,7 @@ type Operation = NavItem & {
 };
 
 const BASE_URL = new URL(import.meta.env.VITE_API_URL?.trim() || "/api", window.location.origin).href.replace(/\/+$/, "");
+const SpecContext = createContext<Record<string, any>>({});
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -36,7 +38,12 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: "Authentication",
-    items: [{ id: "login", label: "Log in with password", method: "POST", path: "/auth/login" }],
+    items: [
+      { id: "login", label: "Log in with password", method: "POST", path: "/auth/login" },
+      { id: "send-otp", label: "Send email sign-in code", method: "POST", path: "/auth/send-otp" },
+      { id: "verify-otp", label: "Verify email sign-in code", method: "POST", path: "/auth/verify-otp" },
+      { id: "refresh-token", label: "Refresh access token", method: "POST", path: "/auth/refresh" },
+    ],
   },
   {
     title: "Pickup addresses",
@@ -66,6 +73,20 @@ const NAV_GROUPS: NavGroup[] = [
       { id: "cancel-order", label: "Cancel an order", method: "POST", path: "/orders/{id}/cancel" },
       { id: "order-label", label: "Download the shipping label", method: "GET", path: "/orders/{id}/label" },
       { id: "order-invoice", label: "Download the shipment invoice", method: "GET", path: "/orders/{id}/invoice" },
+    ],
+  },
+  {
+    title: "International shipping",
+    items: [
+      { id: "international-workflow", label: "Booking workflow" },
+      { id: "international-calculator", label: "Live international quotes", method: "POST", path: "/international/calculator" },
+      { id: "international-orders", label: "List international orders", method: "GET", path: "/international/orders" },
+      { id: "international-draft", label: "Save an international draft", method: "POST", path: "/international/orders" },
+      { id: "international-order", label: "Get an international order", method: "GET", path: "/international/orders/{id}" },
+      { id: "international-update", label: "Update an international draft", method: "PUT", path: "/international/orders/{id}" },
+      { id: "international-delete", label: "Delete an unbooked draft", method: "DELETE", path: "/international/orders/{id}" },
+      { id: "international-tracking", label: "Track an international AWB", method: "GET", path: "/international/tracking" },
+      { id: "international-document", label: "Download a shipment document", method: "GET", path: "/international/orders/{id}/documents/{kind}" },
     ],
   },
   {
@@ -114,7 +135,7 @@ const OPERATIONS: Operation[] = NAV_GROUPS.flatMap((group) =>
     .filter((item): item is NavItem & { method: Method; path: string } => Boolean(item.method && item.path))
     .map((item) => ({
       ...item,
-      auth: item.id !== "public-tracking" && item.id !== "login",
+      auth: item.id !== "public-tracking" && !item.path.startsWith("/auth/"),
       description: {
         login: "Authenticate a seller account and return the short-lived access token used by protected endpoints.",
         "list-pickup-addresses": "Return the warehouses registered on the authenticated seller account.",
@@ -151,7 +172,7 @@ const OPERATIONS: Operation[] = NAV_GROUPS.flatMap((group) =>
     })),
 );
 
-const LOGIN_OPERATION = OPERATIONS.find((operation) => operation.id === "login")!;
+const AUTH_OPERATIONS = OPERATIONS.filter((operation) => operation.path.startsWith("/auth/"));
 
 const OPERATION_SECTIONS = [
   {
@@ -161,6 +182,7 @@ const OPERATION_SECTIONS = [
   },
   { id: "couriers", title: "Couriers", operationIds: ["list-couriers", "available-couriers"] },
   { id: "orders", title: "Orders", operationIds: ["list-orders", "create-order", "get-order", "manifest-orders", "cancel-order", "order-label", "order-invoice"] },
+  { id: "international", title: "International shipping", operationIds: ["international-calculator", "international-orders", "international-draft", "international-order", "international-update", "international-delete", "international-tracking", "international-document"] },
   { id: "tracking", title: "Tracking", operationIds: ["order-tracking", "public-tracking"] },
   { id: "ndr-rto", title: "NDR & RTO", operationIds: ["list-ndr", "ndr-action", "list-rto"] },
   {
@@ -188,11 +210,15 @@ const WEBHOOK_EVENTS = [
 
 function CodeBlock({ children, label }: { children: string; label?: string }) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(children);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
+    try {
+      await navigator.clipboard.writeText(children);
+      setCopied(true);
+      setCopyError(false);
+      window.setTimeout(() => setCopied(false), 1200);
+    } catch { setCopyError(true); }
   };
 
   return (
@@ -203,18 +229,22 @@ function CodeBlock({ children, label }: { children: string; label?: string }) {
         {copied ? "Copied" : "Copy"}
       </button>
       <pre className="docs-code"><code>{children}</code></pre>
+      {copyError && <p role="status">Copy is unavailable. Select the code and copy it manually.</p>}
     </div>
   );
 }
 
 function OperationCard({ operation }: { operation: Operation }) {
-  let curl = operation.method === "GET"
-    ? `curl '${BASE_URL}${operation.path.replace("{id}", "<id>").replace("{awb}", "<awb>").replace("{deliveryId}", "<deliveryId>")}' \\\n  -H 'Authorization: Bearer <accessToken>'`
-    : `curl -X ${operation.method} '${BASE_URL}${operation.path.replace("{id}", "<id>").replace("{deliveryId}", "<deliveryId>")}' \\\n  -H 'Authorization: Bearer <accessToken>' \\\n  -H 'Content-Type: application/json'`;
-
-  if (!operation.auth) {
-    curl = `curl '${BASE_URL}${operation.path.replace("{awb}", "<awb>")}'`;
-  }
+  const spec = useContext(SpecContext)[operation.path]?.[operation.method.toLowerCase()];
+  const body = spec?.requestBody?.content?.["application/json"]?.example;
+  const query = operation.id === "international-tracking" ? "?awb=<awb>" : "";
+  const path = operation.path.replace(/\{([^}]+)\}/g, (_, name) => name === "kind" ? "label" : `<${name}>`);
+  const parts = [`curl -X ${operation.method} '${BASE_URL}${path}${query}'`];
+  if (operation.auth) parts.push("-H 'Authorization: Bearer <accessToken>'");
+  if (operation.path.startsWith("/auth/")) parts.push("-b wowshipping-cookies.txt -c wowshipping-cookies.txt");
+  if (body) parts.push("-H 'Content-Type: application/json'", `--data-raw '${JSON.stringify(body, null, 2).replace(/'/g, "'\\''")}'`);
+  if (operation.id === "order-label" || operation.id === "order-invoice" || operation.id === "international-document") parts.push("--output shipment-document.pdf");
+  const curl = parts.join(" \\\n  ");
 
   return (
     <article className="docs-operation" id={operation.id} data-doc-anchor>
@@ -223,17 +253,20 @@ function OperationCard({ operation }: { operation: Operation }) {
           <span className={`docs-method ${operation.method.toLowerCase()}`}>{operation.method}</span>
           <code className="docs-path">{operation.path}</code>
           <span className={`docs-badge ${operation.auth ? "auth" : "public"}`}>
-            {operation.auth ? "Access token" : "Public"}
+            {operation.auth ? "Access token" : operation.id === "refresh-token" ? "Refresh cookie" : "Public"}
           </span>
         </div>
         <h3>{operation.label}</h3>
       </div>
-      <p>{operation.description}</p>
+      <p>{spec?.summary || operation.description}</p>
+      {spec?.description && <p>{spec.description}</p>}
       <CodeBlock label="Request">{curl}</CodeBlock>
+      {body && <details><summary>JSON request body</summary><CodeBlock label="Replace placeholders with your account data">{JSON.stringify(body, null, 2)}</CodeBlock></details>}
+      {operation.id === "international-update" && <p>Send the full saved <code>{'{ "data": { ... }, "submit": false }'}</code> object. This is a replacement, not a partial patch.</p>}
       <div className="docs-response">
         <div className="docs-response-head">
           <span className="docs-status ok">2xx</span>
-          <span>Successful JSON response</span>
+          <span>{spec?.responses?.["200"]?.description || spec?.responses?.["201"]?.description || spec?.responses?.["202"]?.description || "Successful response"}</span>
         </div>
       </div>
     </article>
@@ -241,6 +274,9 @@ function OperationCard({ operation }: { operation: Operation }) {
 }
 
 export function ApiDocsPage() {
+  const [spec, setSpec] = useState<Record<string, any>>({});
+  const [specError, setSpecError] = useState(false);
+  const [specAttempt, setSpecAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState("overview");
   const [dark, setDark] = useState(() => {
@@ -258,6 +294,18 @@ export function ApiDocsPage() {
       ),
     })).filter((group) => group.items.length > 0);
   }, [query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSpecError(false);
+    fetch(`${BASE_URL}/docs/openapi.json`, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error("Specification unavailable");
+      const result = await response.json();
+      if (!result.paths) throw new Error("Invalid specification");
+      setSpec(result);
+    }).catch(error => { if (error.name !== "AbortError") setSpecError(true); });
+    return () => controller.abort();
+  }, [specAttempt]);
 
   useEffect(() => {
     localStorage.setItem("wowshipping-docs-theme", dark ? "dark" : "light");
@@ -279,7 +327,7 @@ export function ApiDocsPage() {
   }, []);
 
   return (
-    <div className={`api-docs-page ${dark ? "is-dark" : ""}`}>
+    <SpecContext.Provider value={spec.paths || {}}><div className={`api-docs-page ${dark ? "is-dark" : ""}`}>
       <a className="docs-skip" href="#overview">Skip to content</a>
       <div className="docs-layout">
         <aside className="docs-sidebar">
@@ -298,6 +346,7 @@ export function ApiDocsPage() {
             </button>
           </div>
 
+          <div className="docs-workspace-links"><Link to="/home"><ArrowLeft size={14} /> Seller workspace</Link><Link to="/settings/webhooks">Manage webhooks</Link></div>
           <input
             className="docs-search"
             type="search"
@@ -336,13 +385,15 @@ export function ApiDocsPage() {
             <div className="docs-server-row">
               <span className="docs-server-label">Base URL</span>
               <code className="docs-server-url">{BASE_URL}</code>
-              <a className="docs-spec-link" href="/api/docs/openapi.json" target="_blank" rel="noreferrer">OpenAPI spec</a>
+              <a className="docs-spec-link" href={`${BASE_URL}/docs/openapi.json`} target="_blank" rel="noreferrer">OpenAPI spec</a>
             </div>
 
             <p>The WOW Shipping API lets you quote and book shipments, download documents, track parcels, and receive real-time status webhooks from your storefront, ERP, or WMS.</p>
             <h3>Base URL</h3>
             <pre className="docs-code docs-standalone-code"><code>{BASE_URL}</code></pre>
             <p>Requests and responses use JSON. Timestamps are ISO-8601 UTC, monetary values are Indian rupees, weights are grams unless a field says otherwise, and dimensions are centimetres.</p>
+            {specError ? <p role="alert">Request examples could not load. <button type="button" onClick={() => setSpecAttempt(n => n + 1)}>Retry loading examples</button></p> : !spec.paths && <p role="status">Loading request examples…</p>}
+            <p>Examples are templates: replace angle-bracket placeholders with your own identifiers, dates and quoted amounts. Shell examples use POSIX syntax; on Windows use Git Bash, WSL or import the OpenAPI spec into your API client. These APIs use your seller login token; no separate courier key is required.</p>
 
             <h3>Getting started</h3>
             <ol>
@@ -358,8 +409,15 @@ export function ApiDocsPage() {
             <h2>Authentication</h2>
             <p>Every protected endpoint requires an <strong>access token</strong>. Log in once, then send that token on every call.</p>
             <CodeBlock>{`Authorization: Bearer <accessToken>`}</CodeBlock>
-            <p>Access tokens are short-lived. When one expires, log in again and retry the request after receiving a fresh token.</p>
-            <OperationCard operation={LOGIN_OPERATION} />
+            <p>Use your account email or phone in <code>identifier</code> for password login. For email login, send an OTP and then verify it. Both flows return <code>accessToken</code>. Never expose a password or bearer token in browser storefront code.</p>
+            <p>Access tokens are short-lived. Keep the login refresh cookie and call <code>POST /auth/refresh</code> to obtain a fresh token. Server integrations should keep the cookie jar private. The docs never display your current token or send a booking request.</p>
+            {AUTH_OPERATIONS.map(operation => <OperationCard key={operation.id} operation={operation} />)}
+          </section>
+
+          <section className="docs-section docs-prose" id="international-workflow" data-doc-anchor>
+            <h2>International booking workflow</h2>
+            <ol><li>Complete exporter KYC and register a pickup address.</li><li>Use <code>POST /international/calculator</code> to compare plan prices without creating a shipment. International weights are in kg.</li><li>Save an unassigned draft under <code>POST /international/orders</code>; complete recipient, products and customs details.</li><li>Open the saved draft in International Orders. Choose an available courier at the final quote step, accept the current shipping price and book. Calculator prices are indicative until a fresh, saved-shipment quote is confirmed; saved quotes expire after 15 minutes.</li><li>Track by AWB and download available original shipment documents through the endpoints below.</li></ol>
+            <p>The final courier booking payload depends on the selected service, exporter documents and destination. The draft API does not create a paid booking. Do not use the legacy international <code>/ship</code> or <code>/quote</code> endpoints for production; the panel uses the configured courier booking workflow.</p>
           </section>
 
           <section className="docs-section docs-prose" id="errors" data-doc-anchor>
@@ -438,6 +496,6 @@ export function ApiDocsPage() {
           <footer className="docs-footer">WOW Shipping API · v1.0.0</footer>
         </main>
       </div>
-    </div>
+    </div></SpecContext.Provider>
   );
 }

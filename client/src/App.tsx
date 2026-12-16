@@ -71,7 +71,8 @@ function App() {
       {/* Auth */}
       <Route path="/demo" element={<Navigate to="/signup" replace />} />
       <Route path="/signup" element={<SignUpPage />} />
-      <Route path="/api/docs" element={<ApiDocsPage />} />
+      <Route path="/developers/api" element={<ApiDocsPage />} />
+      <Route path="/api/docs" element={<Navigate to="/developers/api" replace />} />
       <Route
         path="/onboarding"
         element={
@@ -288,7 +289,7 @@ function App() {
         />
         <Route
           path="/settings/api-integration"
-          element={<ComingSoon title="API Integration" />}
+          element={<Navigate to="/developers/api" replace />}
         />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route

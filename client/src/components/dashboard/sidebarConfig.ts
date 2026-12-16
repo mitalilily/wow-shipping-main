@@ -13,6 +13,7 @@ import {
   CreditCard,
   Scale,
   History,
+  Code2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -109,6 +110,7 @@ export const navGroups: NavGroup[] = [
         icon: Briefcase,
         requiresPermission: "tools.view",
         children: [
+          { label: "API Documentation", href: "/developers/api", icon: Code2 },
           { label: "Track Shipments", href: "/tools/order-tracking", icon: Briefcase, requiresPermission: "tools.view" },
           { label: "International Tracking", href: "/tools/international-tracking", icon: Briefcase, requiresPermission: "tools.view" },
           {

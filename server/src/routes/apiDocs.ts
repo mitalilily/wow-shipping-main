@@ -1,8 +1,12 @@
 import { Router } from "express";
 import { brand } from "../config/brand.js";
 import { WEBHOOK_EVENTS } from "../services/webhook.js";
+import { sellerApiExamples } from "../data/sellerApiExamples.js";
 
 const router = Router();
+
+// /api/* is proxied to Express on the seller domain; keep old docs links usable.
+router.get("/", (_req, res) => res.redirect(302, `${brand.appUrl}/developers/api`));
 
 router.get("/openapi.json", (_req, res) => {
   const uuidPathParameter = [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }];
@@ -19,7 +23,7 @@ router.get("/openapi.json", (_req, res) => {
       updatedAt: { type: "string", format: "date-time" },
     },
   };
-  res.json({
+  const spec = {
     openapi: "3.1.0",
     info: {
       title: `${brand.name} Shipping API`,
@@ -27,9 +31,9 @@ router.get("/openapi.json", (_req, res) => {
       summary: `Book, track and manage shipments through ${brand.name}.`,
       contact: { name: `${brand.name} Integrations`, email: brand.supportEmail },
     },
-    servers: [{ url: `${brand.appUrl.replace(/\/+$/, "")}/api`, description: "Production" }],
+    servers: [{ url: `${(brand.apiUrl || brand.appUrl).replace(/\/+$/, "").replace(/\/api$/, "")}/api`, description: "Production" }],
     components: {
-      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },
+      securitySchemes: { bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" }, refreshCookie: { type: "apiKey", in: "cookie", name: "rt" } },
       schemas: {
         WebhookEndpoint: endpoint,
         WebhookEnvelope: {
@@ -48,6 +52,9 @@ router.get("/openapi.json", (_req, res) => {
     security: [{ bearerAuth: [] }],
     paths: {
       "/auth/login": { post: { security: [], summary: "Log in with password", responses: { "200": { description: "Authenticated" }, "401": { description: "Invalid credentials" } } } },
+      "/auth/send-otp": { post: { security: [], summary: "Send an email sign-in code", responses: { "200": { description: "Code sent" }, "429": { description: "Too many requests" } } } },
+      "/auth/verify-otp": { post: { security: [], summary: "Verify the email sign-in code", responses: { "200": { description: "Authenticated; accessToken returned and refresh cookie set" }, "400": { description: "Invalid or expired code" } } } },
+      "/auth/refresh": { post: { security: [{ refreshCookie: [] }], summary: "Refresh access using the login refresh cookie", description: "Keep the cookie jar from login (-c/-b with curl). A refresh cookie is required; a bearer token alone is insufficient.", responses: { "200": { description: "Fresh accessToken" }, "401": { description: "Missing or expired refresh cookie" } } } },
       "/pickup-addresses": { get: { summary: "List pickup addresses", responses: { "200": { description: "Pickup addresses" } } }, post: { summary: "Create pickup address", responses: { "201": { description: "Created" } } } },
       "/pickup-addresses/{id}": {
         parameters: uuidPathParameter,
@@ -69,6 +76,11 @@ router.get("/openapi.json", (_req, res) => {
       "/orders/ndr/list": { get: { summary: "List seller-owned NDR shipments", responses: { "200": { description: "NDR orders" } } } },
       "/orders/{id}/ndr-action": { parameters: uuidPathParameter, post: { summary: "Submit an NDR action", responses: { "200": { description: "Action submitted" }, "404": { description: "Not found" } } } },
       "/orders/rto/list": { get: { summary: "List seller-owned RTO shipments", responses: { "200": { description: "RTO orders" } } } },
+      "/international/calculator": { post: { summary: "Compare live international selling quotes", responses: { "200": { description: "quotes, warnings and message; an empty quotes array means no priced service is available" }, "400": { description: "Invalid destination or package details" } } } },
+      "/international/orders": { get: { summary: "List international shipments and drafts", responses: { "200": { description: "Seller-owned international orders" } } }, post: { summary: "Save an international draft", responses: { "201": { description: "Draft saved; no booking or wallet charge" }, "400": { description: "Invalid shipment data" } } } },
+      "/international/orders/{id}": { parameters: uuidPathParameter, get: { summary: "Get an international shipment", responses: { "200": { description: "Shipment and its saved data" }, "404": { description: "Shipment not found" } } }, put: { summary: "Update an unbooked international draft", description: "Send the complete data object from the saved shipment, plus submit:false or submit:true. A partial replacement can remove previously saved fields.", responses: { "200": { description: "Updated draft" } } }, delete: { summary: "Delete an unbooked draft", responses: { "200": { description: "Deleted" }, "409": { description: "Booked history cannot be deleted" } } } },
+      "/international/tracking": { get: { summary: "Track a seller-owned international AWB", parameters: [{ name: "awb", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "Tracking history" }, "404": { description: "Shipment not found" } } } },
+      "/international/orders/{id}/documents/{kind}": { parameters: [...uuidPathParameter, { name: "kind", in: "path", required: true, schema: { type: "string", enum: ["label", "invoice", "packing-list"] } }], get: { summary: "Download an available international shipment document", description: "The original carrier label is available after booking. Invoice and packing-list availability depends on uploaded export documents and courier support; unsupported documents return 409.", responses: { "200": { description: "Document download" }, "409": { description: "Document unavailable or booking not confirmed" } } } },
       "/webhooks/events": { get: { summary: "List webhook event names", responses: { "200": { description: "Event catalogue" } } } },
       "/webhooks": {
         get: { summary: "List webhook endpoints", responses: { "200": { description: "Registered endpoints" } } },
@@ -86,7 +98,21 @@ router.get("/openapi.json", (_req, res) => {
       "/webhooks/{id}/deliveries": { parameters: uuidPathParameter, get: { summary: "List deliveries for one endpoint", responses: { "200": { description: "Endpoint delivery log" } } } },
       "/webhooks/deliveries/{deliveryId}/redeliver": { parameters: deliveryPathParameter, post: { summary: "Replay a webhook delivery", responses: { "202": { description: "Redelivery queued" } } } },
     },
-  });
+  };
+  for (const [key, template] of Object.entries(sellerApiExamples)) {
+    const [method, path] = key.split(" ");
+    const operation = (spec.paths as any)[path]?.[method];
+    if (!operation) continue;
+    operation.requestBody = { required: true, content: { "application/json": { schema: { type: "object" }, example: template.body } } };
+    if (template.note) operation.description = template.note;
+  }
+  for (const path of ["/auth/login", "/auth/verify-otp", "/auth/refresh"]) {
+    (spec.paths as any)[path].post.responses["200"].content = { "application/json": { schema: { type: "object", properties: { accessToken: { type: "string" }, user: { type: "object" } } } } };
+  }
+  for (const path of ["/orders/{id}/label", "/orders/{id}/invoice", "/international/orders/{id}/documents/{kind}"]) {
+    (spec.paths as any)[path].get.responses["200"].content = { "application/pdf": { schema: { type: "string", format: "binary" } } };
+  }
+  res.json(spec);
 });
 
 export default router;

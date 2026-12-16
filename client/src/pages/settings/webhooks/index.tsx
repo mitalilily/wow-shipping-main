@@ -83,7 +83,7 @@ export default function WebhooksPage() {
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div><h1 className="text-2xl font-bold text-foreground">Webhooks</h1><p className="mt-1 text-sm text-muted">Get shipment updates pushed to your system the moment they happen</p></div>
       <div className="flex flex-wrap gap-2">
-        <Button href="/api/docs" target="_blank" icon={<ExternalLink size={14} />}>API docs</Button>
+        <Button href="/developers/api" target="_blank" icon={<ExternalLink size={14} />}>API docs</Button>
         <Button onClick={() => setEventsOpen(true)} icon={<Code2 size={14} />}>All events</Button>
         <Button type="primary" disabled={(endpoints.data?.length ?? 0) >= 5} onClick={() => { setEditing(null); setUrl(""); setLabel(""); setFormOpen(true); }} icon={<Plus size={15} />}>Add endpoint</Button>
       </div>

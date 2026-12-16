@@ -1,5 +1,12 @@
 export const sellerSettingsGroups = [
   {
+    title: "API & Integrations",
+    items: [
+      { title: "API Documentation", href: "/developers/api", description: "Connect your store or ERP with authentication, request examples and the OpenAPI specification." },
+      { title: "Webhooks", href: "/settings/webhooks", description: "Receive shipment updates and inspect webhook deliveries." },
+    ],
+  },
+  {
     title: "Company Setup",
     items: [
       {
@@ -145,19 +152,9 @@ export const sellerSettingsGroups = [
           "Create users & give them WOW access for selected functions based on their roles",
       },
       {
-        title: "API Users",
-        href: "/settings/api-integration",
-        description: "Add API users to start using our external APIs",
-      },
-      {
         title: "Notifications",
         href: "/settings/notifications",
         description: "Choose the business notifications you want to receive.",
-      },
-      {
-        title: "Webhooks",
-        href: "/settings/webhooks",
-        description: "Set up & manage webhooks for real-time shipment updates",
       },
     ],
   },
@@ -165,6 +162,6 @@ export const sellerSettingsGroups = [
 export function settingsCategory(path: string) {
   return (
     sellerSettingsGroups.find((g) => g.items.some((i) => i.href === path)) ||
-    sellerSettingsGroups[4]
+    sellerSettingsGroups.find((g) => g.title === "Additional Settings")!
   );
 }

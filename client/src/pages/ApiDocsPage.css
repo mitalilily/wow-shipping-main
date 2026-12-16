@@ -66,6 +66,19 @@
   text-decoration: underline;
 }
 
+.docs-workspace-links {
+  display: grid;
+  gap: 8px;
+  padding: 0 22px 18px;
+  font-size: 13px;
+}
+
+.docs-workspace-links a { display: flex; align-items: center; gap: 6px; }
+.api-docs-page :is(a, button, input, summary):focus-visible { outline: 2px solid var(--docs-accent); outline-offset: 3px; }
+.docs-operation details { margin: 12px 0; }
+.docs-operation summary { cursor: pointer; color: var(--docs-text); }
+.docs-operation p { overflow-wrap: anywhere; }
+
 .docs-skip {
   position: absolute;
   left: -9999px;
@@ -224,6 +237,7 @@
 .docs-method.delete { color: var(--docs-delete); }
 
 .docs-main {
+  min-width: 0;
   width: 100%;
   max-width: 920px;
   padding: 44px 48px 80px;
@@ -321,6 +335,8 @@
 }
 
 .docs-server-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
