@@ -128,7 +128,7 @@ export async function writeAreas(
 async function active(user: string) {
   const plan = await internationalSellerPlan(user);
   return (
-    await db.execute(sql`SELECT c.id,c.name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
+    await db.execute<{id:string;name:string;m:{accountCode:string;serviceCode:string};binding:string;from:string|null;until:string|null}>(sql`SELECT c.id,c.name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
  FROM couriers c JOIN wow_purchase_cards p ON p.courier_id=c.id JOIN wowshipping_international_plan_couriers r ON r.courier_id=c.id
  WHERE c.is_enabled AND c.service_provider='m5c' AND r.plan_slug=${plan} AND r.markup_percent IS NOT NULL`)
   ).rows.filter(
