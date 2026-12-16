@@ -1,3 +1,4 @@
+import {purchaseAccount,purchaseOffers} from "../services/purchaseRates.js";
 import { randomUUID } from "node:crypto";
 import {
   assertAcceptedPrice,
@@ -145,21 +146,9 @@ m5cSellerRouter.get(
           }))
         : [],
     };
-    const { client, account } = await m5cAccount();
-    const services: any[] = [];
-    for (const service of await client.call("services")) {
-      try {
-        await manualInternationalQuote(
-          req.userId!,
-          { ...data, serviceCode: service.code },
-          account.accountCode,
-        );
-        services.push(service);
-      } catch (error) {
-        if (![400, 409].includes((error as any).status)) throw error;
-      }
-    }
-    res.json({ services });
+    const {quotes}=await purchaseOffers(req.userId!,{...data,postalCode:req.query.postalCode,city:req.query.city,orderValue:Number(req.query.orderValue)});
+    res.json({services:quotes.map(q=>({...q,code:q.serviceCode}))});
+
   }),
 );
 m5cSellerRouter.post(
@@ -188,7 +177,7 @@ m5cSellerRouter.post(
     });
     if (!pickup?.isActive || pickup.userId !== req.userId)
       throw new AppError(400, "Select an active pickup address");
-    const { account } = await m5cAccount();
+    const { account } = await m5cAccount(await purchaseAccount(data));
     const calculated = await manualInternationalQuote(
       req.userId!,
       data,
@@ -248,7 +237,7 @@ m5cSellerRouter.post(
     if (!pickup || pickup.userId !== req.userId || !pickup.isActive)
       throw new AppError(400, "Pickup address unavailable");
     const kyc = await profile(req.userId!);
-    const { client } = await m5cAccount();
+    const { client } = await m5cAccount(await purchaseAccount(data));
     await client.call("otp", {
       ConsignorName: pickup.contactName,
       ConsignorPhoneNo: pickup.phone,
@@ -299,7 +288,7 @@ m5cSellerRouter.post(
         "Save current order changes with Add Order before booking",
       );
     const clearance = await requireClearanceReview(req.userId!, order, data);
-    const { account, client } = await m5cAccount();
+    const { account, client } = await m5cAccount(await purchaseAccount(data));
     const catalog = await client.call("services");
     if (!catalog.some((s: any) => s.code === data.serviceCode))
       throw new AppError(
@@ -543,7 +532,7 @@ m5cSellerRouter.post(
             encrypted: sealInternational(
               JSON.stringify({
                 pricing: price,
-                manualRate: { id: quote.rateId, revision: quote.revision },
+                manualRate: { id: quote.rateId, revision: quote.revision, breakdown:quote.breakdown },
                 accountCode: account.accountCode,
                 result,
                 exporterSnapshot: clearance.kyc,

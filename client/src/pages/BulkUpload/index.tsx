@@ -251,9 +251,9 @@ export function BulkUploadWizard<TBase, TCourier extends GenericCourierOption, T
     }
   }, [config.requiredColumns, ingest]);
 
-  const handleDownloadTemplate = useCallback(() => {
+  const handleDownloadTemplate = useCallback((csv=false) => {
     const wb = buildTemplateWorkbook(config.templateColumns, config.requiredColumns, pickupAddresses);
-    downloadWorkbook(wb, config.templateFileName);
+    downloadWorkbook(wb, csv?config.flow+"-orders.csv":config.templateFileName);
   }, [config.templateColumns, config.requiredColumns, config.templateFileName, pickupAddresses]);
 
   // ── Step 1 → 2: fetch couriers per row ──
@@ -624,7 +624,8 @@ export function BulkUploadWizard<TBase, TCourier extends GenericCourierOption, T
           <nav className="wow-tabs" aria-label="Bulk upload type"><Link to="/orders/b2c/bulk-upload">B2C</Link><Link to="/orders/b2b/bulk-upload">B2B</Link><Link to="/international/orders/bulk-upload">International</Link></nav>
           <p className="text-xs text-muted mt-0.5">{config.subtitle}</p>
         </div>
-        <Button icon={<Download size={14} />} onClick={handleDownloadTemplate}>
+        <Button onClick={()=>handleDownloadTemplate(true)}>Sample CSV</Button>
+        <Button icon={<Download size={14} />} onClick={()=>handleDownloadTemplate()}>
           Download template (.xlsx)
         </Button>
       </div>
@@ -679,7 +680,7 @@ export function BulkUploadWizard<TBase, TCourier extends GenericCourierOption, T
                 {config.requiredColumns.length} of {config.templateColumns.length} — the rest are optional
               </span>
             </h3>
-            <Button size="small" icon={<Download size={13} />} onClick={handleDownloadTemplate}>
+            <Button size="small" icon={<Download size={13} />} onClick={()=>handleDownloadTemplate()}>
               Download template
             </Button>
           </div>

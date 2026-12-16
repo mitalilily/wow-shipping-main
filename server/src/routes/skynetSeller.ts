@@ -1,3 +1,4 @@
+import {inrOffers} from "../services/inr.js";
 import {
   skynetBookingData,
 } from "../services/internationalBookingDefaults.js";
@@ -153,11 +154,11 @@ skynetSellerRouter.post(
         409,
         "No added courier has a configured rate on your plan",
       );
-    const rates = (await client.rates(skynetRateInput(data))).flatMap(
+    const rates = (await inrOffers(await client.rates(skynetRateInput(data)),"total")).flatMap(
       (rate) => {
         const rule = rules.find((r) => r.remoteId === rate.serviceCode);
         return rule
-          ? [{ ...rate, wowPrice: internationalPrice(rate.total, rule.policy) }]
+          ? [{ ...rate, wowPrice: internationalPrice(rate.inrTotal, rule.policy) }]
           : [];
       },
     );
@@ -321,11 +322,11 @@ skynetSellerRouter.post(
         409,
         "No added courier has a configured rate on your plan",
       );
-    const rates = (await client.rates(skynetRateInput(data))).flatMap(
+    const rates = (await inrOffers(await client.rates(skynetRateInput(data)),"total")).flatMap(
       (rate) => {
         const rule = rules.find((r) => r.remoteId === rate.serviceCode);
         return rule
-          ? [{ ...rate, wowPrice: internationalPrice(rate.total, rule.policy) }]
+          ? [{ ...rate, wowPrice: internationalPrice(rate.inrTotal, rule.policy) }]
           : [];
       },
     );

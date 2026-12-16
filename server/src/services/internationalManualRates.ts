@@ -159,7 +159,9 @@ export async function manualInternationalQuote(
   rateId: string;
   revision: string;
   chargeableWeight: number;
+  breakdown?:any;name?:string;
 }> {
+  if(_data.purchaseCourierId)return (await import("./purchaseRates.js")).pricePurchase(_userId,_data,_accountCode,_database,_lock);
   throw new AppError(
     409,
     "A verified courier cost quote is not available for this service yet. Contact your account manager before booking.",

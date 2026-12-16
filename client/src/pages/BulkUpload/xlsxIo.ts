@@ -104,5 +104,5 @@ export function buildTemplateWorkbook(
 }
 
 export function downloadWorkbook(wb: XLSX.WorkBook, fileName: string): void {
-  XLSX.writeFile(wb, fileName, { bookType: "xlsx", compression: true });
+  XLSX.writeFile(wb, fileName, { bookType: fileName.endsWith(".csv")?"csv":"xlsx", compression: true });
 }

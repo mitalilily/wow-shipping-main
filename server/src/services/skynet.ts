@@ -94,6 +94,7 @@ export function normalizeSkynetRates(raw: any): SkynetRate[] {
       serviceCode,
       name: String(r.vendor_name || r.code),
       weight: amount(r.weight),
+      ...(r.currency||r.currency_code?{currency:r.currency||r.currency_code}:{}),
       total: Number(r.total),
       rate: numeric[0],
       fuel: numeric[1],

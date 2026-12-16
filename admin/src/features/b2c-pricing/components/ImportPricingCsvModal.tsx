@@ -415,6 +415,7 @@ export default function ImportPricingCsvModal({ open, onClose }: Props) {
               <FileSpreadsheet size={14} className="text-muted" />
               <span className="text-xs font-medium text-foreground">CSV Format</span>
             </div>
+            <a className="text-primary underline" download="b2c-pricing.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent("courier,plan,zone,mode,otherCharges,minWeight,maxWeight,forward,rto,codCharges,codPercent\r\n")}>Sample CSV</a>
             <code className="text-xs text-muted block leading-relaxed whitespace-pre overflow-x-auto">
               courier,plan,zone,mode,otherCharges,minWeight,maxWeight,forward,rto,codCharges,codPercent
               {"\n"}Delhivery,basic,A,surface,0,0,500,35,25,40,2

@@ -273,6 +273,7 @@ export default function WeightManagementPage({
                 >
                   Add discrepancy
                 </Button>
+            <a className="text-primary underline" download="weights.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent("User ID,AWB,Applied Weight,Courier Charged Weight,Excess Amount\r\n")}>Sample CSV</a>
                 <Upload
                   {...uploadProps}
                   showUploadList={false}

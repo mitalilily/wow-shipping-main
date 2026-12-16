@@ -1,3 +1,4 @@
+import {purchaseRouter} from "./purchaseRates.js"
 import { originalShipmentDocument } from "../services/internationalOriginals.js";
 import { couriers } from "../db/schema.js";
 import { previewInternationalBulk, importInternationalBulk } from "../services/internationalBulk.js";
@@ -188,7 +189,7 @@ internationalRouter.get(
             const services =
               pricingConfigured && !res.locals.isDemo
                 ? await rows(
-                    sql`SELECT c.id,c.name,coalesce(b.logo_url,c.logo) AS logo FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id LEFT JOIN courier_brands b ON b.id=c.brand_id JOIN users u ON coalesce(u.plan,'basic')=r.plan_slug WHERE u.id=${req.userId!}::uuid AND c.service_provider=${id} AND c.is_enabled=true AND r.markup_percent IS NOT NULL ORDER BY c.name`,
+                    sql`SELECT c.id,c.name,coalesce(b.logo_url,c.logo) AS logo FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id LEFT JOIN courier_brands b ON b.id=c.brand_id JOIN users u ON coalesce(u.plan,'basic')=r.plan_slug WHERE u.id=${req.userId!}::uuid AND c.service_provider=${id} AND c.is_enabled=true AND r.markup_percent IS NOT NULL AND (c.service_provider<>'m5c' OR EXISTS(SELECT 1 FROM wow_purchase_cards p WHERE p.courier_id=c.id AND coalesce(p.config->>'from','')<=to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AND coalesce(nullif(p.config->>'until',''),'9999')>=to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD'))) ORDER BY c.name`,
                   )
                 : [];
             return {
@@ -1001,6 +1002,7 @@ export function createInternationalAdminRouter(demo = false) {
     });
   } else adminInternationalRouter.use(requireSuperadminAuth);
   if (!demo) {
+    adminInternationalRouter.use("/purchase",purchaseRouter);
     const calculatorSeller = async (id: unknown) => {
       if (typeof id !== "string") throw new AppError(400, "Select a seller");
       const seller = await db.query.users.findFirst({ where: eq(users.id, uuid(id)) });
@@ -1088,7 +1090,7 @@ export function createInternationalAdminRouter(demo = false) {
         res.setHeader("Cache-Control", "no-store");
         const catalog = await internationalPricingCatalog();
         const added = await rows(
-          sql`SELECT courier_id,markup_percent,revision FROM wowshipping_international_plan_couriers WHERE plan_slug=${plan}`,
+          sql`SELECT r.courier_id,r.markup_percent,r.revision,p.revision AS card,p.config->>'from' AS start_date,p.config->>'until' AS end_date FROM wowshipping_international_plan_couriers r LEFT JOIN wow_purchase_cards p USING(courier_id) WHERE r.plan_slug=${plan}`,
         );
         const addedMap = new Map(added.map((r) => [r.courier_id, r]));
         res.json({
@@ -1098,6 +1100,8 @@ export function createInternationalAdminRouter(demo = false) {
             .filter((c) => addedMap.has(c.id))
             .map((c) => ({
               ...c,
+              hasCard: !!addedMap.get(c.id)!.card,
+              start:addedMap.get(c.id)!.start_date,end:addedMap.get(c.id)!.end_date,
               percent:
                 addedMap.get(c.id)!.markup_percent === null
                   ? null

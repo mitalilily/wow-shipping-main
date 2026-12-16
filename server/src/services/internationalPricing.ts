@@ -20,6 +20,7 @@ export type InternationalPrice = {
   sellingTotalMinor: number;
   markupPercent: number;
   policyId: string;
+  preTax?: { freightMinor:number; taxPercent:number };
 };
 
 /** Integer minor units: never accept prices or markup from the browser. */
@@ -27,6 +28,7 @@ export function internationalPrice(
   value: unknown,
   policy: MarkupPolicy,
   currency = "INR",
+  preTax?: InternationalPrice["preTax"],
 ): InternationalPrice {
   validateMarkup(policy.percent);
   if (!policy.id || !policy.plan || !policy.courierId)
@@ -52,8 +54,17 @@ export function internationalPrice(
       502,
       "Courier returned an invalid quote amount. Request fresh rates.",
     );
-  const markup =
-    (minor * BigInt(Math.round(policy.percent * 100)) + 5000n) / 10000n;
+  const percentOf = (base: bigint, pct: number) => (base * BigInt(Math.round(pct * 100)) + 5000n) / 10000n;
+  if (preTax) {
+    validateMarkup(preTax.taxPercent);
+    if (!Number.isSafeInteger(preTax.freightMinor) || preTax.freightMinor <= 0 || preTax.taxPercent > 100)
+      throw new AppError(409, "Invalid pre-tax price");
+  }
+  const freight = preTax ? BigInt(preTax.freightMinor) : minor;
+  if (preTax && freight + percentOf(freight,preTax.taxPercent) !== minor)
+    throw new AppError(409, "Purchase tax changed. Refresh rates.");
+  const markup = percentOf(freight,policy.percent);
+  const selling = freight + markup + (preTax ? percentOf(freight + markup,preTax.taxPercent) : 0n);
   return {
     version: 3,
     courierId: policy.courierId,
@@ -61,7 +72,8 @@ export function internationalPrice(
     currency: "INR",
     providerCostMinor: Number(minor),
     markupMinor: Number(markup),
-    sellingTotalMinor: Number(minor + markup),
+    sellingTotalMinor: Number(selling),
+    ...(preTax ? {preTax} : {}),
     markupPercent: policy.percent,
     policyId: policy.id,
   };
@@ -84,7 +96,7 @@ export function assertAcceptedPrice(
       courierId: price.courierId,
       percent: price.markupPercent,
       id: price.policyId,
-    }).sellingTotalMinor !== price.sellingTotalMinor
+    }, "INR", price.preTax).sellingTotalMinor !== price.sellingTotalMinor
   )
     throw new AppError(
       409,
@@ -318,7 +330,8 @@ export async function hasInternationalPlanPricing(
   carrier: string,
   userId: string,
 ) {
-  if (!["shipmozo", "skynet"].includes(carrier)) return false; // M5C has no verified purchase-quote API yet.
+  if (carrier === "m5c") return (await import("./purchaseRates.js")).hasPurchaseRates(userId);
+  if (!["shipmozo", "skynet"].includes(carrier)) return false;
   const plan = await internationalSellerPlan(userId);
   return !!(
     await db.execute(

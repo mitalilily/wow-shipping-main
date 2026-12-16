@@ -39,7 +39,7 @@ test("per-service plan pricing controls status; M5C never claims a live booking 
   const rows = sellerCourierCatalogue(services, new Set(["active"]), ["shipmozo", "m5c"], priced);
   assert.equal(rows.find(r => r.id === "one" && r.shippingType === "b2c")?.pricingStatus, "rates_available");
   assert.equal(rows.find(r => r.id === "one" && r.shippingType === "international")?.pricingStatus, "quote_on_booking");
-  assert.equal(rows.find(r => r.id === "m5")?.pricingStatus, "quote_unavailable");
+  assert.equal(rows.find(r => r.id === "m5")?.pricingStatus, "quote_on_booking");
   assert.ok(rows.filter(r => r.id === "other").every(r => r.pricingStatus === "pricing_pending"));
   assert.ok(sellerCourierCatalogue(services, new Set(["active"]), ["shipmozo", "m5c"], empty()).every(r => r.pricingStatus === "pricing_pending"));
 });

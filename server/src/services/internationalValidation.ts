@@ -154,6 +154,7 @@ export function validateInternationalOrder(value: any, complete = true) {
   const data: any = { carrier: value.carrier };
   for (const field of [
     "serviceCode",
+    "purchaseCourierId",
     "goodsType",
     "exportType",
     "pickupAddressId",

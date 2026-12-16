@@ -1,0 +1,125 @@
+.purchase-sheet {
+  background: #fff;
+  border: 1px solid #d6e1f0;
+  border-radius: 12px;
+  color: #183253;
+  padding: 16px;
+  font-size: 13px;
+  max-width: calc(100vw - 415px);
+  min-width: 580px;
+}
+.purchase-sheet fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.purchase-sheet details {
+  border-block-start: 1px solid #dce5ef;
+  padding-block: 9px;
+}
+.purchase-sheet summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #164574;
+}
+.rate-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-block: 14px;
+}
+.rate-help {
+  display: inline-flex;
+  vertical-align: middle;
+  color: #53769c;
+  cursor: help;
+}
+.rate-import {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 5px;
+  color: #165990;
+  font-weight: 600;
+  overflow: hidden;
+  cursor: pointer;
+}
+.rate-import input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rate-scroll {
+  max-height: 390px;
+  overflow: auto;
+  margin-block: 10px;
+  border: 1px solid #dae4ef;
+  border-radius: 8px;
+}
+.purchase-sheet .rate-scroll table {
+  border-collapse: separate;
+  width: 100%;
+  table-layout: auto;
+  border-spacing: 0;
+  color: #143259;
+}
+.purchase-sheet .rate-scroll :is(td, th) {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 4px;
+  border-bottom: 1px solid #e4edf6;
+  text-align: left;
+}
+.purchase-sheet .rate-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #eef5fc;
+  padding: 6px;
+}
+.purchase-sheet .rate-scroll td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #f6faff;
+}
+.purchase-sheet .rate-scroll th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.purchase-sheet
+  :is(
+    input:not(.ant-select-input):not(.ant-select-selection-search-input):not(
+        [type="file"]
+      ),
+    textarea,
+    select
+  ) {
+  width: 100%;
+  font-size: 13px;
+  line-height: 20px;
+  border: 1px solid #becfe1;
+  border-radius: 6px;
+  padding: 4px 7px;
+  background: white;
+  color: #183253;
+}
+.purchase-sheet .rate-scroll input[type="number"] {
+  min-width: 100px;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+.purchase-sheet input[type="number"]::-webkit-inner-spin-button {
+  appearance: none;
+}
+.purchase-sheet .rate-scroll input:focus {
+  outline: 2px solid #267dcf;
+}
+@media (max-width: 900px) {
+  .purchase-sheet {
+    max-width: calc(100vw - 86px);
+    min-width: 280px;
+  }
+}

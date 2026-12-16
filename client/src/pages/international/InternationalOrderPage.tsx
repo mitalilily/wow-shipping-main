@@ -553,7 +553,7 @@ export function InternationalOrderPage() {
             </fieldset>
             {notice && <Notice>{notice}</Notice>}
             {!readOnly && <CourierOptions form={form} setForm={setForm} id={id} onError={reportError} onChoose={() => setChosen(true)} />}
-            {chosen && form.carrier === "m5c" && (
+            {(chosen || readOnly) && form.carrier === "m5c" && (
               <M5cBooking
                 form={form}
                 setForm={setForm}

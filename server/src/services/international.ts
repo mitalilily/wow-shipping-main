@@ -58,6 +58,21 @@ export async function ensureInternationalSchema(
       plan_slug text NOT NULL, courier_id uuid NOT NULL REFERENCES couriers(id) ON DELETE CASCADE,
       markup_percent numeric CHECK(markup_percent>=0 AND markup_percent<=1000), revision uuid NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(plan_slug,courier_id))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wow_purchase_cards (
+      courier_id uuid PRIMARY KEY REFERENCES couriers(id) ON DELETE CASCADE,
+      binding text NOT NULL, revision uuid NOT NULL, config jsonb NOT NULL,
+      updated_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wow_purchase_history (
+      courier_id uuid NOT NULL, revision uuid PRIMARY KEY, config jsonb NOT NULL, binding text NOT NULL,
+      actor_id uuid, changed_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wow_purchase_areas (
+      id bigserial PRIMARY KEY, courier_id uuid NOT NULL REFERENCES couriers(id) ON DELETE CASCADE,
+      country text NOT NULL, code text NOT NULL, locality text NOT NULL, mode text NOT NULL,
+      kind text NOT NULL, zone text NOT NULL, version uuid NOT NULL,
+      UNIQUE(courier_id,country,code,locality,mode,kind))`);
+    await tx.execute(sql`CREATE INDEX IF NOT EXISTS wow_area_lookup ON wow_purchase_areas(courier_id,country,mode,code)`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wow_area_revisions (
+      courier_id uuid PRIMARY KEY REFERENCES couriers(id) ON DELETE CASCADE, revision uuid NOT NULL)`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_manual_rates (
       id uuid PRIMARY KEY, plan_slug text NOT NULL, courier_id uuid NOT NULL REFERENCES couriers(id),
       country varchar(2) NOT NULL, shipment_type text NOT NULL CHECK(shipment_type IN ('documents','goods')),

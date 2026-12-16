@@ -212,6 +212,7 @@ export default function ImportCsvModal({ open, onClose }: Props) {
                 CSV Format
               </span>
             </div>
+            <a className="text-primary underline" download="pincodes.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent("pincode,city,state,tags\r\n")}>Sample CSV</a>
             <code className="text-xs text-muted block leading-relaxed">
               pincode,city,state,tags
               <br />

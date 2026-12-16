@@ -28,7 +28,7 @@ export function BulkBooking({ orders, request, onClose }: any) {
         try {
           if (!["draft", "ready"].includes(order.status))
             throw Error("Only unbooked drafts can be submitted.");
-          if (order.carrier === "unassigned") {
+          if (["unassigned","m5c"].includes(order.carrier)) {
             const data = (
               await request(order, `/international/orders/${order.id}`, "put", {
                 data: order.data,
@@ -46,7 +46,7 @@ export function BulkBooking({ orders, request, onClose }: any) {
               await request(order, "/international/calculator", "post", {
                 country: data.country,
                 originPostalCode: pickup.pincode,
-                postalCode: data.postalCode,
+                postalCode: data.postalCode,city:data.city,currency:data.preferences.currency,
                 shipmentType: data.shipmentType,
                 purpose: data.preferences.purpose,
                 orderValue: data.products.reduce(
@@ -154,6 +154,7 @@ export function BulkBooking({ orders, request, onClose }: any) {
           data = {
             ...data,
             carrier,
+            ...(carrier==="m5c"?{purchaseCourierId:offer.remoteId,serviceCode:offer.serviceCode}:{}),
             shipmozo: { ...data.shipmozo },
             skynet: { ...data.skynet },
           };
@@ -190,12 +191,12 @@ export function BulkBooking({ orders, request, onClose }: any) {
           quote = (
             await request(
               o,
-              `/international/${carrier}/orders/${o.id}/${carrier === "shipmozo" ? "quote" : "rates"}`,
+              `/international/${carrier}/orders/${o.id}/${carrier === "skynet" ? "rates" : "quote"}`,
               "post",
               { expectedData: data },
             )
           ).data;
-          chosenOffer = (
+          chosenOffer = carrier==="m5c"?quote:(
             carrier === "shipmozo" ? quote.offers : quote.rates
           ).find((q: any) =>
             carrier === "shipmozo"
@@ -221,7 +222,7 @@ export function BulkBooking({ orders, request, onClose }: any) {
           ).data.data;
         }
         const body =
-          carrier === "shipmozo"
+          carrier !== "skynet"
             ? {
                 expectedData: data,
                 quoteId: quote.quoteId,

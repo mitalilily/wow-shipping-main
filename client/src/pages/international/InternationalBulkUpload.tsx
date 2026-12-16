@@ -19,7 +19,7 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
   const upload = useMutation({ mutationFn: async () => (await api.post("/international/orders/bulk", { batchId, courierId: courier, rows: preview.data.rows.filter((r: any) => !r.error).map((r: any) => r.data), ...(admin ? { sellerId } : {}) })).data,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["international-orders"] }); qc.invalidateQueries({ queryKey: ["international-order-table"] }); qc.invalidateQueries({ queryKey: ["/international"] }); } });
   const reset = () => { setRows([]); setError(""); preview.reset(); upload.reset(); setBatchId(""); };
-  function template() {
+  function template(csv=false) {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([columns]), "International orders");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
@@ -36,7 +36,7 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
       ["incoterm", "Agreed delivery terms, for example DAP or DDP."],
       ["Result", "Import creates drafts only. Open each draft to confirm declarations, complete documents, fetch rates and book. No wallet charge on import."],
     ]), "Instructions");
-    XLSX.writeFile(wb, "WOW-international-orders.xlsx");
+    XLSX.writeFile(wb,csv?"WOW-international-orders.csv":"WOW-international-orders.xlsx");
   }
   async function fileSelected(file?: File) {
     reset(); if (!file) return;
@@ -72,7 +72,7 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
       <label className="wow-field"><span>Pickup address</span><select value={pickup} onChange={e => { setPickup(e.target.value); reset(); }}><option value="">Select pickup</option>{pickups.data?.filter((p: any) => p.isActive).map((p: any) => <option key={p.id} value={p.id}>{p.nickname || p.contactName} · {p.city} {p.pincode}</option>)}</select></label>
       <p className="wow-description">Couriers are selected after import, once destination availability and live plan prices have been checked.</p>
     </div><p className="wow-description">Imports create drafts. Complete any missing customs fields and confirm declarations before booking; no shipment is purchased by uploading.</p></section>
-    <section className="wow-section"><h2>2. Upload and preview</h2><div className="wow-form-actions"><button className="wow-secondary" type="button" onClick={template}>Download XLSX template</button><label className="wow-field"><span>Choose XLSX / CSV file (maximum 100 orders)</span><input type="file" accept=".xlsx,.csv" disabled={!pickup || upload.isPending} onChange={e => void fileSelected(e.target.files?.[0])} /></label><button type="button" className="wow-primary" disabled={!rows.length || preview.isPending || upload.isPending} onClick={() => preview.mutate(rows)}>{preview.isPending ? "Checking rows…" : "Preview rows"}</button></div>
+    <section className="wow-section"><h2>2. Upload and preview</h2><div className="wow-form-actions"><button className="wow-secondary" type="button" onClick={()=>template()}>Download XLSX template</button><button type="button" className="wow-secondary" onClick={()=>template(true)}>Sample CSV</button><label className="wow-field"><span>Choose XLSX / CSV file (maximum 100 orders)</span><input type="file" accept=".xlsx,.csv" disabled={!pickup || upload.isPending} onChange={e => void fileSelected(e.target.files?.[0])} /></label><button type="button" className="wow-primary" disabled={!rows.length || preview.isPending || upload.isPending} onClick={() => preview.mutate(rows)}>{preview.isPending ? "Checking rows…" : "Preview rows"}</button></div>
       {(error || apiError || pickups.error || sellers.error) && <div className="wow-notice wow-error" role="alert">{error || apiError?.response?.data?.error || apiError?.message || "Unable to load upload options."}</div>}
       {preview.data && <><p>{valid.length} valid · {preview.data.rows.length - valid.length} need correction</p><div className="wow-table-scroll"><table className="wow-table"><thead><tr><th>Spreadsheet row</th><th>Order reference</th><th>Recipient</th><th>Result</th></tr></thead><tbody>{preview.data.rows.map((r: any) => <tr key={r.row}><td>{r.row}</td><td>{r.data?.orderId || "—"}</td><td>{r.data?.name || "—"}</td><td>{r.error || "Ready to import as draft"}</td></tr>)}</tbody></table></div>
         <button className="wow-primary" type="button" disabled={!valid.length || upload.isPending || !!upload.data} onClick={() => upload.mutate()}>{upload.isPending ? "Importing…" : `Import ${valid.length} valid drafts`}</button></>}

@@ -75,8 +75,7 @@ export async function m5cAccount(code?: string) {
 }
 export async function m5cConfigured() {
   try {
-    await m5cAccount();
-    return true;
+    return (await m5cAccounts()).accounts.some(a=>a.enabled);
   } catch {
     return false;
   }

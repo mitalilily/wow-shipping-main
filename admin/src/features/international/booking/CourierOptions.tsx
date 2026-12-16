@@ -17,7 +17,7 @@ export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
         await api.post("/international/calculator", {
           country: form.country,
           originPostalCode: pickup.pincode,
-          postalCode: form.postalCode,
+          postalCode: form.postalCode,city:form.city,currency:form.preferences.currency,
           shipmentType: form.shipmentType,
           purpose: form.preferences.purpose,
           orderValue:
@@ -44,7 +44,7 @@ export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
       ...f,
       carrier: q.carrier,
       requestedCourierId: String(q.id),
-      serviceCode: "",
+      serviceCode: q.carrier==="m5c"?q.serviceCode:"",purchaseCourierId:q.carrier==="m5c"?q.id:"",purchaseName:q.name,
       shipmozo: { ...f.shipmozo },
       skynet: { ...f.skynet },
     }));
@@ -112,6 +112,6 @@ export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
           )}
         </div>
       )}
-    </Section>
+    <small className="block mt-3 text-slate-600">Foreign currency conversion - <a href="https://www.exchangerate-api.com" rel="noreferrer" target="_blank">Rates by ExchangeRate-API</a></small></Section>
   );
 }

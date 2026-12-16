@@ -1,3 +1,4 @@
+import { Purchase, Help } from "./Purchase";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -84,6 +85,16 @@ export default function InternationalPricingPage() {
   const available = (query.data?.catalog || []).filter(
     (c: any) => !allRows.some((r: any) => r.id === c.id),
   );
+  const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  function status(r: any) {
+    if (!r.enabled) return "Disabled";
+    if (r.carrier === "m5c") {
+      if (!r.hasCard) return "Rates needed";
+      if (r.start && r.start > today) return "Scheduled";
+      if (r.end && r.end < today) return "Expired";
+    } else if (r.rateSource !== "live") return "Quote unavailable";
+    return r.percent == null ? "Margin needed" : "Pricing ready";
+  }
   const canEdit = !!query.data?.plan?.is_active;
   return (
     <div className="space-y-4">
@@ -156,6 +167,13 @@ export default function InternationalPricingPage() {
       <div className="themed-table rounded-xl border border-border-light overflow-hidden bg-background-elevated">
         <Table
           size="small"
+          key={plan}
+          expandable={{
+            rowExpandable: (r: any) => r.carrier === "m5c",
+            expandedRowRender: (r: any) => (
+              <Purchase id={r.id} refresh={refresh} />
+            ),
+          }}
           loading={query.isLoading}
           dataSource={rows}
           rowKey="id"
@@ -170,7 +188,12 @@ export default function InternationalPricingPage() {
               ),
             },
             {
-              title: "Margin",
+              title: (
+                <>
+                  Margin{" "}
+                  <Help text="M5C margin is applied before GST. A blank margin keeps booking unavailable." />
+                </>
+              ),
               render: (_: any, r: any) =>
                 r.percent == null ? (
                   <Tag color="orange">Not configured</Tag>
@@ -181,20 +204,8 @@ export default function InternationalPricingPage() {
             {
               title: "Status",
               render: (_: any, r: any) => (
-                <Tag
-                  color={
-                    !r.enabled || r.percent == null || r.rateSource !== "live"
-                      ? "orange"
-                      : "green"
-                  }
-                >
-                  {!r.enabled
-                    ? "Disabled"
-                    : r.percent == null
-                      ? "Rate required"
-                      : r.rateSource !== "live"
-                        ? "Quote API pending"
-                        : "Pricing ready"}
+                <Tag color={status(r) === "Pricing ready" ? "green" : "orange"}>
+                  {status(r)}
                 </Tag>
               ),
             },
@@ -283,6 +294,7 @@ export default function InternationalPricingPage() {
           <Form.Item
             name="percent"
             label="Margin / increment (%)"
+            tooltip="For M5C this applies to freight and charges before GST."
             rules={[{ required: true, message: "Enter your percentage" }]}
           >
             <InputNumber
@@ -298,10 +310,10 @@ export default function InternationalPricingPage() {
           Added to this courier’s verified cost for this plan. Enter 0
           explicitly for at-cost pricing.
         </p>
-        {editing?.rateSource !== "live" && (
+        {editing?.carrier === "m5c" && (
           <p className="text-xs text-muted mt-2">
-            Margin can be saved. Booking stays unavailable until this courier
-            supplies a verified cost quote.
+            Margin applies before GST. Expand the courier to update purchase
+            rates.
           </p>
         )}
       </Modal>

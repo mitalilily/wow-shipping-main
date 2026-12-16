@@ -1,3 +1,4 @@
+import {inrOffers} from "../services/inr.js";
 import {
   internationalMarkup,
   internationalOfferRules,
@@ -138,16 +139,14 @@ shipmozoInternationalRouter.post(
         shipmozoInternationalRatePayload(data, pickup, destination.countryId),
       ),
     );
-    const pricedOffers = offers.flatMap((offer) => {
+    const pricedOffers = (await inrOffers(offers,"total_charges")).flatMap((offer) => {
       const rule = rules.find((r) => r.remoteId === String(offer.id));
       return rule
         ? [
             {
               ...offer,
               wowPrice: internationalPrice(
-                offer.total_charges,
-                rule.policy,
-                offer.currency || "INR",
+                offer.inrTotal,rule.policy,
               ),
             },
           ]

@@ -100,7 +100,7 @@ export function BulkImportModal({ isOpen, onClose }: BulkImportModalProps) {
     onClose();
   }
 
-  function handleDownloadTemplate() {
+  function handleDownloadTemplate(csv=false) {
     const headers = COLUMNS.map((c) => c.header);
     const example = COLUMNS.map((c) => c.example);
     const wb = XLSX.utils.book_new();
@@ -119,7 +119,7 @@ export function BulkImportModal({ isOpen, onClose }: BulkImportModalProps) {
     guide["!cols"] = [{ wch: 20 }, { wch: 12 }, { wch: 32 }];
     XLSX.utils.book_append_sheet(wb, guide, "Field Guide");
 
-    downloadWorkbook(wb, "pickup-addresses-template.xlsx");
+    downloadWorkbook(wb,csv?"pickup-addresses.csv":"pickup-addresses-template.xlsx");
   }
 
   async function handleFile(file: File) {
@@ -212,12 +212,12 @@ export function BulkImportModal({ isOpen, onClose }: BulkImportModalProps) {
                       </div>
                       <button
                         type="button"
-                        onClick={handleDownloadTemplate}
+                        onClick={()=>handleDownloadTemplate()}
                         className="shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-primary border border-primary/30 hover:bg-primary/[0.06] transition-colors"
                       >
                         <Download className="w-4 h-4" />
                         Template
-                      </button>
+                      </button><button type="button" className="text-sm text-primary" onClick={()=>handleDownloadTemplate(true)}>Sample CSV</button>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {COLUMNS.map((c) => (

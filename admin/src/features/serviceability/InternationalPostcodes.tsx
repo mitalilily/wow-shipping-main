@@ -1,3 +1,4 @@
+import {Areas} from "../international-pricing/Areas";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -104,6 +105,7 @@ export function InternationalPostcodes() {
               }}
             />
           </label>
+          <Areas/>
           <Button
             type="primary"
             className="self-end"

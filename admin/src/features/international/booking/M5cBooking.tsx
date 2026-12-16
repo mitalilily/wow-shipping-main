@@ -1,6 +1,6 @@
 // Shared booking flow mirrored from seller panel; keep API contracts aligned.
 import { useState, useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { errorMessage, Field, Notice, Section } from "./common";
 export function M5cBooking({
@@ -29,21 +29,9 @@ export function M5cBooking({
     setQuote(undefined);
     setConfirmed(false);
   }, [form]);
-  const services = useQuery({
-    queryKey: ["m5c-services", form.country, form.shipmentType, form.packages],
-    queryFn: async () =>
-      (
-        await api.get("/international/m5c/services", {
-          params: {
-            country: form.country,
-            shipmentType: form.shipmentType,
-            packages: JSON.stringify(form.packages),
-          },
-        })
-      ).data.services,
-  });
   const action = useMutation({
     mutationFn: async (kind: string) => {
+      if(kind==="quote"||kind==="otp") await api.put(`/international/orders/${id}`,{data:form,submit:false})
       if (kind === "label") {
         const r = await api.get(`/international/m5c/orders/${id}/label`, {
           responseType: "blob",
@@ -94,39 +82,16 @@ export function M5cBooking({
           This reference has been submitted. Check its status with courier
           before any retry; it is locked to prevent duplicate shipments.
         </Notice>
-      </Section>
+      <small className="block mt-3 text-slate-600">Foreign currency conversion - <a href="https://www.exchangerate-api.com" rel="noreferrer" target="_blank">Rates by ExchangeRate-API</a></small></Section>
     );
   return (
     <Section
       title="International courier service"
-      description="Choose your account’s live service, save the order, then submit it to courier."
+      description={form.purchaseName||form.serviceCode}
     >
-      {services.error && <Notice error>{errorMessage(services.error)}</Notice>}
       {action.error && <Notice error>{errorMessage(action.error)}</Notice>}
       {!booked && (
         <>
-          <Field label="Service">
-            <select
-              value={form.serviceCode || ""}
-              onChange={(e) =>
-                setForm({ ...form, serviceCode: e.target.value })
-              }
-            >
-              <option value="">Select service</option>
-              {services.data?.map((s: any) => (
-                <option key={s.code} value={s.code}>
-                  {s.code} · {s.name} · {s.sector}
-                </option>
-              ))}
-            </select>
-          </Field>
-          {services.data?.length === 0 && (
-            <Notice>
-              No priced services are available for this destination, shipment
-              type and weight on your plan. Complete package details or ask your
-              account manager to configure rates.
-            </Notice>
-          )}
           {form.customsRoute === "CSB-V" && (
             <Field label="Export type confirmed by courier">
               <input
@@ -162,7 +127,7 @@ export function M5cBooking({
                 ))}
               </div>
             ))}
-          <Field
+          {/dhl/i.test(form.purchaseName||"") && <Field
             label="Shipper KYC attachment (for DHL when required)"
             optional
           >
@@ -189,15 +154,10 @@ export function M5cBooking({
                 reader.readAsDataURL(file);
               }}
             />
-          </Field>
-          <Notice>
-            Save changes with Add Order before booking. courier charges the
-            configured provider account. The API has no quote endpoint; no WOW
-            wallet amount is calculated or debited here.
-          </Notice>
+          </Field>}
           {id && (
             <>
-              <Field label="DHL OTP (when required)" optional>
+              {/dhl/i.test(form.purchaseName||"") && <> <Field label="DHL OTP (when required)" optional>
                 <input
                   autoComplete="one-time-code"
                   value={otp}
@@ -218,7 +178,7 @@ export function M5cBooking({
                 }}
               >
                 Request DHL OTP
-              </button>
+              </button></>}
               <button
                 type="button"
                 className="wow-secondary"
@@ -286,6 +246,6 @@ export function M5cBooking({
           {e.EventDate} {e.EventTime} · {e.EventDescription} · {e.Location}
         </p>
       ))}
-    </Section>
+    <small className="block mt-3 text-slate-600">Foreign currency conversion - <a href="https://www.exchangerate-api.com" rel="noreferrer" target="_blank">Rates by ExchangeRate-API</a></small></Section>
   );
 }
