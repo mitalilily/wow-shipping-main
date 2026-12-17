@@ -281,7 +281,7 @@ export default function DashboardPage() {
               <Package size={15} />
               Book Shipment
             </Link>
-            <Link to="/order-tracking">
+            <Link to="/orders?panel=track">
               <Truck size={15} />
               Track Order
             </Link>

@@ -1180,7 +1180,11 @@ export function createInternationalAdminRouter(demo = false) {
         sql`SELECT id,name,email,seller_code FROM users WHERE role='user' AND parent_user_id IS NULL AND (${scope}::uuid IS NULL OR id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
       );
       const orders = await rows(
-        sql`SELECT * FROM wowshipping_international_orders WHERE (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY created_at DESC LIMIT 1000`,
+        sql`SELECT o.*, c.selling_price AS international_selling_price, c.status AS international_billing_status
+            FROM wowshipping_international_orders o
+            LEFT JOIN wowshipping_international_charges c ON c.order_id=o.id
+            WHERE (${scope}::uuid IS NULL OR o.user_id=${scope}::uuid)
+            ORDER BY o.created_at DESC LIMIT 1000`,
       );
       const profiles = await rows(
         sql`SELECT user_id,section,status,review_note,revision,updated_at FROM wowshipping_international_profiles WHERE section IN ('kyc','bank') AND (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY updated_at DESC`,

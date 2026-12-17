@@ -16,9 +16,6 @@ import {
   message,
 } from "antd";
 import {
-  Package,
-  Truck,
-  Plus,
   Filter,
   Download,
   RefreshCw,
@@ -26,7 +23,6 @@ import {
   Search,
   MoreHorizontal,
   MapPin,
-  ChevronDown,
 } from "lucide-react";
 import dayjs from "dayjs";
 import { useAdminOrders } from "./queries";
@@ -39,6 +35,9 @@ import { api } from "@/lib/api";
 import { downloadBlob, formatCurrency } from "@/lib/utils";
 import type { OrderListItem } from "./types";
 import { STATUS_CONFIG } from "./config";
+import { OrderListHeader, OrderListDrawer, OrderTotals } from "./OrderWorkspace";
+import DomesticBulkUpload from "@/features/operations/OrderWorkflowPage";
+import DomesticTracking from "@/features/order-tracking";
 
 const bookingStages = [
   ["new", "New"],
@@ -72,14 +71,14 @@ const stageStatuses: Record<string, string[]> = {
 export default function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const stage = params.get("stage") ?? (params.get("status") ? "all" : "new");
+  const stage = params.get("stage") || "all";
   const [search, setSearch] = useState(params.get("search") ?? "");
   useEffect(() => {
     setSearch(params.get("search") ?? "");
     setPage(1);
   }, [params.get("search")]);
-  const [orderType, setOrderType] = useState<string | undefined>(params.get("type") === "B2B" ? "B2B" : "B2C"),
-    [page, setPage] = useState(1),
+  const orderType = ["B2C", "B2B"].includes(params.get("type") || "") ? params.get("type")! : undefined;
+  const [page, setPage] = useState(1),
     [limit, setLimit] = useState(25);
   const [selected, setSelected] = useState<string[]>([]),
     [filterOpen, setFilterOpen] = useState(false),
@@ -110,8 +109,17 @@ export default function OrdersPage() {
   });
   const rows = query.data?.orders ?? [],
     counts = query.data?.stageCounts ?? {};
+  function showTracking(awb: string) {
+    const next = new URLSearchParams(params);
+    next.set("panel", "track");
+    next.set("awb", awb);
+    setParams(next);
+  }
   function switchStage(value: string) {
-    setParams({ ...Object.fromEntries(params), stage: value });
+    const next = new URLSearchParams(params);
+    next.set("stage", value);
+    next.delete("status");
+    setParams(next);
     setSelected([]);
     setPage(1);
   }
@@ -225,7 +233,7 @@ export default function OrdersPage() {
   }
   const columns = [
     {
-      title: "Order Details",
+      title: "Order",
       key: "order",
       width: 195,
       render: (_: unknown, r: OrderListItem) => (
@@ -234,39 +242,26 @@ export default function OrdersPage() {
             <strong>Order #{r.orderId}</strong>
           </Link>
           <p className="portal-row-secondary">
-            {[r.user?.name, r.user?.businessName].filter(Boolean).join(" · ")}
+            {dayjs(r.createdAt).format("DD MMM YYYY")} · {String(r.orderType || "B2C").toUpperCase()}
           </p>
-          {r.awb && <p className="portal-row-secondary">AWB: {r.awb}</p>}
         </div>
       ),
     },
     {
-      title: "Seller Details",
+      title: "Seller",
       key: "seller",
       width: 190,
       render: (_: unknown, r: OrderListItem) => (
-        <div className="flex gap-3">
-          <span className="portal-avatar shrink-0 !rounded-lg">
-            {(r.pickupAddress?.nickname || "WH").slice(0, 2).toUpperCase()}
-          </span>
-          <div>
-            <strong>
-              {r.pickupAddress?.nickname || "No warehouse selected"}
-            </strong>
-            <p className="portal-row-secondary">
-              {r.pickupAddress?.contactName} {r.pickupAddress?.phone}
-            </p>
-            <p className="portal-row-secondary">
-              {[r.pickupAddress?.addressLine1, r.pickupAddress?.city]
-                .filter(Boolean)
-                .join(", ")}
-            </p>
-          </div>
+        <div>
+          <strong>{r.user?.businessName || r.user?.name || "Seller"}</strong>
+          <p className="portal-row-secondary">
+            {[r.user?.sellerCode, r.pickupAddress?.nickname].filter(Boolean).join(" · ") || "Pickup pending"}
+          </p>
         </div>
       ),
     },
     {
-      title: "Customer Details",
+      title: "Recipient",
       key: "customer",
       width: 175,
       render: (_: unknown, r: OrderListItem) => (
@@ -276,7 +271,9 @@ export default function OrdersPage() {
           </span>
           <div>
             <strong>{r.deliveryAddress.contactName}</strong>
-            <p className="portal-row-secondary">{r.deliveryAddress.phone}</p>
+            <p className="portal-row-secondary">
+              {[r.deliveryAddress.city, r.deliveryAddress.pincode].filter(Boolean).join(" · ") || r.deliveryAddress.phone}
+            </p>
             <button
               className="portal-inline-link mt-1"
               onClick={() => address(r)}
@@ -288,18 +285,14 @@ export default function OrdersPage() {
       ),
     },
     {
-      title: "Package Details",
+      title: "Package",
       key: "package",
       width: 185,
       render: (_: unknown, r: OrderListItem) => (
         <div>
-          <strong>Dead {(Number(r.weight) / 1000).toFixed(2)} Kg</strong>
+          <strong>{(Number(r.weight) / 1000).toFixed(2)} kg</strong>
           <p className="portal-row-secondary">
-            {r.length ?? "—"}×{r.breadth ?? "—"}×{r.height ?? "—"} cm · Vol{" "}
-            {r.length && r.breadth && r.height
-              ? ((r.length * r.breadth * r.height) / 5000).toFixed(2)
-              : "—"}{" "}
-            Kg
+            {r.length ?? "—"} × {r.breadth ?? "—"} × {r.height ?? "—"} cm
           </p>
           <Tag color={r.paymentType === "cod" ? "orange" : "green"}>
             {r.paymentType === "cod" ? "COD" : "Prepaid"}
@@ -328,6 +321,17 @@ export default function OrdersPage() {
       ),
     },
     {
+      title: "Courier / AWB",
+      key: "courier",
+      width: 160,
+      render: (_: unknown, r: OrderListItem) => (
+        <div>
+          <strong>{r.courier?.name || (r.awb ? r.serviceProvider?.replace(/_/g, " ") || "Courier service" : "Awaiting booking")}</strong>
+          {r.awb && <Button type="link" size="small" className="!px-0" onClick={() => showTracking(r.awb)}>{r.awb}</Button>}
+        </div>
+      ),
+    },
+    {
       title: "Status",
       key: "status",
       width: 145,
@@ -338,35 +342,32 @@ export default function OrdersPage() {
               ? "New"
               : (STATUS_CONFIG[r.status]?.label ?? r.status)}
           </Tag>
-          <p className="portal-row-secondary">
-            {dayjs(r.createdAt).format("DD MMM YYYY - hh:mm A")}
-          </p>
+          {r.awb && Number(r.rate?.totalCharge) > 0 && <p className="portal-row-secondary">{formatCurrency(r.rate.totalCharge)} shipping</p>}
         </div>
       ),
     },
     {
-      title: "Action",
+      title: "Actions",
       key: "action",
       width: 170,
       fixed: "right" as const,
       render: (_: unknown, r: OrderListItem) => (
         <Space>
-          {!r.awb ? (
+          {!r.awb && ["draft", "ready_to_ship"].includes(r.status) ? (
             <Button
               type="primary"
               disabled={!canBook}
-              onClick={() => navigate(`/orders/create?draft=${r.id}`)}
+              onClick={() => navigate(`/orders/create?type=${String(r.orderType).toUpperCase() === "B2B" ? "B2B" : "B2C"}&draft=${r.id}`)}
             >
-              Ship now
+              Edit / Book
             </Button>
-          ) : (
+          ) : r.awb ? (
             <Button
-              size="small"
               onClick={() => void document("labels", [r.id])}
             >
               Label
             </Button>
-          )}
+          ) : <Button onClick={() => navigate(`/orders/${r.id}`)}>View</Button>}
           <Dropdown
             trigger={["click"]}
             menu={{
@@ -394,8 +395,7 @@ export default function OrdersPage() {
               ],
               onClick: ({ key }) => {
                 if (key === "view") navigate(`/orders/${r.id}`);
-                else if (key === "track")
-                  navigate(`/order-tracking?awb=${encodeURIComponent(r.awb)}`);
+                else if (key === "track") showTracking(r.awb);
                 else if (key === "pickup")
                   navigate("/pickup-requests?create=1");
                 else if (key === "cancel")
@@ -421,65 +421,55 @@ export default function OrdersPage() {
       ),
     },
   ];
-  const stageButtons = (stages: string[][]) => (
-    <div className="portal-stage-tabs">
-      {stages.map(([key, label]) => (
-        <button
-          key={key}
-          className={stage === key ? "is-active" : ""}
-          onClick={() => switchStage(key)}
-        >
-          {label}
-          <b>{counts[key] ?? 0}</b>
-        </button>
-      ))}
-    </div>
-  );
   return (
-    <section className="portal-panel">
-      <div className="portal-toolbar portal-order-topbar">
-        <div className="portal-order-type">
-          <Link to="/orders/international">International</Link>
-          {["B2C", "B2B", "All"].map((value) => (
-            <button
-              key={value}
-              className={(orderType ?? "All") === value ? "is-active" : ""}
-              onClick={() => {
-                setOrderType(value === "All" ? undefined : value);
-                setPage(1);
-                setSelected([]);
-              }}
-            >
-              {value === "B2C" ? (
-                <Package size={14} />
-              ) : value === "B2B" ? (
-                <Truck size={14} />
-              ) : null}
-              {value}
-            </button>
-          ))}
-        </div>
-        <Dropdown
-          trigger={["click"]}
-          menu={{
-            items: [
-              { key: "B2C", label: "Create B2C Order" },
-              { key: "B2B", label: "Create B2B Order" },
-            ],
-            onClick: ({ key }) => navigate(`/orders/create?type=${key}`),
+    <div className="order-workspace">
+      <OrderListHeader canCreate={canBook} />
+      <section className="portal-panel">
+      <OrderTotals metrics={[
+        { label: "Total", value: Object.values(counts).reduce((total, count) => total + count, 0) },
+        { label: "Pending pickup", value: counts.pickup ?? 0, tone: "warning" },
+        { label: "In transit", value: counts.transit ?? 0, tone: "active" },
+        { label: "Delivered", value: counts.delivered ?? 0, tone: "delivered" },
+        { label: "RTO", value: counts.rto ?? 0, tone: "warning" },
+        { label: "Cancelled", value: counts.cancelled ?? 0 },
+      ]} />
+      <div className="order-table-toolbar">
+        <Input
+          aria-label="Search domestic orders"
+          prefix={<Search size={15} />}
+          placeholder="Order ID, AWB, or customer"
+          allowClear
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+            setSelected([]);
           }}
-        >
-          <Button
-            type="primary"
-            disabled={!canBook}
-            icon={<Plus size={15} />}
-            style={{ height: 41 }}
-          >
-            Add Order <ChevronDown size={12} />
-          </Button>
-        </Dropdown>
+        />
+        <Select aria-label="Shipment status" className="order-status-filter"
+          value={params.get("status") ? undefined : stage}
+          placeholder={params.get("status")?.replace(/_/g, " ") || "All statuses"}
+          options={[["all","All statuses"], ...bookingStages, ...journeyStages, ...moreStages.filter(([key]) => key !== "all")].map(([value, label]) => ({
+            value, label: value === "all" ? label : `${label} (${counts[value] ?? 0})`,
+          }))}
+          onChange={switchStage}
+        />
+        <Select
+          aria-label="Domestic shipment type"
+          className="order-type-filter"
+          value={orderType ?? "all"}
+          options={[{ value: "all", label: "B2C & B2B" }, { value: "B2C", label: "B2C" }, { value: "B2B", label: "B2B" }]}
+          onChange={value => {
+            const next = new URLSearchParams(params);
+            if (value === "all") next.delete("type");
+            else next.set("type", value);
+            setParams(next);
+            setPage(1);
+            setSelected([]);
+          }}
+        />
         <Button icon={<Filter size={14} />} onClick={() => setFilterOpen(true)}>
-          Filter
+          More filters
         </Button>
         <Button
           icon={<Download size={14} />}
@@ -494,21 +484,8 @@ export default function OrdersPage() {
           disabled={!canBook}
           onClick={() => void sync()}
         >
-          Sync Job
+          Sync status
         </Button>
-      </div>
-      <div className="portal-table-search">
-        <Input
-          aria-label="Search orders"
-          prefix={<Search size={15} />}
-          placeholder="Search records…"
-          allowClear
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-        />
         <Dropdown
           trigger={["click"]}
           dropdownRender={() => (
@@ -544,34 +521,8 @@ export default function OrdersPage() {
           onClick={() => void query.refetch()}
         />
       </div>
-      <div className="portal-stage-groups">
-        <div className="portal-stage-group">
-          <small>Shipment Booking</small>
-          {stageButtons(bookingStages)}
-        </div>
-        <div className="portal-stage-group flex-1">
-          <small>Shipment Journey</small>
-          {stageButtons(journeyStages)}
-        </div>
-        <div className="self-end">
-          <Dropdown
-            trigger={["click"]}
-            menu={{
-              items: moreStages.map(([key, label]) => ({
-                key,
-                label: `${label} (${key === "all" ? Object.values(counts).reduce((a, b) => a + b, 0) : (counts[key] ?? 0)})`,
-              })),
-              onClick: ({ key }) => switchStage(key),
-            }}
-          >
-            <Button type="primary">
-              More <ChevronDown size={12} />
-            </Button>
-          </Dropdown>
-        </div>
-      </div>
       {!!selected.length && (
-        <div className="px-5 pb-4 flex gap-3 items-center">
+        <div className="order-table-toolbar order-selection-bar">
           <b>{selected.length} selected</b>
           <Button onClick={() => void document("labels")}>Print Labels</Button>
           <Button onClick={() => void document("invoices")}>
@@ -599,7 +550,7 @@ export default function OrdersPage() {
           selectedRowKeys: selected,
           onChange: (keys) => setSelected(keys as string[]),
         }}
-        scroll={{ x: 1100 }}
+        scroll={{ x: 1250 }}
         pagination={{
           current: page,
           pageSize: limit,
@@ -692,6 +643,9 @@ export default function OrdersPage() {
           </Button>
         </div>
       </Drawer>
-    </section>
+      </section>
+      <OrderListDrawer kind="track" title="Track domestic shipment"><DomesticTracking /></OrderListDrawer>
+      {canBook && <OrderListDrawer kind="upload" title="Bulk upload domestic orders"><DomesticBulkUpload /></OrderListDrawer>}
+    </div>
   );
 }

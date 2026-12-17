@@ -1,16 +1,12 @@
-import { Link } from "react-router-dom";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
   Form,
-  Input,
-  InputNumber,
   Select,
   Space,
   Table,
-  Tabs,
   Upload,
   message, Modal,
 } from "antd";
@@ -18,6 +14,7 @@ import { FileSpreadsheet } from "lucide-react";
 import { api } from "@/lib/api";
 import { useUsers } from "@/features/users/queries";
 import { formatCurrency } from "@/lib/utils";
+import { ORDERS_KEY } from "@/features/orders/queries";
 
 type Row = Record<string, any>;
 const sample =
@@ -66,7 +63,8 @@ function normalize(row: Row) {
   }
   return value;
 }
-export default function OrderWorkflowPage() {
+export default function DomesticBulkUpload() {
+  const cache = useQueryClient();
   const [form] = Form.useForm(),
     seller = Form.useWatch("userId", form),
     warehouse = Form.useWatch("pickupAddressId", form);
@@ -106,6 +104,7 @@ export default function OrderWorkflowPage() {
           userId: row.userId || seller,
         })),
       });
+      void cache.invalidateQueries({ queryKey: ORDERS_KEY });
       setResult(data);
       setSaved(data.results.filter((r: Row) => r.success));
       setRates([]);
@@ -155,6 +154,7 @@ export default function OrderWorkflowPage() {
         pickupAddressId: warehouse,
         items,
       });
+      void cache.invalidateQueries({ queryKey: ORDERS_KEY });
       setResult(data);
       const booked = new Set(
         data.results.filter((r: Row) => r.success).map((r: Row) => r.orderId),
@@ -191,23 +191,12 @@ export default function OrderWorkflowPage() {
     }
     return false;
   }
-  const field = (name: string, label: string, type = "text") => (
-    <Form.Item key={name} name={name} label={label}>
-      <Input type={type} maxLength={500} />
-    </Form.Item>
-  );
   return (
     <div className="space-y-4">
-      <nav className="wow-tabs" aria-label="Bulk upload type"><Link aria-current="page" to="/orders/bulk-create">Domestic</Link><Link to="/international/bulk-upload">International</Link></nav>
       <div className="portal-form-section">
         <Form
           form={form}
           layout="vertical"
-          initialValues={{
-            orderType: "B2C",
-            paymentType: "prepaid",
-            quantity: 1,
-          }}
         >
           <div className="grid sm:grid-cols-2 gap-4">
             <Form.Item
@@ -245,139 +234,66 @@ export default function OrderWorkflowPage() {
               />
             </Form.Item>
           </div>
-          <Tabs activeKey="bulk" tabBarStyle={{display:"none"}}
-            items={[
-              {
-                key: "single",
-                label: "Single Order",
-                children: (
-                  <>
-                    <div className="grid sm:grid-cols-3 gap-x-4">
-                      <Form.Item name="orderType" label="Shipment Type">
-                        <Select
-                          options={[
-                            { value: "B2C", label: "B2C" },
-                            { value: "B2B", label: "B2B" },
-                          ]}
-                        />
-                      </Form.Item>
-                      {field("orderId", "Seller Order ID")}
-                      {field("buyerName", "Customer Name")}
-                      {field("buyerPhone", "Mobile")}
-                      {field("buyerEmail", "Email", "email")}
-                      {field("address", "Address")}
-                      {field("address2", "Address Line 2")}
-                      {field("city", "City")}
-                      {field("state", "State")}
-                      {field("pincode", "Pincode")}
-                      {[
-                        "weight",
-                        "length",
-                        "breadth",
-                        "height",
-                        "orderAmount",
-                        "codAmount",
-                        "quantity",
-                        "unitPrice",
-                      ].map((key) => (
-                        <Form.Item
-                          key={key}
-                          name={key}
-                          label={key === "weight" ? "Weight (g)" : key}
-                        >
-                          <InputNumber className="!w-full" min={0} />
-                        </Form.Item>
-                      ))}
-                      {field("productName", "Product Name")}
-                      {field("companyName", "Company Name (B2B)")}
-                      {field("companyGst", "GST (B2B)")}
-                      <Form.Item name="paymentType" label="Payment Type">
-                        <Select
-                          options={[
-                            { value: "prepaid", label: "Prepaid" },
-                            { value: "cod", label: "COD" },
-                          ]}
-                        />
-                      </Form.Item>
-                    </div>
-                    <Button
-                      type="primary"
-                      loading={busy}
-                      onClick={() => saveRows([form.getFieldsValue(true)])}
-                    >
-                      Save Draft
-                    </Button>
-                  </>
-                ),
-              },
-              {
-                key: "bulk",
-                label: "Bulk Upload",
-                children: (
-                  <div className="space-y-4">
-                    <p className="text-sm text-muted">
-                      Upload CSV or Excel with the sample headers. A row may
-                      include its own userId and pickupAddressId. Weight is in
-                      grams; dimensions are in centimetres. Save drafts before
-                      booking.
-                    </p>
-                    <Space>
-                      <Button
-                        icon={<FileSpreadsheet size={15} />}
-                        onClick={() => {
-                          const url = URL.createObjectURL(
-                            new Blob([sample], { type: "text/csv" }),
-                          );
-                          const a = document.createElement("a");
-                          a.href = url;
-                          a.download = "WOW-bulk-orders.csv";
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        }}
-                      >
-                        Sample Format
-                      </Button>
-                      <Upload
-                        accept=".csv,.xlsx,.xls"
-                        showUploadList={false}
-                        beforeUpload={upload}
-                      >
-                        <Button>Upload File</Button>
-                      </Upload>
-                    </Space>
-                    {imported.length > 0 && (
-                      <>
-                        <Table
-                          rowKey={(_, i) => String(i)}
-                          size="small"
-                          dataSource={imported.slice(0, 20)}
-                          pagination={false}
-                          scroll={{ x: 900 }}
-                          columns={[
-                            "orderId",
-                            "orderType",
-                            "buyerName",
-                            "buyerPhone",
-                            "pincode",
-                            "weight",
-                            "orderAmount",
-                          ].map((key) => ({ title: key, dataIndex: key }))}
-                        />
-                        <p>{imported.length} rows · first 20 shown</p>
-                        <Button
-                          type="primary"
-                          loading={busy}
-                          onClick={() => saveRows(imported)}
-                        >
-                          Save Drafts
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ),
-              },
-            ]}
-          />
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            Upload CSV or Excel with the sample headers. A row may
+            include its own userId and pickupAddressId. Weight is in
+            grams; dimensions are in centimetres. Save drafts before
+            booking.
+          </p>
+          <Space>
+            <Button
+              icon={<FileSpreadsheet size={15} />}
+              onClick={() => {
+                const url = URL.createObjectURL(
+                  new Blob([sample], { type: "text/csv" }),
+                );
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "WOW-bulk-orders.csv";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Sample CSV
+            </Button>
+            <Upload
+              accept=".csv,.xlsx,.xls"
+              showUploadList={false}
+              beforeUpload={upload}
+            >
+              <Button>Choose CSV or Excel</Button>
+            </Upload>
+          </Space>
+          {imported.length > 0 && (
+            <>
+              <Table
+                rowKey={(_, i) => String(i)}
+                size="small"
+                dataSource={imported.slice(0, 20)}
+                pagination={false}
+                scroll={{ x: 900 }}
+                columns={[
+                  "orderId",
+                  "orderType",
+                  "buyerName",
+                  "buyerPhone",
+                  "pincode",
+                  "weight",
+                  "orderAmount",
+                ].map((key) => ({ title: key, dataIndex: key }))}
+              />
+              <p>{imported.length} rows · first 20 shown</p>
+              <Button
+                type="primary"
+                loading={busy}
+                onClick={() => saveRows(imported)}
+              >
+                Import drafts
+              </Button>
+            </>
+          )}
+        </div>
         </Form>
       </div>
       {!!saved.length && (

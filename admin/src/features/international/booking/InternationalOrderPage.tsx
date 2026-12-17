@@ -19,7 +19,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Link,
   useNavigate,
-  useParams,
   useSearchParams,
 } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,7 +32,6 @@ import {
   Field,
   Notice,
   Section,
-  ShippingTabs,
 } from "./common";
 
 const blankProduct = () => ({
@@ -88,8 +86,8 @@ const initialOrder = () => ({
 });
 export function InternationalOrderPage() {
   const defaultsApplied = useRef(false);
-  const { id } = useParams();
   const [search] = useSearchParams();
+  const id = search.get("shipment") || undefined;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [form, setForm] = useState<any>(initialOrder);
@@ -263,7 +261,7 @@ export function InternationalOrderPage() {
       );
       if (!id || submit)
         navigate(
-          `/international/bookings/${order.id}${submit ? "?rates=1" : ""}`,
+          `/orders/create?type=international&shipment=${encodeURIComponent(order.id)}${submit ? "&rates=1" : ""}`,
           { replace: true },
         );
       if (submit)
@@ -325,8 +323,6 @@ export function InternationalOrderPage() {
     !!saved.data && !["draft", "ready"].includes(saved.data.status);
   return (
     <div className="wow-international wow-order-page">
-      <h1>{id ? "International shipment" : "Create international shipment"}</h1>
-      <ShippingTabs international />
       <BookingErrorSummary issues={issues} />
       {kyc.data && kyc.data.status !== "approved" && (
         <Notice>
@@ -335,34 +331,16 @@ export function InternationalOrderPage() {
           <Link to="/international">Complete international KYC</Link>
         </Notice>
       )}
-      <nav className="seller-subtabs" aria-label="Booking mode">
-        <span className="active" aria-current="page">Single shipment</span>
-        <Link className="seller-button" to="/international/bulk-upload">
-          Bulk Upload
-        </Link>
-      </nav>
       {saved.isLoading || (!id && defaults.isLoading) ? (
         <p role="status">Loading order…</p>
       ) : saved.error || (!id && defaults.error) ? (
         <Notice error>{errorMessage(saved.error || defaults.error)}</Notice>
       ) : (
         <>
-          <div className="wow-row">
-            <p className="wow-description">
-              Enter recipient, contents and packages. Your saved exporter
-              details are reused.
-            </p>
-          </div>
-          <div className="wow-order-subnav">
-            <strong>Single shipment</strong>
-            <div>
-              {id && <span className="wow-status">{saved.data?.status}</span>}
-            </div>
-          </div>
           {id && (
-            <p className="wow-description">
-              Reference: {saved.data?.reference}
-            </p>
+            <div className="wow-row"><p className="wow-description">{saved.data?.reference}</p>
+              <span className="wow-status">{saved.data?.status?.replaceAll("_", " ")}</span>
+            </div>
           )}
           {pickupError && <Notice error>{errorMessage(pickupError)}</Notice>}
           <nav className="wow-booking-progress" aria-label="Booking sections">
@@ -718,7 +696,7 @@ export function InternationalOrderPage() {
               />
             )}
             <div className="wow-sticky-actions">
-              <Link className="wow-secondary" to="/international/bookings">
+              <Link className="wow-secondary" to="/orders/international">
                 Back to Orders
               </Link>
               {!readOnly && (

@@ -11,7 +11,6 @@ import {
   XCircle,
   MapPin,
 } from "lucide-react";
-import PageHeader from "@/components/common/PageHeader";
 import AppSpinner from "@/components/common/AppSpinner";
 import DatePresetFilter, { resolveDatePresetRange } from "@/components/common/DatePresetFilter";
 import { useTrackingSearch, useOrderTracking } from "./queries";
@@ -86,12 +85,6 @@ export default function OrderTrackingPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        icon={Search}
-        title="Order Tracking"
-        subtitle="Track any shipment by Order ID, AWB number, email, or phone"
-      /><nav className="wow-tabs" aria-label="Tracking type"><Link aria-current="page" to="/order-tracking">Domestic</Link><Link to="/international/tracking">International</Link></nav>
-
       {/* Search form */}
       <div className="bg-background-elevated border border-border-light rounded-xl p-5">
         <div className="mb-4">

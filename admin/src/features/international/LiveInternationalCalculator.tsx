@@ -38,7 +38,7 @@ export function LiveInternationalCalculator({ admin = false, embedded = false }:
       {!quote.data.quotes.length && <p className="wow-empty">No priced services are available for this shipment. Check plan pricing and destination availability.</p>}
       <div className="wow-carrier-grid">{quote.data.quotes.map((q: any) => <article className="wow-rate-result" key={`${q.carrier}-${q.id}`}><h3>{q.name}</h3><strong>INR {Number(q.total).toFixed(2)}</strong>{q.quoteBasis && <p className="wow-description">{q.quoteBasis}</p>}{!admin && <button type="button" className="wow-primary" onClick={() => {
         sessionStorage.setItem("wow-international-prefill", JSON.stringify({ country: form.country, city:form.city, postalCode: form.postalCode, shipmentType: form.shipmentType, packages: [{ weight: form.weight, length: form.length, breadth: form.breadth, height: form.height }], preferences: { purpose: form.purpose } }));
-        navigate("/international/orders/create");
+        navigate("/orders/create?type=international");
       }}>Create shipment</button>}</article>)}</div></section>}
   </div>;
 }

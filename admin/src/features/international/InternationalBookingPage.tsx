@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   useQuery,
   useQueryClient,
@@ -21,8 +21,8 @@ export default function InternationalBookingPage() {
     },
     [parentCache],
   );
-  const { id } = useParams();
   const [params] = useSearchParams();
+  const id = params.get("shipment") || undefined;
   const [seller, setSeller] = useState(params.get("sellerId") || "");
   const data = useQuery({
     queryKey: ["international-booking-admin"],
@@ -35,7 +35,7 @@ export default function InternationalBookingPage() {
   });
   const owner = id
     ? detail.data?.userId ||
-      data.data?.orders.find((o: any) => o.id === id)?.user_id
+      data.data?.orders?.find((o: any) => o.id === id)?.user_id
     : seller;
   const cache = useMemo(() => new QueryClient({
     defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -53,7 +53,6 @@ export default function InternationalBookingPage() {
   if (!owner)
     return (
       <section className="wow-international wow-section">
-        <h1>International booking</h1>
         <label className="wow-field">
           <span>Book for seller</span>
           <select value={seller} onChange={(e) => setSeller(e.target.value)}>
@@ -71,10 +70,9 @@ export default function InternationalBookingPage() {
   return (
     <>
       <div className="wow-notice">
-        Booking for{" "}
-        {data.data.sellers.find((s: any) => s.id === owner)?.seller_code}. The
-        seller’s plan prices, wallet and exporter profile apply. Your admin
-        action is recorded. <Link to={`/international?sellerId=${owner}`}>View this seller’s KYC & documents</Link>
+        Booking for {data.data.sellers.find((s: any) => s.id === owner)?.seller_code || "selected seller"}.
+        {" "}<Link to={`/international?sellerId=${owner}`}>KYC & documents</Link>
+        {!id && <button className="wow-text-button" type="button" onClick={() => setSeller("")}>Change seller</button>}
       </div>
       <QueryClientProvider client={cache}>
         <InternationalOrderPage key={owner + String(id)} />

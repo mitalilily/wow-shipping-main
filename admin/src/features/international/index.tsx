@@ -94,7 +94,7 @@ export default function InternationalManagementPage({
   };
   return (
     <div className="wow-international">
-      <h1>International KYC & Documents</h1><nav className="wow-tabs"><Link to="/users-management?tab=pending_kyc">Domestic KYC</Link><Link to="/orders/international">Orders</Link><Link to="/international/bookings/create">Book shipment</Link><Link to="/international/tracking">Tracking</Link></nav>
+      <h1>International KYC & Documents</h1><nav className="wow-tabs"><Link to="/users-management?tab=pending_kyc">Domestic KYC</Link><Link to="/orders/international">International Orders</Link><Link to="/orders/create?type=international">Create shipment</Link></nav>
       <p className="wow-description">
         Assign couriers, review seller compliance and maintain international
         rate cards.

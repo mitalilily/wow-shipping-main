@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 export default function InternationalTrackingPage() {
@@ -25,21 +25,13 @@ export default function InternationalTrackingPage() {
     const value = params.get("awb");
     if (value && once.current !== value) {
       once.current = value;
+      setAwb(value);
       tracking.mutate(value);
     }
   }, [params]);
   return (
     <div className="wow-international">
-      <h1>Shipment tracking</h1>
-      <nav className="wow-tabs">
-        <Link to="/order-tracking">Domestic</Link>
-        <Link aria-current="page" to="/international/tracking">
-          International
-        </Link>
-        <Link to="/orders/international">International Orders</Link>
-      </nav>
       <section className="wow-section">
-        <h2>Track international shipment</h2>
         <form
           onSubmit={(e) => {
             e.preventDefault();

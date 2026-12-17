@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Alert, Button, Dropdown, Input, Select, Table, Tag } from "antd";
+import { ChevronDown, MoreHorizontal, RefreshCw, Search, Truck } from "lucide-react";
+import { OrderListDrawer, OrderListHeader, OrderTotals } from "@/features/orders/OrderWorkspace";
+import InternationalBulkUpload from "./InternationalBulkUpload";
+import InternationalTracking from "./InternationalTrackingPage";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { BulkBooking } from "./BulkBooking";
@@ -21,24 +26,23 @@ const names: any = {
   delivered: "Delivered",
   cancelled: "Cancelled",
 };
-export function InternationalOrdersTable({
-  admin = false,
-}: {
-  admin?: boolean;
-}) {
-  const [status, setStatus] = useState("all"),
-    [search, setSearch] = useState(""),
+export function InternationalOrdersTable() {
+  const [params, setParams] = useSearchParams();
+  const requestedStatus = params.get("status") || "all";
+  const status = Object.prototype.hasOwnProperty.call(groups, requestedStatus) ? requestedStatus : "all";
+  const [sellerId, setSellerId] = useState<string>();
+  const [limit, setLimit] = useState(25);
+  const [search, setSearch] = useState(params.get("search") || ""),
     [page, setPage] = useState(1),
     [selection, setSelection] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
-    [booking, setBooking] = useState(false),
-    [tracking, setTracking] = useState<any>();
+    [booking, setBooking] = useState(false);
   const q = useQuery({
-    queryKey: ["international-order-table", admin],
+    queryKey: ["international-order-table"],
     queryFn: async () => {
       const r = (
-        await api.get(admin ? "/international" : "/international/orders")
+        await api.get("/international")
       ).data;
       return { rows: r.orders, sellers: r.sellers || [] };
     },
@@ -53,9 +57,7 @@ export function InternationalOrdersTable({
     body?: any,
     config?: any,
   ) => {
-    const url = admin
-      ? `/international/sellers/${o.user_id}/workspace${path}`
-      : path;
+    const url = `/international/sellers/${o.user_id}/workspace${path}`;
     return (api as any)[method](
       url,
       ...(method === "get" || method === "delete" ? [config] : [body, config]),
@@ -63,23 +65,29 @@ export function InternationalOrdersTable({
   };
   const filtered = rows.filter(
     (o: any) =>
+      (!sellerId || o.user_id === sellerId) &&
       (status === "all" || groups[status].includes(o.status)) &&
       `${o.reference} ${o.awb || ""} ${o.data?.orderId || ""} ${o.data?.name || ""} ${o.data?.country || ""} ${owner(o)?.seller_code || ""} ${owner(o)?.email || ""}`
         .toLowerCase()
-        .includes(search.toLowerCase()),
+        .includes(search.trim().toLowerCase()),
   );
-  const visible = filtered.slice((page - 1) * 20, page * 20),
-    selected = rows.filter((o: any) => selection.includes(o.id));
-  const toggle = (id: string) =>
-    setSelection((s) =>
-      s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
-    );
+  const sellerRows = rows.filter((order: any) => !sellerId || order.user_id === sellerId);
+  const countStatus = (key: string) => key === "all" ? sellerRows.length : sellerRows.filter((order: any) => groups[key].includes(order.status)).length;
+  const selected = rows.filter((o: any) => selection.includes(o.id));
+  const allDrafts = selected.length > 0 && selected.every((o: any) => ["draft", "ready"].includes(o.status));
   const error = (e: any) =>
     e?.response?.data?.error || e.message || "Action failed";
-  const open = (o: any) =>
-    admin
-      ? `/international/bookings/${o.id}?sellerId=${o.user_id}`
-      : `/international/orders/${o.id}`;
+  const open = (o: any) => `/orders/create?type=international&shipment=${encodeURIComponent(o.id)}`;
+  function resetSelection() {
+    setPage(1);
+    setSelection([]);
+  }
+  function showTracking(awb: string) {
+    const next = new URLSearchParams(params);
+    next.set("panel", "track");
+    next.set("awb", awb);
+    setParams(next);
+  }
   async function download(kind: string) {
     setBusy(true);
     setNotice("");
@@ -164,370 +172,153 @@ export function InternationalOrdersTable({
     setBusy(false);
     q.refetch();
   }
-  async function track(o: any) {
-    setBusy(true);
-    try {
-      const r = await request(o, "/international/tracking", "get", undefined, {
-        params: { awb: o.awb },
-      });
-      setTracking(r.data);
-    } catch (e) {
-      setNotice(error(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="wow-international">
-      <div className="wow-row">
-        <div>
-          <h1>International Orders</h1>
-          <p className="wow-description">
-            Manage drafts, shipments, tracking and documents.
-          </p>
-        </div>
-        <div className="wow-form-actions">
-          <Link
-            className="wow-secondary"
-            to={
-              admin
-                ? "/international/bulk-upload"
-                : "/international/orders/bulk-upload"
-            }
-          >
-            Bulk upload
-          </Link>
-          <Link
-            className="wow-primary"
-            to={
-              admin
-                ? "/international/bookings/create"
-                : "/international/orders/create"
-            }
-          >
-            Create shipment
-          </Link>
-        </div>
+  const statusColor: Record<string, string> = {
+    draft: "default", ready: "blue", booking_pending: "orange", booked: "blue",
+    picked_up: "cyan", in_transit: "cyan", customs: "purple",
+    out_for_delivery: "geekblue", delivered: "green", cancelled: "red",
+  };
+  const columns = [
+    { title: "Order", key: "order", width: 190, render: (_: unknown, order: any) => (
+      <>
+        <Link to={open(order)}><strong>{order.data?.orderId || order.reference}</strong></Link>
+        <p className="portal-row-secondary">{new Date(order.createdAt).toLocaleDateString("en-IN")}</p>
+      </>
+    ) },
+    { title: "Seller", key: "seller", width: 156, render: (_: unknown, order: any) => (
+      <>
+        <strong>{owner(order)?.name || owner(order)?.email || "Seller"}</strong>
+        {owner(order)?.seller_code && <p className="portal-row-secondary">{owner(order)?.seller_code}</p>}
+      </>
+    ) },
+    { title: "Recipient", key: "recipient", width: 190, render: (_: unknown, order: any) => (
+      <>
+        <strong>{order.data?.name || "—"}</strong>
+        <p className="portal-row-secondary">{[order.data?.city, order.data?.country, order.data?.postalCode].filter(Boolean).join(" · ")}</p>
+      </>
+    ) },
+    { title: "Package", key: "package", width: 105, render: (_: unknown, order: any) => (
+      <>
+        <strong>{order.data?.weight ? `${order.data.weight} kg` : "—"}</strong>
+        <p className="portal-row-secondary">{order.data?.packages?.length || 1} box(es)</p>
+      </>
+    ) },
+    { title: "Courier / AWB", key: "courier", width: 160, render: (_: unknown, order: any) => (
+      <>
+        <strong>{order.courierName || order.courier_name || (order.awb ? "International courier" : "Awaiting booking")}</strong>
+        {order.awb && <Button type="link" size="small" className="!px-0" icon={<Truck size={13} />} onClick={() => showTracking(order.awb)}>{order.awb}</Button>}
+      </>
+    ) },
+    { title: "Status", key: "status", width: 138, render: (_: unknown, order: any) => (
+      <>
+        <Tag color={statusColor[order.status] || "default"}>{order.status === "booking_pending" ? "Booking pending" : order.status.replaceAll("_", " ")}</Tag>
+        <p className="portal-row-secondary">
+          {order.shippingPrice == null ? "Prepaid" : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(order.shippingPrice)}
+        </p>
+      </>
+    ) },
+    { title: "Actions", key: "actions", width: 170, fixed: "right" as const, render: (_: unknown, order: any) => (
+      <div className="flex gap-2">
+        <Link className={["draft", "ready"].includes(order.status) ? "order-row-action is-primary" : "order-row-action"} to={open(order)}>
+          {["draft", "ready"].includes(order.status) ? "Edit / Book" : "View"}
+        </Link>
+        <Dropdown trigger={["click"]} menu={{ items: [
+          { key: "track", label: "Track shipment", disabled: !order.awb, onClick: () => showTracking(order.awb) },
+          { key: "kyc", label: <Link to={`/international?sellerId=${order.user_id}`}>Seller KYC & documents</Link> },
+        ] }}>
+          <Button aria-label={`More actions for ${order.data?.orderId || order.reference}`} icon={<MoreHorizontal size={16} />} />
+        </Dropdown>
       </div>
-      <nav className="wow-tabs" aria-label="Order type">
-        <Link to={admin ? "/orders?type=B2C" : "/orders?type=B2C"}>B2C</Link>
-        <Link to="/orders?type=B2B">B2B</Link>
-        <Link
-          aria-current="page"
-          to={admin ? "/orders/international" : "/international/orders"}
-        >
-          International
-        </Link>
-      </nav>
-      <nav className="wow-order-navigation" aria-label="Shipping tools">
-        <Link to={admin ? "/order-tracking" : "/tools/order-tracking"}>
-          Domestic tracking
-        </Link>
-        <Link
-          to={
-            admin ? "/international/tracking" : "/tools/international-tracking"
-          }
-        >
-          International tracking
-        </Link>
-        <Link
-          to={
-            admin ? "/rate-calculator" : "/tools/international-rate-calculator"
-          }
-        >
-          Rate calculator
-        </Link>
-        {admin && <Link to="/international">Seller KYC & documents</Link>}
-      </nav>
-      <section className="wow-section">
-        <div
-          className="wow-status-tabs"
-          role="group"
-          aria-label="Shipment status"
-        >
-          {Object.keys(groups).map((s) => (
-            <button
-              type="button"
-              key={s}
-              aria-pressed={s === status}
-              onClick={() => {
-                setStatus(s);
-                setPage(1);
-              }}
-            >
-              {names[s]}{" "}
-              <b>
-                {
-                  rows.filter(
-                    (o: any) => s === "all" || groups[s].includes(o.status),
-                  ).length
-                }
-              </b>
-            </button>
-          ))}
+    ) },
+  ];
+  const availableActions = [
+    { key: "labels", label: "Download labels", disabled: selection.length > 50, onClick: () => void download("label") },
+    { key: "invoices", label: "Download invoices", disabled: selection.length > 50, onClick: () => void download("invoice") },
+    { key: "cancel", label: "Cancel orders", danger: true, onClick: () => void bulk("cancel") },
+    { key: "delete", label: "Delete drafts", danger: true, disabled: !allDrafts, onClick: () => void bulk("delete") },
+  ];
+  return (
+    <div className="order-workspace">
+      <OrderListHeader international />
+      <section className="portal-panel">
+        <OrderTotals metrics={[
+          { label: "Total", value: countStatus("all") },
+          { label: "Drafts", value: countStatus("draft") },
+          { label: "Booking pending", value: countStatus("booking_pending"), tone: "warning" },
+          { label: "In transit", value: countStatus("in_transit"), tone: "active" },
+          { label: "Delivered", value: countStatus("delivered"), tone: "delivered" },
+          { label: "Cancelled", value: countStatus("cancelled") },
+        ]} />
+        <div className="order-table-toolbar">
+          <Input
+            aria-label="Search international orders"
+            prefix={<Search size={15} />}
+            placeholder="Order ID, AWB, recipient, or seller"
+            allowClear
+            value={search}
+            onChange={e => { setSearch(e.target.value); resetSelection(); }}
+          />
+          <Select aria-label="Shipment status" className="order-status-filter" value={status}
+            options={Object.keys(groups).map(value => ({ value, label: value === "all" ? "All statuses" : `${names[value]} (${countStatus(value)})` }))}
+            onChange={value => {
+              const next = new URLSearchParams(params);
+              if (value === "all") next.delete("status");
+              else next.set("status", value);
+              setParams(next);
+              resetSelection();
+            }}
+          />
+          <Select
+            className="order-seller-filter"
+            aria-label="Filter by seller"
+            placeholder="All sellers"
+            showSearch
+            allowClear
+            optionFilterProp="label"
+            value={sellerId}
+            onChange={value => { setSellerId(value); resetSelection(); }}
+            options={(q.data?.sellers || []).map((seller: any) => ({
+              value: seller.id,
+              label: [seller.name || seller.email, seller.seller_code].filter(Boolean).join(" · "),
+            }))}
+          />
+          <Button aria-label="Refresh international orders" icon={<RefreshCw size={15} />} loading={q.isFetching} onClick={() => q.refetch()} />
         </div>
-        <div className="wow-order-toolbar">
-          <label className="wow-field">
-            <span>
-              Search orders, AWB, recipient{admin ? " or seller" : ""}
-            </span>
-            <input
-              value={search}
-              placeholder="Search shipments…"
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-          <button
-            className="wow-secondary"
-            disabled={busy || q.isFetching}
-            onClick={() => q.refetch()}
-          >
-            Refresh
-          </button>
-        </div>
-        {selection.length > 0 && (
-          <div className="wow-bulk-toolbar">
-            <strong>{selection.length} selected</strong>
-            <small>Book up to 20 · Download up to 50 per batch</small>
-            <button
-              disabled={busy || selection.length > 20}
-              onClick={() => setBooking(true)}
-            >
-              Book selected
-            </button>
-            <button
-              disabled={busy || selection.length > 50}
-              onClick={() => download("label")}
-            >
-              Download labels
-            </button>
-            <button
-              disabled={busy || selection.length > 50}
-              onClick={() => download("invoice")}
-            >
-              Download invoices
-            </button>
-            <button disabled={busy} onClick={() => bulk("cancel")}>
-              Cancel selected
-            </button>
-            <button
-              className="wow-danger"
-              disabled={busy}
-              onClick={() => bulk("delete")}
-            >
-              Delete drafts
-            </button>
-            <button onClick={() => setSelection([])}>Clear</button>
+        {selected.length > 0 && (
+          <div className="order-table-toolbar order-selection-bar">
+            <strong>{selected.length} selected</strong>
+            <Button type="primary" disabled={busy || !allDrafts || selected.length > 20} onClick={() => setBooking(true)}>Book selected</Button>
+            <Dropdown menu={{ items: availableActions }} trigger={["click"]} disabled={busy}>
+              <Button>Bulk actions <ChevronDown size={13} /></Button>
+            </Dropdown>
+            <Button type="text" onClick={() => setSelection([])}>Clear</Button>
+            {(!allDrafts || selected.length > 20) && <small>Select up to 20 drafts to book together.</small>}
           </div>
         )}
-        {notice && (
-          <div
-            role="status"
-            className="wow-notice"
-            style={{ whiteSpace: "pre-line" }}
-          >
-            {notice}
-          </div>
-        )}
-        {q.error && (
-          <p role="alert">Unable to load shipments. Refresh to retry.</p>
-        )}
-        {q.isLoading ? (
-          <p role="status">Loading shipments…</p>
-        ) : (
-          <div className="wow-table-scroll">
-            <table className="wow-table wow-orders-table">
-              <thead>
-                <tr>
-                  <th>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all orders on this page"
-                      checked={
-                        visible.length > 0 &&
-                        visible.every((o: any) => selection.includes(o.id))
-                      }
-                      onChange={(e) =>
-                        setSelection((s) =>
-                          e.target.checked
-                            ? [
-                                ...new Set([
-                                  ...s,
-                                  ...visible.map((o: any) => o.id),
-                                ]),
-                              ]
-                            : s.filter(
-                                (x) => !visible.some((o: any) => o.id === x),
-                              ),
-                        )
-                      }
-                    />
-                  </th>
-                  <th>Order details</th>
-                  {admin && <th>Seller</th>}
-                  <th>Recipient / destination</th>
-                  <th>Package</th>
-                  <th>Courier / AWB</th>
-                  <th>Status / payment</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((o: any) => (
-                  <tr key={o.id}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${o.reference}`}
-                        checked={selection.includes(o.id)}
-                        onChange={() => toggle(o.id)}
-                      />
-                    </td>
-                    <td>
-                      <Link to={open(o)}>
-                        {o.data?.orderId || o.reference.slice(0, 18)}
-                      </Link>
-                      <small title={o.reference}>{o.reference}</small>
-                      <small>
-                        {new Date(o.createdAt).toLocaleDateString()}
-                      </small>
-                    </td>
-                    {admin && (
-                      <td>
-                        {owner(o)?.seller_code || "Seller"}
-                        <small>{owner(o)?.name || owner(o)?.email}</small>
-                        <Link to={`/international?sellerId=${o.user_id}`}>
-                          KYC & documents
-                        </Link>
-                      </td>
-                    )}
-                    <td>
-                      {o.data?.name || "—"}
-                      <small>
-                        {o.data?.city} · {o.data?.country}
-                      </small>
-                      <small>{o.data?.postalCode}</small>
-                    </td>
-                    <td>
-                      {o.data?.weight || "—"} kg
-                      <small>{o.data?.packages?.length || 1} package(s)</small>
-                      <small>{o.data?.products?.length || 0} product(s)</small>
-                    </td>
-                    <td>
-                      {o.courierName ||
-                        o.courier_name ||
-                        (o.awb ? "Courier service" : "Awaiting selection")}
-                      <small>
-                        {o.awb ? (
-                          <button
-                            className="wow-text-button"
-                            disabled={busy}
-                            onClick={() => track(o)}
-                          >
-                            {o.awb}
-                          </button>
-                        ) : (
-                          "Not booked"
-                        )}
-                      </small>
-                    </td>
-                    <td>
-                      <span className="wow-status">
-                        {o.status.replaceAll("_", " ")}
-                      </span>
-                      <small>
-                        Prepaid
-                        {o.shippingPrice != null
-                          ? ` · INR ${Number(o.shippingPrice).toFixed(2)}`
-                          : ""}
-                      </small>
-                    </td>
-                    <td>
-                      <Link className="wow-secondary" to={open(o)}>
-                        {["draft", "ready"].includes(o.status)
-                          ? "Edit / Book"
-                          : "View shipment"}
-                      </Link>
-                      {o.awb && (
-                        <button
-                          className="wow-text-button"
-                          onClick={() => track(o)}
-                        >
-                          Track shipment
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!filtered.length && (
-              <div className="wow-empty">No orders match these filters.</div>
-            )}
-          </div>
-        )}
-        <div className="wow-row">
-          <span>
-            {filtered.length} shipment(s) · Page {page} of{" "}
-            {Math.max(1, Math.ceil(filtered.length / 20))}
-          </span>
-          <div className="wow-form-actions">
-            <button
-              className="wow-secondary"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Previous
-            </button>
-            <button
-              className="wow-secondary"
-              disabled={page * 20 >= filtered.length}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      </section>
-      {tracking && (
-        <section className="wow-section">
-          <div className="wow-row">
-            <h2>Tracking · {tracking.order.awb}</h2>
-            <button
-              className="wow-secondary"
-              onClick={() => setTracking(undefined)}
-            >
-              Close tracking
-            </button>
-          </div>
-          <p>{tracking.message}</p>
-          <ol className="wow-tracking-timeline">
-            {tracking.events?.map((e: any, i: number) => (
-              <li key={i}>
-                <strong>{e.title || e.status}</strong>
-                <p>{e.description}</p>
-                <time>{e.occurred_at}</time>
-              </li>
-            ))}
-          </ol>
-          {!tracking.events?.length && (
-            <p>No courier scans are available yet.</p>
-          )}
-        </section>
-      )}
-      {booking && (
-        <BulkBooking
-          orders={selected}
-          request={request}
-          onClose={() => {
-            setBooking(false);
-            setSelection([]);
-            q.refetch();
+        {notice && <p role="status" className="order-list-notice">{notice}</p>}
+        {q.error && <Alert type="error" message="Unable to load international orders" action={<Button onClick={() => q.refetch()}>Retry</Button>} />}
+        <Table
+          className="portal-data-table"
+          rowKey="id"
+          loading={q.isFetching}
+          dataSource={filtered}
+          columns={columns}
+          scroll={{ x: 1100 }}
+          rowSelection={{ selectedRowKeys: selection, onChange: keys => setSelection(keys as string[]) }}
+          pagination={{
+            current: Math.min(page, Math.max(1, Math.ceil(filtered.length / limit))),
+            pageSize: limit, total: filtered.length, showSizeChanger: true,
+            pageSizeOptions: [10, 25, 50, 100],
+            onChange: (next, size) => { setPage(size === limit ? next : 1); setLimit(size); setSelection([]); },
+            showTotal: (count, range) => count ? `${range[0]}–${range[1]} of ${count} orders` : "0 orders",
           }}
+          locale={{ emptyText: "No international orders match these filters" }}
         />
+      </section>
+      <OrderListDrawer kind="track" title="Track international shipment"><InternationalTracking /></OrderListDrawer>
+      <OrderListDrawer kind="upload" title="Bulk upload international orders"><InternationalBulkUpload /></OrderListDrawer>
+      {booking && (
+        <BulkBooking orders={selected} request={request}
+          onClose={() => { setBooking(false); setSelection([]); q.refetch(); }} />
       )}
     </div>
   );

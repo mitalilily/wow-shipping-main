@@ -48,17 +48,8 @@ export const sidebarConfig: SidebarEntry[] = [
     section: "MAIN",
     items: [
       item("Domestic Orders", "/orders", Package),
-      { ...item("Book International Shipment", "/international/bookings/create", Package), requiresRole: "superadmin" },
-      { ...item("Track Shipments", "/order-tracking", Truck) },
-      { ...item("International Tracking", "/international/tracking", Truck), requiresRole: "superadmin" },
       { ...item("International Orders", "/orders/international", Truck), requiresRole: "superadmin" },
-      { ...item("International Bulk Upload", "/international/bulk-upload", Package), requiresRole: "superadmin" },
-      item(
-        "Bulk Orders",
-        "/orders/bulk-create",
-        Package,
-        "order.update_status",
-      ),
+      item("Create Shipment", "/orders/create", Package, "order.update_status"),
       item("NDR Orders", "/ops/ndr", Truck),
       item(
         "Weight Discrepancies",

@@ -1,6 +1,4 @@
-import InternationalTrackingPage from "@/features/international/InternationalTrackingPage";
-import InternationalBookingPage from "@/features/international/InternationalBookingPage";
-import InternationalBulkUpload from "@/features/international/InternationalBulkUpload";
+import { BookingWorkspace, LegacyBookingRedirect, LegacyOrderTool } from "@/features/orders/BookingWorkspace";
 import InternationalOrdersPage from "@/features/international/InternationalOrdersPage";
 import InternationalPricingPage from "@/features/international-pricing";
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -30,7 +28,6 @@ import RtoPage from "@/features/rto";
 import CodRemittancePage from "@/features/cod-remittance";
 import BillingInvoicesPage from "@/features/billing-invoices";
 import RateCalculatorPage from "@/features/rate-calculator";
-import OrderTrackingPage from "@/features/order-tracking";
 import ReportsPage from "@/features/reports";
 import { BlogsListPage, BlogEditorPage } from "@/features/blogs";
 import SupportTicketsPage from "@/features/support-tickets";
@@ -48,8 +45,6 @@ import CreditBillingPage from "@/features/credit-billing";
 import WebhookDeliveriesPage from "@/features/webhooks";
 import OperationsPage from "@/features/operations";
 import OperationalSettingsPage from "@/features/operations/SettingsPage";
-import OrderWorkflowPage from "@/features/operations/OrderWorkflowPage";
-import SingleBookingPage from "@/features/operations/SingleBookingPage";
 import RolesPage from "@/features/admin-staff/RolesPage";
 
 import InternationalManagementPage from "@/features/international";
@@ -110,26 +105,12 @@ export default function App() {
         {/* Orders & Reports */}
         <Route path="orders" element={<OrdersPage />} />
         <Route path="international/bookings" element={<Navigate to="/orders/international" replace />} />
-        <Route path="international/bookings/create" element={<SuperadminRoute><InternationalBookingPage /></SuperadminRoute>} />
-        <Route path="international/bookings/:id" element={<SuperadminRoute><InternationalBookingPage /></SuperadminRoute>} />
+        <Route path="international/bookings/create" element={<LegacyBookingRedirect />} />
+        <Route path="international/bookings/:id" element={<LegacyBookingRedirect />} />
         <Route path="orders/international" element={<SuperadminRoute><InternationalOrdersPage /></SuperadminRoute>} />
-        <Route path="international/bulk-upload" element={<SuperadminRoute><InternationalBulkUpload admin /></SuperadminRoute>} />
-        <Route
-          path="orders/create"
-          element={
-            <PermissionRoute permission="order.update_status">
-              <SingleBookingPage />
-            </PermissionRoute>
-          }
-        />
-        <Route
-          path="orders/bulk-create"
-          element={
-            <PermissionRoute permission="order.update_status">
-              <OrderWorkflowPage />
-            </PermissionRoute>
-          }
-        />
+        <Route path="international/bulk-upload" element={<LegacyOrderTool international panel="upload" />} />
+        <Route path="orders/create" element={<BookingWorkspace />} />
+        <Route path="orders/bulk-create" element={<LegacyOrderTool panel="upload" />} />
         <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route
           path="reports"
@@ -332,8 +313,8 @@ export default function App() {
 
         {/* Tools */}
         <Route path="rate-calculator" element={<RateCalculatorPage />} />
-        <Route path="international/tracking" element={<SuperadminRoute><InternationalTrackingPage /></SuperadminRoute>} />
-        <Route path="order-tracking" element={<OrderTrackingPage />} />
+        <Route path="international/tracking" element={<LegacyOrderTool international panel="track" />} />
+        <Route path="order-tracking" element={<LegacyOrderTool panel="track" />} />
         <Route
           path="api-integration"
           element={<ComingSoon title="API Integration" />}

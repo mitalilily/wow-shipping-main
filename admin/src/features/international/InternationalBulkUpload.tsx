@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import * as XLSX from "xlsx";
 
 const columns = ["orderId", "shipmentType", "purpose", "customsRoute", "country", "postalCode", "state", "city", "address1", "address2", "name", "phone", "email", "company", "orderDate", "invoiceNumber", "invoiceDate", "invoiceType", "currency", "dutyPayer", "weightKg", "lengthCm", "breadthCm", "heightCm", "productName", "productDescription", "hsn", "unitPrice", "quantity", "originCountry", "unit", "documentDescription", "otherPurpose", "otherRoute", "recipientType", "importerName", "importerTaxType", "importerTaxId", "dutyPayerReference", "igst", "incoterm", "lutReference", "lutExpiry", "ecommercePlatform", "marketplaceOrderId", "restrictedDetails", "nonSaleDeclaration", "noCommercialValue", "customsDeclaration", "exporterConfirmed", "ecommerce", "restrictedGoods", "containsBattery", "containsLiquid", "containsFood", "containsMedicine", "documentIds", "packagesJson", "productsJson", "courierSettingsJson"];
-export default function InternationalBulkUpload({ admin = false }: { admin?: boolean }) {
+export default function InternationalBulkUpload() {
   const qc = useQueryClient();
   const [sellerId, setSellerId] = useState("");
   const [pickup, setPickup] = useState("");
@@ -13,10 +12,10 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
   const [rows, setRows] = useState<any[]>([]);
   const [batchId, setBatchId] = useState("");
   const [error, setError] = useState("");
-  const sellers = useQuery({ queryKey: ["bulk-int-sellers"], enabled: admin, queryFn: async () => (await api.get("/international")).data.sellers });
-  const pickups = useQuery({ queryKey: ["bulk-int-pickups", admin, sellerId], enabled: !admin || !!sellerId, queryFn: async () => (await api.get(admin ? `/international/sellers/${sellerId}/workspace/pickup-addresses` : "/pickup-addresses")).data.addresses });
-  const preview = useMutation({ mutationFn: async (input: any[]) => (await api.post("/international/orders/bulk/preview", { rows: input, courierId: courier, ...(admin ? { sellerId } : {}) })).data });
-  const upload = useMutation({ mutationFn: async () => (await api.post("/international/orders/bulk", { batchId, courierId: courier, rows: preview.data.rows.filter((r: any) => !r.error).map((r: any) => r.data), ...(admin ? { sellerId } : {}) })).data,
+  const sellers = useQuery({ queryKey: ["bulk-int-sellers"], queryFn: async () => (await api.get("/international")).data.sellers });
+  const pickups = useQuery({ queryKey: ["bulk-int-pickups", sellerId], enabled: !!sellerId, queryFn: async () => (await api.get(`/international/sellers/${sellerId}/workspace/pickup-addresses`)).data.addresses });
+  const preview = useMutation({ mutationFn: async (input: any[]) => (await api.post("/international/orders/bulk/preview", { rows: input, courierId: courier, sellerId })).data });
+  const upload = useMutation({ mutationFn: async () => (await api.post("/international/orders/bulk", { batchId, courierId: courier, rows: preview.data.rows.filter((r: any) => !r.error).map((r: any) => r.data), sellerId })).data,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["international-orders"] }); qc.invalidateQueries({ queryKey: ["international-order-table"] }); qc.invalidateQueries({ queryKey: ["/international"] }); } });
   const reset = () => { setRows([]); setError(""); preview.reset(); upload.reset(); setBatchId(""); };
   function template(csv=false) {
@@ -65,18 +64,17 @@ export default function InternationalBulkUpload({ admin = false }: { admin?: boo
   }
   const apiError = (preview.error || upload.error) as any;
   const valid = preview.data?.rows.filter((r: any) => !r.error) || [];
-  return <div className="wow-international"><h1>International bulk upload</h1>
-    <nav className="wow-tabs" aria-label="Upload type"><Link to={admin ? "/orders/bulk-create" : "/orders/bulk-upload"}>Domestic</Link><Link aria-current="page" to={admin ? "/international/bulk-upload" : "/international/orders/bulk-upload"}>International</Link></nav>
-    <section className="wow-section"><h2>1. Choose pickup location</h2><div className="wow-field-grid">
-      {admin && <label className="wow-field"><span>Seller</span><select value={sellerId} onChange={e => { setSellerId(e.target.value); setPickup(""); reset(); }}><option value="">Select seller</option>{sellers.data?.map((s: any) => <option key={s.id} value={s.id}>{s.businessName || s.name || s.email}</option>)}</select></label>}
+  return <div className="wow-international wow-form-stack">
+    <section className="wow-section"><h2>Pickup details</h2><div className="wow-field-grid">
+      <label className="wow-field"><span>Seller</span><select value={sellerId} onChange={e => { setSellerId(e.target.value); setPickup(""); reset(); }}><option value="">Select seller</option>{sellers.data?.map((s: any) => <option key={s.id} value={s.id}>{s.businessName || s.name || s.email}</option>)}</select></label>
       <label className="wow-field"><span>Pickup address</span><select value={pickup} onChange={e => { setPickup(e.target.value); reset(); }}><option value="">Select pickup</option>{pickups.data?.filter((p: any) => p.isActive).map((p: any) => <option key={p.id} value={p.id}>{p.nickname || p.contactName} · {p.city} {p.pincode}</option>)}</select></label>
       <p className="wow-description">Couriers are selected after import, once destination availability and live plan prices have been checked.</p>
     </div><p className="wow-description">Imports create drafts. Complete any missing customs fields and confirm declarations before booking; no shipment is purchased by uploading.</p></section>
-    <section className="wow-section"><h2>2. Upload and preview</h2><div className="wow-form-actions"><button className="wow-secondary" type="button" onClick={()=>template()}>Download XLSX template</button><button type="button" className="wow-secondary" onClick={()=>template(true)}>Sample CSV</button><label className="wow-field"><span>Choose XLSX / CSV file (maximum 100 orders)</span><input type="file" accept=".xlsx,.csv" disabled={!pickup || upload.isPending} onChange={e => void fileSelected(e.target.files?.[0])} /></label><button type="button" className="wow-primary" disabled={!rows.length || preview.isPending || upload.isPending} onClick={() => preview.mutate(rows)}>{preview.isPending ? "Checking rows…" : "Preview rows"}</button></div>
+    <section className="wow-section"><h2>Upload file</h2><div className="wow-form-actions"><button className="wow-secondary" type="button" onClick={()=>template()}>Download XLSX template</button><button type="button" className="wow-secondary" onClick={()=>template(true)}>Sample CSV</button><label className="wow-field"><span>Choose XLSX / CSV file (maximum 100 orders)</span><input type="file" accept=".xlsx,.csv" disabled={!pickup || upload.isPending} onChange={e => void fileSelected(e.target.files?.[0])} /></label><button type="button" className="wow-primary" disabled={!rows.length || preview.isPending || upload.isPending} onClick={() => preview.mutate(rows)}>{preview.isPending ? "Checking rows…" : "Preview rows"}</button></div>
       {(error || apiError || pickups.error || sellers.error) && <div className="wow-notice wow-error" role="alert">{error || apiError?.response?.data?.error || apiError?.message || "Unable to load upload options."}</div>}
       {preview.data && <><p>{valid.length} valid · {preview.data.rows.length - valid.length} need correction</p><div className="wow-table-scroll"><table className="wow-table"><thead><tr><th>Spreadsheet row</th><th>Order reference</th><th>Recipient</th><th>Result</th></tr></thead><tbody>{preview.data.rows.map((r: any) => <tr key={r.row}><td>{r.row}</td><td>{r.data?.orderId || "—"}</td><td>{r.data?.name || "—"}</td><td>{r.error || "Ready to import as draft"}</td></tr>)}</tbody></table></div>
         <button className="wow-primary" type="button" disabled={!valid.length || upload.isPending || !!upload.data} onClick={() => upload.mutate()}>{upload.isPending ? "Importing…" : `Import ${valid.length} valid drafts`}</button></>}
-      {upload.data && <div className="wow-notice" role="status">Imported {upload.data.orders.length} international drafts. <Link to={admin ? "/orders/international" : "/international/orders"}>Open International Orders</Link></div>}
+      {upload.data && <div className="wow-notice" role="status">Imported {upload.data.orders.length} drafts. Close this panel to find them in International Orders.</div>}
     </section>
   </div>;
 }

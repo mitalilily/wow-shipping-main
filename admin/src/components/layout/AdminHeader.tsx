@@ -135,7 +135,7 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
         <div className="portal-quick-actions">
           <Link to="/orders/create" title="Add an Order" aria-label="Add an Order"><Plus size={16} /></Link>
           <Link to="/rate-calculator" title="Rate Calculator" aria-label="Rate Calculator"><Calculator size={16} /></Link>
-          <Link to="/order-tracking" title="Track Shipments" aria-label="Track Shipments"><Truck size={16} /></Link>
+          <Link to="/orders?panel=track" title="Track Shipments" aria-label="Track Shipments"><Truck size={16} /></Link>
         </div>
 
         {/* Notification bell */}
