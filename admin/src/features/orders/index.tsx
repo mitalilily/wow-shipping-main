@@ -549,7 +549,10 @@ export default function OrdersPage() {
         rowSelection={{
           selectedRowKeys: selected,
           onChange: (keys) => setSelected(keys as string[]),
-          getCheckboxProps: order => ({ "aria-label": `Select order ${order.orderId}` }),
+          getCheckboxProps: order => {
+            const label = `Select order ${order.orderId}`;
+            return { title: label, "aria-label": label };
+          },
         }}
         locale={{ emptyText: "No domestic orders match these filters" }}
         scroll={{ x: 1250 }}

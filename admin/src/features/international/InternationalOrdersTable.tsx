@@ -306,7 +306,10 @@ export function InternationalOrdersTable() {
           rowSelection={{
             selectedRowKeys: selection,
             onChange: keys => setSelection(keys as string[]),
-            getCheckboxProps: order => ({ "aria-label": `Select order ${order.data?.orderId || order.reference}` }),
+            getCheckboxProps: order => {
+              const label = `Select order ${order.data?.orderId || order.reference}`;
+              return { title: label, "aria-label": label };
+            },
           }}
           pagination={{
             current: Math.min(page, Math.max(1, Math.ceil(filtered.length / limit))),
