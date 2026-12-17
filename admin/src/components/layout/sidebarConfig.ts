@@ -50,6 +50,7 @@ export const sidebarConfig: SidebarEntry[] = [
       item("Domestic Orders", "/orders", Package),
       { ...item("International Orders", "/orders/international", Truck), requiresRole: "superadmin" },
       item("Create Shipment", "/orders/create", Package, "order.update_status"),
+      item("Shipment Tracking", "/order-tracking", MapPin),
       item("NDR Orders", "/ops/ndr", Truck),
       item(
         "Weight Discrepancies",

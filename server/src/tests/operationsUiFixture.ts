@@ -1,5 +1,6 @@
 // Local browser QA only. Uses an ephemeral Postgres engine and no provider accounts.
 import express from "express";
+import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
@@ -27,6 +28,11 @@ import { sql, eq } from 'drizzle-orm';
 import { warehouseInput } from '../services/operationsValidation.js';
 if (process.env.OPERATIONS_UI_QA !== "1")
   throw new Error("Run with OPERATIONS_UI_QA=1");
+process.env.STORE_CREDENTIALS_KEY ??= "1".repeat(64);
+const receipt = {
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV2sAAAAASUVORK5CYII=", "base64"),
+  mimetype: "image/png",
+} as Express.Multer.File;
 const pg = new PGlite(),
   database = drizzle(pg, { schema }) as any;
 const { generateDrizzleJson, generateMigration } = createRequire(
@@ -99,7 +105,8 @@ await ops.submitEnquiry(
 await ops.submitRecharge(
   scope,
   seller,
-  { amount: 250, reference: "QA-ONLY-NO-BANK-TRANSFER" },
+  { amount: 250, reference: "QA-ONLY-NO-BANK-TRANSFER", paymentMethod: "bank" },
+  receipt,
   database,
   1,
 );
@@ -197,7 +204,7 @@ app.get(
     }
   },
 );
-app.post("/api/admin/operations/:resource", async (req, res) => {
+app.post("/api/admin/operations/:resource", multer({ limits: { fileSize: 5 * 1024 * 1024 } }).single("receipt"), async (req, res) => {
   try {
     const resource = req.params.resource;
     const row =
@@ -214,6 +221,7 @@ app.post("/api/admin/operations/:resource", async (req, res) => {
               scope,
               req.body.userId,
               req.body,
+              req.file,
               database,
               1,
             )

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
+  Checkbox,
   DatePicker,
   Form,
   Input,
@@ -36,6 +37,7 @@ import { useCan } from "@/contexts/AuthContext";
 import { useUsers } from "@/features/users/queries";
 import { useDebounce } from "@/hooks/useDebounce";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { RechargeReceipt } from "./RechargeReceipt";
 
 type Resource =
   | "recipients"
@@ -74,7 +76,7 @@ const config = {
   recharges: {
     title: "Recharge Requests",
     icon: Wallet,
-    subtitle: "Verify bank references and approve offline wallet credits",
+    subtitle: "Review UPI and bank transfer receipts before crediting seller wallets",
     create: "Add Request",
   },
 };
@@ -90,7 +92,7 @@ const states: Record<Resource, string[]> = {
     "cancelled",
   ],
   enquiries: ["pending", "accepted", "rejected"],
-  recharges: ["pending", "paid", "rejected"],
+  recharges: ["pending", "paid", "rejected", "cancelled"],
 };
 const errorMessage = (error: any) =>
   error?.response?.data?.error ||
@@ -132,9 +134,11 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
     [editing, setEditing] = useState<Row | null | undefined>(),
     [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
+  const [receipt, setReceipt] = useState<File>();
   const selectedSeller = Form.useWatch("userId", form),
     warehouse = Form.useWatch("warehouseId", form),
-    courier = Form.useWatch("courierId", form);
+    courier = Form.useWatch("courierId", form),
+    decision = Form.useWatch("status", form);
   const debounced = useDebounce(search);
   const canProfile = useCan("seller.update_profile"),
     canPickup = useCan("order.update_status"),
@@ -192,6 +196,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
   }
   function populate(row: Row | null) {
     form.resetFields();
+    setReceipt(undefined);
     setEditing(row);
     if (!row) {
       form.setFieldsValue({
@@ -201,6 +206,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
         country: "India",
         pickupTime: "12:00",
         packageCount: 1,
+        paymentMethod: "bank",
       });
       return;
     }
@@ -217,6 +223,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
       addressLine2: row.address_line_2,
       isActive: row.is_active,
       reviewNote: row.review_note,
+      status: resource === "recharges" && row.status === "pending" ? undefined : row.status,
     });
   }
   async function save() {
@@ -224,6 +231,10 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
     try {
       values = await form.validateFields();
     } catch {
+      return;
+    }
+    if (resource === "recharges" && !editing && !receipt) {
+      message.error("Attach the payment receipt");
       return;
     }
     setSaving(true);
@@ -234,9 +245,18 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
           ? { pickupDate: values.pickupDate.format("YYYY-MM-DD") }
           : {}),
       };
-      const response = editing
-        ? await api.put(`/operations/${resource}/${editing.id}`, payload)
-        : await api.post(`/operations/${resource}`, payload);
+      let response;
+      if (resource === "recharges" && !editing && receipt) {
+        const data = new FormData();
+        for (const key of ["userId", "amount", "reference", "paymentMethod", "notes"])
+          if (payload[key] != null) data.append(key, String(payload[key]));
+        data.append("receipt", receipt);
+        response = await api.post("/operations/recharges", data, { headers: { "Content-Type": "multipart/form-data" } });
+      } else {
+        response = editing
+          ? await api.put(`/operations/${resource}/${editing.id}`, payload)
+          : await api.post(`/operations/${resource}`, payload);
+      }
       const failed = response.data.row?.providerSync?.filter(
         (r: any) => !r.success,
       );
@@ -244,11 +264,16 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
         message.warning(
           "Warehouse saved. A courier rejected registration; review the address before booking.",
         );
-      else message.success("Changes saved");
+      else message.success(resource === "recharges"
+        ? payload.status === "paid" ? "Recharge approved and wallet credited"
+          : payload.status === "rejected" ? "Recharge rejected" : "Recharge request submitted"
+        : "Changes saved");
       setEditing(undefined);
       setParams({});
       void cache.invalidateQueries({ queryKey: ["operations"] });
+      void cache.invalidateQueries({ queryKey: ["operations-record", resource] });
       void cache.invalidateQueries({ queryKey: ["pickup-options"] });
+      if (resource === "recharges") void cache.invalidateQueries({ queryKey: ["wallets"] });
     } catch (error) {
       message.error(errorMessage(error));
     } finally {
@@ -353,8 +378,9 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
         render: (value: string) => formatCurrency(Number(value)),
       },
       { title: "UTR / Reference", dataIndex: "reference" },
-      { title: "Mode", render: () => "Bank transfer" },
-      { title: "Notes", dataIndex: "notes" },
+      { title: "Mode", render: (_: unknown, r: Row) => r.payment_method === "upi" ? "UPI QR" : "Bank transfer" },
+      { title: "Receipt", render: (_: unknown, r: Row) => r.has_receipt ? "Attached" : "—" },
+      { title: "Review note", dataIndex: "review_note" },
     );
   columns.push(
     {
@@ -455,7 +481,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
               onClick={() => open(r)}
             >
               {canEdit && (resource !== "recharges" || r.status === "pending")
-                ? "Edit"
+                ? resource === "recharges" ? "Review" : "Edit"
                 : "View"}
             </Button>
             {resource === "recipients" && canEdit && (
@@ -869,6 +895,9 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
               {resource === "recharges" &&
                 (!editing ? (
                   <>
+                    <Form.Item name="paymentMethod" label="Payment method" rules={required}>
+                      <Select options={[{ value: "upi", label: "UPI QR" }, { value: "bank", label: "Bank transfer" }]} />
+                    </Form.Item>
                     <Form.Item
                       name="amount"
                       label="Amount (INR)"
@@ -880,32 +909,57 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
                     <Form.Item name="notes" label="Notes">
                       <Input.TextArea maxLength={1000} />
                     </Form.Item>
+                    <div className="mb-4">
+                      <label htmlFor="admin-recharge-proof" className="mb-2 block">Payment receipt</label>
+                      <input id="admin-recharge-proof" className="max-w-full" type="file" accept="image/jpeg,image/png,application/pdf"
+                        disabled={saving} onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file && (!["image/jpeg", "image/png", "application/pdf"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+                            message.error("Choose a JPG, PNG or PDF receipt up to 5 MB");
+                            e.target.value = "";
+                            setReceipt(undefined);
+                            return;
+                          }
+                          setReceipt(file);
+                        }} />
+                    </div>
                   </>
                 ) : (
                   <>
                     <p className="mb-4">
                       {editing.seller_name} ·{" "}
                       {formatCurrency(Number(editing.amount))} ·{" "}
-                      {editing.reference}
+                      {editing.payment_method === "upi" ? "UPI QR" : "Bank transfer"} · {editing.reference}
                     </p>
-                    <Alert
-                      className="mb-4"
-                      type="warning"
-                      message="Verify the bank reference and received amount. Marking Paid credits the wallet once; reviewed requests cannot be changed."
-                    />
-                    <Form.Item name="status" label="Decision" rules={required}>
-                      <Select
-                        disabled={editing.status !== "pending"}
-                        options={[
-                          { value: "pending", label: "Pending" },
-                          { value: "paid", label: "Paid" },
-                          { value: "rejected", label: "Rejected" },
-                        ]}
-                      />
-                    </Form.Item>
-                    <Form.Item name="reviewNote" label="Review Note">
-                      <Input.TextArea maxLength={2000} />
-                    </Form.Item>
+                    {editing.notes && <p className="mb-4 whitespace-pre-wrap">{editing.notes}</p>}
+                    <RechargeReceipt key={editing.id} requestId={editing.id} available={!!editing.has_receipt} />
+                    {canWallet && editing.status === "pending" ? (
+                      <>
+                        <Form.Item name="status" label="Decision" rules={required}>
+                          <Select options={[
+                            { value: "paid", label: "Approve and credit wallet" },
+                            { value: "rejected", label: "Reject request" },
+                          ]} />
+                        </Form.Item>
+                        {decision === "paid" && (
+                          <Form.Item name="verified" valuePropName="checked" preserve={false}
+                            rules={[{ validator: (_, value) => value
+                              ? Promise.resolve()
+                              : Promise.reject(new Error("Confirm the matching bank credit to approve.")) }]}>
+                            <Checkbox>I matched the payment reference and amount to a credit in the WOW bank account.</Checkbox>
+                          </Form.Item>
+                        )}
+                        <Form.Item name="reviewNote" label="Review note" rules={decision === "rejected" ? required : []}>
+                          <Input.TextArea maxLength={2000} />
+                        </Form.Item>
+                      </>
+                    ) : (
+                      <div className="space-y-2">
+                        <Status value={editing.status} />
+                        {editing.review_note && <p className="whitespace-pre-wrap">{editing.review_note}</p>}
+                        {editing.transaction_id && <p className="break-all text-sm">Wallet transaction {editing.transaction_id}</p>}
+                      </div>
+                    )}
                   </>
                 ))}
               {resource === "enquiries" && editing && (
@@ -941,7 +995,8 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
                   editing.status !== "pending")
               }
             >
-              Submit
+              {resource === "recharges" && editing && decision === "paid" ? "Approve recharge"
+                : resource === "recharges" && editing && decision === "rejected" ? "Reject recharge" : "Submit"}
             </Button>
           </div>
         </>

@@ -120,14 +120,17 @@ export function rechargeInput(value: unknown) {
       400,
       "Amount must be between ₹1 and ₹5,00,000 with at most two decimals",
     );
+  const reference = text(data.reference, "Payment reference", true, 100).toUpperCase();
+  const referenceKey = reference.replace(/[^A-Z0-9]/g, "");
+  if (referenceKey.length < 6 || !/^[A-Z0-9 ./_-]+$/.test(reference))
+    throw new AppError(400, "Enter the UTR or transaction reference from your payment receipt");
+  if (data.paymentMethod !== "bank" && data.paymentMethod !== "upi")
+    throw new AppError(400, "Choose UPI QR or bank transfer");
   return {
     amount: amount.toFixed(2),
-    reference: text(
-      data.reference,
-      "UTR / bank reference",
-      true,
-      100,
-    ).toUpperCase(),
+    reference,
+    referenceKey,
+    paymentMethod: data.paymentMethod,
     notes: text(data.notes, "Notes", false, 1000),
   };
 }

@@ -15,11 +15,7 @@ import {
   handleGetMyTransactions,
 } from "../controllers/wallet.controller.js";
 import { handleGetMyCreditSummary } from "../controllers/creditBilling.controller.js";
-import {
-  handleGetRechargeSettings,
-  handleCreateRechargeOrder,
-  handleVerifyRecharge,
-} from "../controllers/recharge.controller.js";
+import { handleGetRechargeSettings } from "../controllers/recharge.controller.js";
 import {
   listWalletsValidation,
   walletUserIdValidation,
@@ -27,10 +23,6 @@ import {
   adjustWalletValidation,
   updateWalletRechargeSettingsValidation,
 } from "../validators/wallet.validator.js";
-import {
-  createRechargeOrderValidation,
-  verifyRechargeValidation,
-} from "../validators/recharge.validator.js";
 
 // ── Admin wallet routes ──
 
@@ -54,5 +46,6 @@ customerWalletRouter.get("/balance", asyncHandler(handleGetMyBalance));
 customerWalletRouter.get("/transactions", asyncHandler(handleGetMyTransactions));
 customerWalletRouter.get("/credit-summary", asyncHandler(handleGetMyCreditSummary));
 customerWalletRouter.get("/recharge/settings", asyncHandler(handleGetRechargeSettings));
-customerWalletRouter.post("/recharge/create-order", createRechargeOrderValidation, validate, asyncHandler(handleCreateRechargeOrder));
-customerWalletRouter.post("/recharge/verify", verifyRechargeValidation, validate, asyncHandler(handleVerifyRecharge));
+customerWalletRouter.post(["/recharge/create-order", "/recharge/verify"], (_req, res) => {
+  res.status(410).json({ error: "Use UPI QR or bank transfer in your wallet to request a recharge." });
+});

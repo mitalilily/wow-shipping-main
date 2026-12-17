@@ -37,6 +37,15 @@ CREATE TABLE IF NOT EXISTS wowshipping_recharge_requests (
  review_note text NOT NULL DEFAULT '', reviewed_by uuid REFERENCES users(id), transaction_id uuid REFERENCES wallet_transactions(id),
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS wowshipping_recharges_seller ON wowshipping_recharge_requests(user_id,status,created_at);
+ALTER TABLE wowshipping_recharge_requests ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'bank' CHECK(payment_method IN ('bank','upi'));
+ALTER TABLE wowshipping_recharge_requests DROP CONSTRAINT IF EXISTS wowshipping_recharge_requests_status_check;
+ALTER TABLE wowshipping_recharge_requests ADD CONSTRAINT wowshipping_recharge_requests_status_check CHECK(status IN ('pending','paid','rejected','cancelled'));
+ALTER TABLE wowshipping_recharge_requests DROP CONSTRAINT IF EXISTS wowshipping_recharge_requests_reference_key;
+CREATE INDEX IF NOT EXISTS wowshipping_recharges_reference ON wowshipping_recharge_requests ((regexp_replace(upper(reference),'[^A-Z0-9]','','g'))) WHERE status IN ('pending','paid');
+CREATE TABLE IF NOT EXISTS wowshipping_recharge_receipts (
+ request_id uuid PRIMARY KEY REFERENCES wowshipping_recharge_requests(id) ON DELETE CASCADE,
+ mime text NOT NULL CHECK(mime IN ('image/png','image/jpeg','application/pdf')),
+ digest text NOT NULL, encrypted_data text NOT NULL);
 CREATE TABLE IF NOT EXISTS wowshipping_operations_events (
  id bigserial PRIMARY KEY, actor_id uuid NOT NULL REFERENCES users(id), seller_id uuid REFERENCES users(id),
  resource text NOT NULL, resource_id uuid NOT NULL, action text NOT NULL, details jsonb NOT NULL DEFAULT '{}',

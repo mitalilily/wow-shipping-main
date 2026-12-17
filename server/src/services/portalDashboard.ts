@@ -115,7 +115,7 @@ export async function portalDashboard(
       sql`SELECT coalesce(sum(w.balance),0) AS balance FROM wallets w JOIN users u ON u.id=w.user_id WHERE u.role='user' AND ${owner("w.user_id")}`,
     ),
     rows(
-      sql`SELECT coalesce(sum(t.amount),0) AS amount,count(*)::int AS count FROM wallet_transactions t JOIN wallets w ON w.id=t.wallet_id WHERE t.type='credit' AND t.reason IN ('Wallet recharge via Razorpay','Wallet recharge via bank transfer') AND ${owner("w.user_id")} AND (t.created_at AT TIME ZONE 'Asia/Kolkata')::date=${today}::date`,
+      sql`SELECT coalesce(sum(t.amount),0) AS amount,count(*)::int AS count FROM wallet_transactions t JOIN wallets w ON w.id=t.wallet_id WHERE t.type='credit' AND t.reason IN ('Wallet recharge via Razorpay','Wallet recharge via bank transfer','Wallet recharge via UPI') AND ${owner("w.user_id")} AND (t.created_at AT TIME ZONE 'Asia/Kolkata')::date=${today}::date`,
     ),
     rows(
       sql`SELECT count(*) FILTER(WHERE u.is_active)::int AS active,count(*) FILTER(WHERE NOT u.onboarding_complete)::int AS pending,(SELECT count(*)::int FROM kyc_documents k WHERE k.status='pending' AND ${owner("k.user_id")}) AS kyc FROM users u WHERE u.role='user' AND ${owner("u.id")}`,

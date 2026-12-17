@@ -1,19 +1,14 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
 import { OfflineRecharge } from "@/components/wallet/OfflineRecharge";
 import { motion } from "framer-motion";
 import { Select } from "antd";
-import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useWalletBalance,
   useWalletTransactions,
-  useWalletRechargeSettings,
-  useCreateRechargeOrder,
-  useVerifyRecharge,
   useWalletCreditSummary,
 } from "@/queries/useWallet";
 import { useDeferredFilters } from "@/hooks/useDeferredFilters";
-import { brand } from "@/config";
 import {
   ResponsiveTable,
   CollapsibleFilters,
@@ -24,14 +19,12 @@ import {
 import type { DatePresetValue } from "@/components/common";
 import {
   BalanceCard,
-  RechargeCard,
   WalletStatCards,
   transactionColumns,
   MobileTransactionCard,
 } from "@/components/wallet";
 import type { WalletTransaction } from "@/lib/walletApi";
 import { formatCurrency, formatDate, formatTime, humanize } from "@/lib/utils";
-import { loadRazorpayScript, openRazorpayCheckout } from "@/lib/razorpay";
 
 // ── Constants ──
 
@@ -59,8 +52,6 @@ const INITIAL_FILTERS: Filters = {
 export function WalletPage() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
-  const [amount, setAmount] = useState("");
-  const [isProcessing, setIsProcessing] = useState(false);
   const [sortField, setSortField] = useState<string | undefined>();
   const [sortOrder, setSortOrder] = useState<"asc" | "desc" | undefined>();
 
@@ -71,7 +62,6 @@ export function WalletPage() {
 
   const { data: walletData, isLoading: balanceLoading } = useWalletBalance();
   const { data: creditData } = useWalletCreditSummary();
-  const { data: rechargeSettings } = useWalletRechargeSettings();
   const appliedDateRange = resolveDatePresetRange(
     applied.datePreset,
     applied.dateFrom,
@@ -88,8 +78,6 @@ export function WalletPage() {
     sortOrder,
   });
 
-  const createOrder = useCreateRechargeOrder();
-  const verifyRecharge = useVerifyRecharge();
 
   const transactions = txnData?.transactions ?? [];
   const pagination = txnData?.pagination;
@@ -109,67 +97,6 @@ export function WalletPage() {
     return count;
   }, [applied]);
 
-  // ── Recharge handler ──
-
-  const handleRecharge = useCallback(async () => {
-    const numAmount = Number(amount);
-    const minimumAmount = rechargeSettings?.minimumAmount ?? 1;
-    const maximumAmount = rechargeSettings?.maximumAmount ?? 500000;
-    if (!numAmount || numAmount < minimumAmount) {
-      toast.error(`Minimum recharge amount is ${formatCurrency(minimumAmount).replace(".00", "")}`);
-      return;
-    }
-    if (numAmount > maximumAmount) {
-      toast.error(`Maximum recharge amount is ${formatCurrency(maximumAmount).replace(".00", "")}`);
-      return;
-    }
-
-    setIsProcessing(true);
-
-    try {
-      await loadRazorpayScript();
-      const order = await createOrder.mutateAsync(numAmount);
-
-      openRazorpayCheckout({
-        key: order.keyId,
-        amount: order.amount * 100,
-        currency: order.currency,
-        order_id: order.orderId,
-        name: brand.name,
-        description: `Wallet Recharge - ${formatCurrency(order.amount)}`,
-        prefill: {
-          name: user?.name ?? "",
-          email: user?.email ?? "",
-          contact: user?.phone ?? "",
-        },
-        theme: { color: "#EF5C20" },
-        handler: async (response) => {
-          try {
-            const result = await verifyRecharge.mutateAsync({
-              razorpayOrderId: response.razorpay_order_id,
-              razorpayPaymentId: response.razorpay_payment_id,
-              razorpaySignature: response.razorpay_signature,
-            });
-            toast.success(`${formatCurrency(result.creditedAmount)} added to wallet`, {
-              description: `New balance: ${formatCurrency(result.balance)}`,
-            });
-            setAmount("");
-          } catch {
-            toast.error("Payment verification failed. Contact support if amount was deducted.");
-          } finally {
-            setIsProcessing(false);
-          }
-        },
-        modal: {
-          ondismiss: () => setIsProcessing(false),
-        },
-      });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to initiate payment");
-      setIsProcessing(false);
-    }
-  }, [amount, user, createOrder, verifyRecharge, rechargeSettings]);
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -186,20 +113,12 @@ export function WalletPage() {
       </div>
 
       {/* Balance + Recharge */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-1 items-start lg:grid-cols-5 gap-4 mb-6">
         <BalanceCard balance={walletData?.balance} isLoading={balanceLoading} />
-        <RechargeCard
-          amount={amount}
-          onAmountChange={setAmount}
-          onRecharge={handleRecharge}
-          isProcessing={isProcessing}
-          minimumAmount={rechargeSettings?.minimumAmount ?? 1}
-          maximumAmount={rechargeSettings?.maximumAmount ?? 500000}
-        />
+        {!user?.isDemo && <OfflineRecharge />}
       </div>
 
       {/* Stats */}
-      <OfflineRecharge />
       <WalletStatCards
         balance={walletData?.balance}
         balanceLoading={balanceLoading}

@@ -14,6 +14,8 @@ import {
   reviewEnquiry,
   submitRecharge,
   reviewRecharge,
+  cancelRecharge,
+  rechargeReceipt,
   createPickup,
   updatePickup,
 } from "../services/operations.js";
@@ -37,6 +39,10 @@ const address = {
   pincode: "110001",
   country: "India",
 };
+const proof = {
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV2sAAAAASUVORK5CYII=", "base64"),
+  mimetype: "image/png",
+} as Express.Multer.File;
 test("operations persist, stay seller scoped, and credit each bank reference exactly once", async () => {
   const pg = new PGlite();
   const database = drizzle(pg, { schema }) as any;
@@ -160,20 +166,33 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
     const recharge = await submitRecharge(
       scope,
       seller,
-      { amount: 100, reference: "qa-bank-01" },
+      { amount: 100, reference: "qa-bank-01", paymentMethod: "upi" },
+      proof,
       database,
       1,
     );
+    assert.equal(recharge.has_receipt, true);
+    assert.equal((await rechargeReceipt(staff, String(recharge.id), database)).mime, "image/png");
+    assert.deepEqual((await rechargeReceipt(staff, String(recharge.id), database)).bytes, proof.buffer);
+    await assert.rejects(rechargeReceipt({ ...staff, sellerIds: [other] }, String(recharge.id), database), /not found/);
+    const replay = await submitRecharge(scope, seller, { amount: 100, reference: "QA BANK 01", paymentMethod: "upi" }, proof, database, 1);
+    assert.equal(replay.id, recharge.id);
+    await assert.rejects(submitRecharge(scope, seller, { amount: 5, reference: "QA-NO-PROOF", paymentMethod: "bank" }, undefined, database, 1), /receipt/);
+    await assert.rejects(submitRecharge(scope, seller, { amount: 5, reference: "QA-BAD-PROOF", paymentMethod: "bank" }, { ...proof, buffer: Buffer.from("<html>invalid</html>") }, database, 1), /JPG/);
     await assert.rejects(
       submitRecharge(
         scope,
         other,
-        { amount: 100, reference: "QA-BANK-01" },
+        { amount: 100, reference: "QA BANK 01", paymentMethod: "bank" },
+        proof,
         database,
         1,
       ),
       /already/,
     );
+    await assert.rejects(reviewRecharge(scope, String(recharge.id), { status: "paid" }, database), /Confirm/);
+    assert.equal(Number((await database.select().from(schema.wallets))[0].balance), -50);
+    assert.equal((await database.select().from(schema.walletTransactions)).length, 0);
     await assert.rejects(
       reviewRecharge(
         { ...staff, sellerIds: [other] },
@@ -189,17 +208,18 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
         reviewRecharge(
           scope,
           String(recharge.id),
-          { status: "paid" },
+          { status: "paid", verified: true },
           database,
         ),
       ),
     );
     const wallet = (await database.select().from(schema.wallets))[0];
     assert.equal(Number(wallet.balance), 50);
-    assert.equal(
-      (await database.select().from(schema.walletTransactions)).length,
-      1,
-    );
+    const credits = await database.select().from(schema.walletTransactions);
+    assert.equal(credits.length, 1);
+    assert.equal(credits[0].reason, "Wallet recharge via UPI");
+    assert.equal(credits[0].ref, recharge.id);
+    await assert.rejects(cancelRecharge(staff, String(recharge.id), database), /pending/);
     assert.equal(
       Number(
         (await database.select().from(schema.creditAccounts))[0].usedCredit,
@@ -215,13 +235,21 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
       ),
       /already/,
     );
-    const rejected = await submitRecharge(
+    const draftRecharge = await submitRecharge(
       scope,
       seller,
-      { amount: 5, reference: "QA-BANK-02" },
+      { amount: 5, reference: "QA-BANK-02", paymentMethod: "bank" },
+      proof,
       database,
       1,
     );
+    await assert.rejects(cancelRecharge({ ...staff, sellerIds: [other] }, String(draftRecharge.id), database), /not found/);
+    const cancelled = await cancelRecharge(staff, String(draftRecharge.id), database);
+    assert.equal(cancelled.status, "cancelled");
+    assert.equal((await cancelRecharge(staff, String(draftRecharge.id), database)).status, "cancelled");
+    await assert.rejects(reviewRecharge(scope, String(draftRecharge.id), { status: "paid", verified: true }, database), /already/);
+    const rejected = await submitRecharge(scope, seller, { amount: 5, reference: "QA-BANK-02", paymentMethod: "bank" }, proof, database, 1);
+    assert.notEqual(rejected.id, draftRecharge.id);
     await reviewRecharge(
       scope,
       String(rejected.id),
@@ -357,7 +385,7 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
           database,
         )
       ).length,
-      2,
+      3,
     );
     assert.equal(
       (await businessReportRows("user_wise", {}, database)).length,
@@ -372,7 +400,8 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
     const failing = await submitRecharge(
       scope,
       seller,
-      { amount: 25, reference: "QA-BANK-03" },
+      { amount: 25, reference: "QA-BANK-03", paymentMethod: "bank" },
+      proof,
       database,
       1,
     );
@@ -383,7 +412,7 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
       sql`CREATE TRIGGER qa_fail BEFORE INSERT ON wallet_transactions FOR EACH ROW EXECUTE FUNCTION qa_fail_ledger()`,
     );
     await assert.rejects(
-      reviewRecharge(scope, String(failing.id), { status: "paid" }, database),
+      reviewRecharge(scope, String(failing.id), { status: "paid", verified: true }, database),
     );
     assert.equal(
       Number((await database.select().from(schema.wallets))[0].balance),

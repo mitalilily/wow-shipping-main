@@ -1,4 +1,5 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type Response, type RequestHandler } from "express";
+import multer from "multer";
 import rateLimit from "express-rate-limit";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
@@ -14,6 +15,7 @@ import * as ops from "../services/operations.js";
 import * as v from "../services/operationsValidation.js";
 import { recordAudit } from '../utils/auditLog.js';
 import {formatIstDate}from '../utils/istDate.js';
+import { RECHARGE_RECEIPT_LIMIT } from "../services/rechargeReceipt.js";
 
 export const adminOperationsRouter = Router();
 export const sellerOperationsRouter = Router();
@@ -24,6 +26,29 @@ const scope = (req: Request): ops.OperationsScope => ({
   actorId: req.actorId ?? req.userId!,
   sellerIds: req.adminScope!.scopeIds(),
 });
+const receiptUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: RECHARGE_RECEIPT_LIMIT, files: 1, fields: 5, fieldSize: 4096 },
+}).single("receipt");
+const uploadReceipt: RequestHandler = (req, res, next) => {
+  receiptUpload(req, res, (error) => next(error
+    ? new AppError(400, "Upload one JPG, PNG or PDF receipt up to 5 MB")
+    : undefined));
+};
+const limitReceiptUpload = rateLimit({
+  windowMs: 60000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false,
+  keyGenerator: (req) => req.actorId ?? req.userId!,
+});
+async function sendReceipt(res: Response, actor: ops.OperationsScope, id: string) {
+  const proof = await ops.rechargeReceipt(actor, id);
+  const extension = proof.mime === "application/pdf" ? "pdf" : proof.mime === "image/png" ? "png" : "jpg";
+  res.set({
+    "Content-Type": proof.mime,
+    "Content-Disposition": `attachment; filename="payment-receipt.${extension}"`,
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+  }).send(proof.bytes);
+}
 function permission(
   req: Request,
   resource: ops.OperationsResource,
@@ -84,6 +109,19 @@ admin.delete('/recipients/:id', asyncHandler(async (req, res) => {
   recordAudit(req,{action:'operations.recipients.delete',targetType:'User',targetId:String(row.user_id),sellerId:String(row.user_id),metadata:{recordId:id}});
   res.json({ success: true });
 }));
+admin.get("/recharges/:id/receipt", asyncHandler(async (req, res) => {
+  permission(req, "recharges");
+  await sendReceipt(res, scope(req), req.params.id);
+}));
+admin.post("/recharges", (req, _res, next) => {
+  permission(req, "recharges", true);
+  next();
+}, limitReceiptUpload, uploadReceipt, asyncHandler(async (req, res) => {
+  const userId = v.uuid(req.body?.userId);
+  const row = await ops.submitRecharge(scope(req), userId, req.body, req.file);
+  recordAudit(req, { action: "operations.recharges.create", targetType: "User", targetId: userId, sellerId: userId, metadata: { recordId: row.id } });
+  res.status(201).json({ row });
+}));
 admin.post(
   "/:resource",
   asyncHandler(async (req, res) => {
@@ -94,8 +132,6 @@ admin.post(
     let row: unknown;
     if (resource === "recipients")
       row = await ops.saveRecipient(s, userId, req.body);
-    else if (resource === "recharges")
-      row = await ops.submitRecharge(s, userId, req.body);
     else if (resource === "pickups")
       row = await ops.createPickup(s, userId, req.body);
     else if (resource === "warehouses") {
@@ -251,6 +287,16 @@ const sellerScope = (req: Request): ops.OperationsScope => ({
   actorId: req.actorId ?? req.userId!,
   sellerIds: [req.userId!],
 });
+sellerOperationsRouter.get("/recharges/:id/receipt", asyncHandler(async (req, res) => {
+  await sendReceipt(res, sellerScope(req), req.params.id);
+}));
+sellerOperationsRouter.post("/recharges", limitReceiptUpload, uploadReceipt, asyncHandler(async (req, res) => {
+  const row = await ops.submitRecharge(sellerScope(req), req.userId!, req.body, req.file);
+  res.status(201).json({ row });
+}));
+sellerOperationsRouter.post("/recharges/:id/cancel", asyncHandler(async (req, res) => {
+  res.json({ row: await ops.cancelRecharge(sellerScope(req), req.params.id) });
+}));
 sellerOperationsRouter.get(
   "/:resource",
   asyncHandler(async (req, res) => {
@@ -273,9 +319,7 @@ sellerOperationsRouter.post(
     const row =
       resource === "recipients"
         ? await ops.saveRecipient(s, req.userId!, req.body)
-        : resource === "recharges"
-          ? await ops.submitRecharge(s, req.userId!, req.body)
-          : resource === "pickups"
+        : resource === "pickups"
             ? await ops.createPickup(s, req.userId!, req.body)
             : null;
     if (!row) throw new AppError(404, "Page not found");

@@ -111,7 +111,7 @@ export function businessReportQuery(id: string, filters: ReportFilters): SQL {
   if (id === "recharge_history") {
     const date = (column: string) =>
       sql`${filters.from ? sql`AND (${sql.raw(column)} AT TIME ZONE 'Asia/Kolkata')::date>=${filters.from}::date` : sql``} ${filters.to ? sql`AND (${sql.raw(column)} AT TIME ZONE 'Asia/Kolkata')::date<=${filters.to}::date` : sql``}`;
-    return sql`SELECT u.seller_code AS "sellerCode",coalesce(u.business_name,u.name,u.email) AS "sellerName",r.created_at AS date,r.amount,r.reference,r.status,'Bank transfer' AS mode FROM wowshipping_recharge_requests r JOIN users u ON u.id=r.user_id WHERE ${reportScope(filters, "r.user_id")} ${date("r.created_at")}
+    return sql`SELECT u.seller_code AS "sellerCode",coalesce(u.business_name,u.name,u.email) AS "sellerName",r.created_at AS date,r.amount,r.reference,r.status,CASE r.payment_method WHEN 'upi' THEN 'UPI QR' ELSE 'Bank transfer' END AS mode FROM wowshipping_recharge_requests r JOIN users u ON u.id=r.user_id WHERE ${reportScope(filters, "r.user_id")} ${date("r.created_at")}
       UNION ALL SELECT u.seller_code,coalesce(u.business_name,u.name,u.email),t.created_at,t.amount,coalesce(t.ref,''),'paid','Razorpay' FROM wallet_transactions t JOIN wallets w ON w.id=t.wallet_id JOIN users u ON u.id=w.user_id WHERE t.type='credit' AND t.reason='Wallet recharge via Razorpay' AND ${reportScope(filters, "w.user_id")} ${date("t.created_at")}`;
   }
   const where = buildOrderWhere(null, { ...filters, search: undefined }),

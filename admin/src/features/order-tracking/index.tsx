@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Input, Segmented, Tag, Timeline, Empty } from "antd";
+import { Alert, Button, Input, Segmented, Tag, Timeline, Empty } from "antd";
 import {
   Search,
   Package,
@@ -107,6 +107,7 @@ export default function OrderTrackingPage() {
         <div className="flex flex-col lg:flex-row gap-3">
           <Input
             size="large"
+            aria-label={searchPlaceholders[mode]}
             prefix={<Search className="w-4 h-4 text-muted" />}
             placeholder={searchPlaceholders[mode]}
             value={query}
@@ -143,6 +144,7 @@ export default function OrderTrackingPage() {
         </div>
       )}
 
+      {searchMutation.isError && <Alert type="error" showIcon message="Unable to search shipments. Try again." />}
       {/* No results */}
       {searchMutation.data && searchMutation.data.orders.length === 0 && (
         <div className="bg-background-elevated border border-border-light rounded-xl p-8">

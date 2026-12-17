@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { walletApi } from "@/lib/walletApi";
 import { STALE_TIME_5M } from "@/lib/constants";
 
@@ -48,22 +48,5 @@ export function useWalletRechargeSettings() {
     queryKey: WALLET_RECHARGE_SETTINGS_KEY,
     queryFn: walletApi.getRechargeSettings,
     staleTime: STALE_TIME_5M,
-  });
-}
-
-export function useCreateRechargeOrder() {
-  return useMutation({
-    mutationFn: walletApi.createRechargeOrder,
-  });
-}
-
-export function useVerifyRecharge() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: walletApi.verifyRecharge,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: WALLET_TRANSACTIONS_KEY });
-    },
   });
 }

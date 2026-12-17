@@ -1,4 +1,5 @@
 import { BookingWorkspace, LegacyBookingRedirect, LegacyOrderTool } from "@/features/orders/BookingWorkspace";
+import { InternationalTrackingRedirect, TrackingWorkspace } from "@/features/order-tracking/TrackingWorkspace";
 import InternationalOrdersPage from "@/features/international/InternationalOrdersPage";
 import InternationalPricingPage from "@/features/international-pricing";
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -313,8 +314,8 @@ export default function App() {
 
         {/* Tools */}
         <Route path="rate-calculator" element={<RateCalculatorPage />} />
-        <Route path="international/tracking" element={<LegacyOrderTool international panel="track" />} />
-        <Route path="order-tracking" element={<LegacyOrderTool panel="track" />} />
+        <Route path="international/tracking" element={<InternationalTrackingRedirect />} />
+        <Route path="order-tracking" element={<TrackingWorkspace />} />
         <Route
           path="api-integration"
           element={<ComingSoon title="API Integration" />}

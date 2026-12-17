@@ -55,6 +55,10 @@ export interface WalletTransactionStats {
 export interface WalletRechargeSettings {
   minimumAmount: number;
   maximumAmount: number;
+  payment: {
+    upi: { id: string; payee: string; qr: string };
+    bank: { holder: string; branch: string; accountType: string; account: string; ifsc: string };
+  } | null;
 }
 
 export interface WalletTransactionsResponse {
@@ -67,19 +71,6 @@ export interface WalletTransactionsResponse {
   };
   stats: WalletTransactionStats;
   courierOptions: string[];
-}
-
-export interface CreateRechargeOrderResponse {
-  orderId: string;
-  amount: number;
-  currency: string;
-  keyId: string;
-}
-
-export interface VerifyRechargeResponse {
-  message: string;
-  balance: number;
-  creditedAmount: number;
 }
 
 export const walletApi = {
@@ -110,28 +101,9 @@ export const walletApi = {
     return data;
   },
 
-  createRechargeOrder: async (amount: number): Promise<CreateRechargeOrderResponse> => {
-    const { data } = await api.post<CreateRechargeOrderResponse>(
-      "/wallet/recharge/create-order",
-      { amount },
-    );
-    return data;
-  },
-
   getRechargeSettings: async (): Promise<WalletRechargeSettings> => {
     const { data } = await api.get<WalletRechargeSettings>("/wallet/recharge/settings");
     return data;
   },
 
-  verifyRecharge: async (payload: {
-    razorpayOrderId: string;
-    razorpayPaymentId: string;
-    razorpaySignature: string;
-  }): Promise<VerifyRechargeResponse> => {
-    const { data } = await api.post<VerifyRechargeResponse>(
-      "/wallet/recharge/verify",
-      payload,
-    );
-    return data;
-  },
 };
