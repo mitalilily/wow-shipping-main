@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { AppError } from "../utils/AppError.js";
+import { reportCourierResponse, type CourierResponseObserver } from "./courierResponse.js";
 
 export const SKYNET_COMPANY_ID = 3;
 export const SKYNET_PATHS = {
@@ -109,6 +110,7 @@ export function normalizeSkynetRates(raw: any): SkynetRate[] {
 }
 
 export class SkynetClient {
+  responseObserver?: CourierResponseObserver;
   private fingerprint: string;
   constructor(
     private credentials: SkynetCredentials,
@@ -126,18 +128,43 @@ export class SkynetClient {
     this.fingerprint = skynetCredentialFingerprint(credentials);
   }
   private async request(url: string, init: RequestInit, booking = false) {
+    let response: Response | undefined;
+    let recorded = false;
+    const operation = booking ? "createDocket" : url === SKYNET_PATHS.token ? "authenticate"
+      : url.startsWith(SKYNET_PATHS.rates) ? "rates" : "tracking";
+    const secrets = [
+      this.credentials.email,
+      this.credentials.password,
+      Buffer.from(this.credentials.password).toString("base64"),
+      new Headers(init.headers).get("authorization")?.replace(/^Bearer /i, "") || "",
+    ];
     try {
-      const response = await this.transport(url, {
+      response = await this.transport(url, {
         ...init,
         redirect: "error",
         signal: AbortSignal.timeout(45000),
       });
-      if (!response.ok) throw new Error("upstream HTTP error");
+      if (!response.ok && !this.responseObserver) throw new Error("upstream HTTP error");
       const text = await response.text();
       if (!text || text.length > 14000000)
         throw new Error("invalid response size");
+      await reportCourierResponse(this.responseObserver, {
+        operation,
+        httpStatus: response.status,
+        requestId: response.headers.get("x-request-id") || undefined,
+        body: text,
+      }, secrets);
+      recorded = true;
+      if (!response.ok) throw new Error("upstream HTTP error");
       return JSON.parse(text);
     } catch {
+      if (!recorded) {
+        await reportCourierResponse(this.responseObserver, {
+          operation,
+          httpStatus: response?.status,
+          transportError: response ? "Response body was unavailable or invalid" : "No HTTP response received",
+        }, secrets);
+      }
       throw new AppError(
         502,
         booking

@@ -1,3 +1,4 @@
+import { observeBookingResponses } from "../services/internationalCourierResponses.js";
 import {purchaseAccount,purchaseOffers} from "../services/purchaseRates.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -238,6 +239,7 @@ m5cSellerRouter.post(
       throw new AppError(400, "Pickup address unavailable");
     const kyc = await profile(req.userId!);
     const { client } = await m5cAccount(await purchaseAccount(data));
+    client.responseObserver = observeBookingResponses("m5c", order.id, req.actorId!, ["authenticate", "otp"]);
     await client.call("otp", {
       ConsignorName: pickup.contactName,
       ConsignorPhoneNo: pickup.phone,
@@ -289,6 +291,7 @@ m5cSellerRouter.post(
       );
     const clearance = await requireClearanceReview(req.userId!, order, data);
     const { account, client } = await m5cAccount(await purchaseAccount(data));
+    client.responseObserver = observeBookingResponses("m5c", order.id, req.actorId!, ["authenticate", "services", "shipment", "csbv"]);
     const catalog = await client.call("services");
     if (!catalog.some((s: any) => s.code === data.serviceCode))
       throw new AppError(

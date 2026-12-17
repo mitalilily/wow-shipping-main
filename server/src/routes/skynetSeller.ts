@@ -1,3 +1,4 @@
+import { observeBookingResponses } from "../services/internationalCourierResponses.js";
 import {inrOffers} from "../services/inr.js";
 import {
   skynetBookingData,
@@ -256,6 +257,7 @@ export async function reconcileSkynetBooking(id: string, actor: string) {
       "Restore the courier account used for this submission",
     );
   const awb = snapshot.shipmentSnapshot.skynet.trackingNo;
+  client.responseObserver = observeBookingResponses("skynet", order.id, actor, ["tracking"]);
   const proof = await client.tracking(awb);
   const root = Array.isArray(proof) ? proof[0] : proof.data || proof;
   if (
@@ -315,6 +317,7 @@ skynetSellerRouter.post(
       throw new AppError(409, "Shipment already submitted");
     const { account, client } = await skynetAccount();
     const data = skynetBookingData(expectSaved(order, req.body.expectedData, false), account);
+    client.responseObserver = observeBookingResponses("skynet", order.id, req.actorId!, ["rates"]);
     if (!data.skynet.originCode) throw new AppError(409, "This service needs dispatch setup by your account manager. Choose another available courier or contact support.");
     const rules = await internationalOfferRules("skynet", req.userId!, account);
     if (!rules.length)
@@ -546,6 +549,7 @@ skynetSellerRouter.post(
       );
     });
     // Never auto-retry a shipment: timeout/rejection stays pending for reconciliation.
+    client.responseObserver = observeBookingResponses("skynet", order.id, req.actorId!, ["authenticate", "createDocket"]);
     const result = await client.createDocket(payload);
     const encrypted = sealInternational(
       JSON.stringify({ ...snapshot, result: result.raw }),

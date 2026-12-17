@@ -1,4 +1,5 @@
 import {inrOffers} from "../services/inr.js";
+import { observeBookingResponses } from "../services/internationalCourierResponses.js";
 import {
   internationalMarkup,
   internationalOfferRules,
@@ -37,7 +38,7 @@ import {
   shipmozoInternationalPayload,
   shipmozoInternationalRatePayload,
 } from "../services/shipmozoInternational.js";
-import { shipmozoArray, shipmozoAssignment } from "../services/shipmozo.js";
+import { shipmozoArray, shipmozoAssignment, shipmozoOrderDetail } from "../services/shipmozo.js";
 import { cachedInternationalPdf } from "../services/internationalDocumentStorage.js";
 
 export const shipmozoInternationalRouter = Router();
@@ -122,6 +123,9 @@ shipmozoInternationalRouter.post(
     if (!pickup?.isActive || pickup.userId !== req.userId)
       throw new AppError(404, "Pickup address not found");
     const { client, account } = await shipmozoAccount();
+    client.responseObserver = observeBookingResponses("shipmozo", order.id, req.actorId!, [
+      "countries", "internationalRates",
+    ]);
     const destination = await shipmozoDestination(client, data, false);
     const rules = await internationalOfferRules(
       "shipmozo",
@@ -297,6 +301,9 @@ shipmozoInternationalRouter.post(
         sql`UPDATE wowshipping_international_orders SET status='booking_pending',updated_at=now() WHERE id=${order.id}::uuid`,
       );
     });
+    client.responseObserver = observeBookingResponses("shipmozo", order.id, req.actorId!, [
+      "warehouses", "createWarehouse", "shipper", "internationalPush", "assign", "detail",
+    ]);
     const warehouse = await shipmozoWarehouse(
       client,
       account.accountId,
@@ -334,51 +341,36 @@ shipmozoInternationalRouter.post(
         502,
         "Order confirmation missing; reconcile before resubmitting",
       );
-    await db
-      .update(platformSettings)
-      .set({
-        value: {
-          state: "pushed",
-          accountId: account.accountId,
-          providerOrderId: String(pushed.order_id),
-        },
-        updatedAt: new Date(),
-      })
-      .where(eq(platformSettings.key, key));
-    const assignment = shipmozoAssignment(
-      await client.call("assign", {
-        order_id: pushed.order_id,
-        courier_id: offer.id,
-      }),
-    );
-    const booking = {
-      awb: assignment.awb,
-      providerOrderId: String(pushed.order_id),
+    const providerOrderId = String(pushed.order_id);
+    const snapshot = {
+      providerOrderId,
       accountId: account.accountId,
       exporterSnapshot: kyc,
       pickupSnapshot: pickup,
       quote,
       selectedOffer: offer,
       pricing: price,
-      assignment: assignment.data,
       orderData: data,
     };
-    await db.transaction(async (tx) => {
-      await confirmInternationalCharge(tx, order.id);
-      await tx
-        .update(platformSettings)
-        .set({
-          value: {
-            state: "booked",
-            encrypted: sealInternational(JSON.stringify(booking), key),
-          },
-          updatedAt: new Date(),
-        })
-        .where(eq(platformSettings.key, key));
-      await tx.execute(
-        sql`UPDATE wowshipping_international_orders SET status='booked',awb=${booking.awb},courier_name=${String(offer.name || "International courier")},courier_logo=(SELECT coalesce(b.logo_url,c.logo) FROM couriers c LEFT JOIN courier_brands b ON b.id=c.brand_id WHERE c.id=${price.courierId}::uuid LIMIT 1),updated_at=now() WHERE id=${order.id}::uuid`,
-      );
+    await db
+      .update(platformSettings)
+      .set({
+        value: {
+          state: "pushed",
+          accountId: account.accountId,
+          providerOrderId,
+          encrypted: sealInternational(JSON.stringify(snapshot), key),
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(platformSettings.key, key));
+    const assigned = await client.call("assign", {
+      order_id: providerOrderId,
+      courier_id: String(offer.id),
     });
+    const assignment = await resolveShipmozoAssignment(client, assigned, providerOrderId);
+    const booking = { ...snapshot, awb: assignment.awb, assignment: assignment.data };
+    await confirmShipmozoOrder(order.id, key, booking);
     await internationalAudit(
       req.actorId!,
       req.userId!,
@@ -393,6 +385,88 @@ shipmozoInternationalRouter.post(
     });
   }),
 );
+async function resolveShipmozoAssignment(
+  client: Awaited<ReturnType<typeof shipmozoAccount>>["client"],
+  response: unknown,
+  providerOrderId: string,
+) {
+  const row = Array.isArray(response) ? response[0] : response;
+  if (row?.order_id && String(row.order_id) !== providerOrderId)
+    throw new AppError(502, "Shipmozo returned a different order reference");
+  if (row?.awb_number || row?.shipping_details?.awb_number)
+    return shipmozoAssignment(row);
+
+  // The documented assignment response can acknowledge the service without an AWB.
+  const detail = shipmozoOrderDetail(await client.call("detail", {}, providerOrderId), providerOrderId);
+  if (!detail?.awb_number && !detail?.shipping_details?.awb_number)
+    throw new AppError(409, "Shipmozo has not issued an AWB yet. Check the existing order in Courier responses.");
+  return shipmozoAssignment(detail);
+}
+
+async function confirmShipmozoOrder(id: string, key: string, booking: any) {
+  await db.transaction(async tx => {
+    const order = (await tx.execute(sql`SELECT status,awb FROM wowshipping_international_orders
+      WHERE id=${id}::uuid FOR UPDATE`)).rows[0];
+    if (order?.status === "booked" && order.awb === booking.awb) return;
+    const journal = await tx.query.platformSettings.findFirst({ where: eq(platformSettings.key, key) });
+    const state = journal?.value as { state?: string; providerOrderId?: string } | undefined;
+    const charge = (await tx.execute(sql`SELECT status,quote_id FROM wowshipping_international_charges
+      WHERE order_id=${id}::uuid AND carrier='shipmozo' FOR UPDATE`)).rows[0];
+    if (order?.status !== "booking_pending" || state?.state !== "pushed" ||
+        state.providerOrderId !== booking.providerOrderId || charge?.status !== "reserved" ||
+        charge.quote_id !== booking.quote.id)
+      throw new AppError(409, "Booking details changed. Reload this order before confirming it.");
+    await confirmInternationalCharge(tx, id);
+    await tx.update(platformSettings)
+      .set({
+        value: { state: "booked", encrypted: sealInternational(JSON.stringify(booking), key) },
+        updatedAt: new Date(),
+      })
+      .where(eq(platformSettings.key, key));
+    await tx.execute(sql`UPDATE wowshipping_international_orders SET status='booked',
+      awb=${booking.awb},courier_name=${String(booking.selectedOffer.name || "International courier")},
+      courier_logo=(SELECT coalesce(b.logo_url,c.logo) FROM couriers c LEFT JOIN courier_brands b ON b.id=c.brand_id
+        WHERE c.id=${booking.pricing.courierId}::uuid LIMIT 1),updated_at=now() WHERE id=${id}::uuid`);
+  });
+}
+
+export async function checkPendingShipmozoOrder(id: string, actor: string) {
+  const [order] = await rows(
+    sql`SELECT id,user_id FROM wowshipping_international_orders
+        WHERE id=${id}::uuid AND carrier='shipmozo' AND status='booking_pending'`,
+  );
+  if (!order) throw new AppError(409, "Only a pending Shipmozo order can be checked");
+  const key = `shipmozo.international.${id}`;
+  const journal = await db.query.platformSettings.findFirst({ where: eq(platformSettings.key, key) });
+  const submission = journal?.value as { providerOrderId?: string; accountId?: string; encrypted?: string } | undefined;
+  if (!submission?.providerOrderId)
+    throw new AppError(409, "Shipmozo did not confirm an order reference. Check the booking responses.");
+  const { client, account } = await shipmozoAccount();
+  if (account.accountId !== submission.accountId)
+    throw new AppError(409, "Restore the Shipmozo account used for this booking");
+  client.responseObserver = observeBookingResponses("shipmozo", id, actor, ["detail"]);
+  const detail = await client.call("detail", {}, submission.providerOrderId);
+  const match = shipmozoOrderDetail(detail, submission.providerOrderId);
+  if (!match) throw new AppError(502, "Shipmozo did not return the requested order reference");
+  await internationalAudit(actor, order.user_id, "shipmozo-check-booking", id);
+  const rawAwb = match.awb_number ?? match.shipping_details?.awb_number;
+  const awb = rawAwb ? shipmozoAssignment(match).awb : null;
+  let confirmed = false;
+  if (awb && submission.encrypted) {
+    const snapshot = JSON.parse(openInternational(submission.encrypted, key));
+    const status = String(match.order_status || "").toUpperCase();
+    if (status !== "CANCELLED" && status !== "CANCELED") {
+      await confirmShipmozoOrder(id, key, { ...snapshot, awb, assignment: match });
+      confirmed = true;
+    }
+  }
+  return {
+    providerOrderId: submission.providerOrderId,
+    status: String(match.order_status || "Unknown"),
+    awb,
+    confirmed,
+  };
+}
 shipmozoInternationalRouter.get(
   "/orders/:id/tracking",
   asyncHandler(async (req, res) => {

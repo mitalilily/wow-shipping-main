@@ -9,6 +9,7 @@ import {
 import { api } from "@/lib/api";
 import { setWorkspaceSeller } from "./booking/api";
 import { InternationalOrderPage } from "./booking/InternationalOrderPage";
+import { CourierResponses } from "./CourierResponses";
 export default function InternationalBookingPage() {
   const parentCache = useQueryClient();
   useEffect(
@@ -78,6 +79,7 @@ export default function InternationalBookingPage() {
       <QueryClientProvider client={cache}>
         <InternationalOrderPage key={owner + String(id)} />
       </QueryClientProvider>
+      {id && <CourierResponses key={id} orderId={id} checkShipmozo={detail.data?.carrier === "shipmozo" && detail.data?.status === "booking_pending"} />}
     </>
   );
 }

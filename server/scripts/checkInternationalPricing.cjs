@@ -73,7 +73,18 @@ const client = {
       if (failPurchase) throw new Error("Simulated uncertain carrier timeout");
       return { order_id: "provider-1" };
     }
-    if (action === "assign") return { awb: "QASHIPMOZO" };
+    if (action === "assign") {
+      await client.responseObserver?.({
+        operation: "assign",
+        httpStatus: 200,
+        body: { result: "1", data: { order_id: "provider-1" } },
+      });
+      return { order_id: "provider-1" };
+    }
+    if (action === "detail") return [
+      { order_id: "unrelated", awb_number: "WRONGAWB" },
+      { order_id: "provider-1", shipping_details: { awb_number: "QASHIPMOZO" } },
+    ];
     throw new Error(`Unexpected carrier call blocked: ${action}`);
   },
 };
@@ -138,7 +149,8 @@ function load(filename) {
   if (name === "services/shipmozo.ts")
     return {
       shipmozoArray: (r) => r,
-      shipmozoAssignment: (r) => ({ awb: r.awb, data: r }),
+      shipmozoAssignment: (r) => ({ awb: r.shipping_details?.awb_number, data: r }),
+      shipmozoOrderDetail: (r, id) => r.find(order => order.order_id === id),
     };
   if (name === "services/m5cAccounts.ts")
     return {

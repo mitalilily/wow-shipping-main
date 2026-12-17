@@ -1,6 +1,7 @@
 import axios from "axios";
 import { createHash } from "node:crypto";
 import { AppError } from "../utils/AppError.js";
+import { reportCourierResponse, type CourierResponseObserver } from "./courierResponse.js";
 export const M5C_BASE = "https://apiv2.m5clogs.com";
 export const M5C_PATHS = {
   shipment: "/api/shipping/AddShipment",
@@ -23,10 +24,11 @@ export type M5cTransport = (request: {
   data?: unknown;
   timeout: number;
   maxRedirects: number;
-}) => Promise<{ data: any }>;
+}) => Promise<{ data: any; status?: number; headers?: Record<string, unknown> }>;
 const tokens = new Map<string, { value: string; expires: number }>();
 const pending = new Map<string, Promise<string>>();
 export class M5cClient {
+  responseObserver?: CourierResponseObserver;
   private fingerprint: string;
   constructor(
     private credentials: M5cCredentials,
@@ -74,7 +76,13 @@ export class M5cClient {
           expires: Date.now() + Math.max(0, expires - 60) * 1000,
         });
         return data.access_token;
-      } catch {
+      } catch (error: any) {
+        await reportCourierResponse(this.responseObserver, {
+          operation: "authenticate",
+          httpStatus: error?.response?.status,
+          body: error?.response?.data,
+          transportError: "Authentication did not return a usable token",
+        }, [this.credentials.password, this.credentials.accessKey, this.credentials.username]);
         throw new AppError(
           502,
           "M5C authentication failed. Check the username, password and API activation with M5C.",
@@ -114,9 +122,9 @@ export class M5cClient {
                 },
               ],
             };
-    let data: any;
+    let response: Awaited<ReturnType<M5cTransport>>;
     try {
-      ({ data } = await this.transport({
+      response = await this.transport({
         method: operation === "services" ? "GET" : "POST",
         url: M5C_BASE + M5C_PATHS[operation],
         headers: {
@@ -126,8 +134,15 @@ export class M5cClient {
         data: body,
         timeout: 45000,
         maxRedirects: 0,
-      }));
-    } catch {
+      });
+    } catch (error: any) {
+      await reportCourierResponse(this.responseObserver, {
+        operation,
+        httpStatus: error?.response?.status,
+        requestId: error?.response?.headers?.["x-request-id"],
+        body: error?.response?.data,
+        transportError: error?.response ? undefined : "No HTTP response received",
+      }, [token, c.password, c.accessKey, c.username]);
       throw new AppError(
         502,
         operation === "shipment" || operation === "csbv"
@@ -135,6 +150,13 @@ export class M5cClient {
           : "M5C request failed. Check account access and try again later.",
       );
     }
+    const { data } = response;
+    await reportCourierResponse(this.responseObserver, {
+      operation,
+      httpStatus: response.status ?? 200,
+      requestId: typeof response.headers?.["x-request-id"] === "string" ? response.headers["x-request-id"] : undefined,
+      body: data,
+    }, [token, c.password, c.accessKey, c.username]);
     const root = Array.isArray(data) ? data[0] : data;
     const responses = root?.ShipmentResponses ?? root?.messages;
     if (
@@ -168,8 +190,9 @@ export class M5cClient {
     if (!root || typeof root !== "object")
       throw new AppError(502, "M5C returned an invalid response");
     if (operation === "shipment" || operation === "csbv") {
-      const detail = root.shipmentDetails?.[0];
-      if (!detail?.AwbNo)
+      const awb = root.shipmentDetails?.[0]?.AwbNo;
+      if ((typeof awb !== "string" && typeof awb !== "number") ||
+          !/^[a-z0-9_-]{1,64}$/i.test(String(awb)) || awb === 0 || awb === "0")
         throw new AppError(
           502,
           "M5C booking outcome is uncertain: no AWB returned. Reconcile before retrying.",

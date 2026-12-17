@@ -81,6 +81,12 @@ export async function ensureInternationalSchema(
       max_weight numeric NOT NULL CHECK(max_weight>=base_weight), divisor numeric NOT NULL CHECK(divisor>0),
       revision uuid NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),
       UNIQUE(plan_slug,courier_id,country,shipment_type))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_courier_responses (
+      id uuid PRIMARY KEY, order_id uuid NOT NULL REFERENCES wowshipping_international_orders(id) ON DELETE CASCADE,
+      actor_id uuid NOT NULL, carrier text NOT NULL, operation text NOT NULL, encrypted_response text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now())`);
+    await tx.execute(sql`CREATE INDEX IF NOT EXISTS wow_international_courier_response_order
+      ON wowshipping_international_courier_responses(order_id, created_at DESC)`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_audit (
       id bigserial PRIMARY KEY, actor_id uuid NOT NULL REFERENCES users(id), seller_id uuid NOT NULL REFERENCES users(id),
       action text NOT NULL, resource text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);

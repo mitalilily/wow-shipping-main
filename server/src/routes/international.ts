@@ -1,4 +1,5 @@
 import {purchaseRouter} from "./purchaseRates.js"
+import { shipmentCourierResponses } from "../services/internationalCourierResponses.js";
 import { originalShipmentDocument } from "../services/internationalOriginals.js";
 import { couriers } from "../db/schema.js";
 import { previewInternationalBulk, importInternationalBulk } from "../services/internationalBulk.js";
@@ -45,6 +46,7 @@ import {
   shipmozoBookingFor,
   shipmozoInternationalLabel,
   shipmozoInternationalTracking,
+  checkPendingShipmozoOrder,
 } from "./shipmozoInternational.js";
 import { shipmozoScanTime } from "../services/shipmozoTracking.js";
 import { skynetConfigured } from "../services/skynetAccount.js";
@@ -1023,6 +1025,18 @@ export function createInternationalAdminRouter(demo = false) {
   } else adminInternationalRouter.use(requireSuperadminAuth);
   if (!demo) {
     adminInternationalRouter.use("/purchase",purchaseRouter);
+    adminInternationalRouter.get("/orders/:id/courier-responses", asyncHandler(async (req, res) => {
+      const id = uuid(req.params.id);
+      const [order] = await rows(sql`SELECT user_id FROM wowshipping_international_orders WHERE id=${id}::uuid`);
+      if (!order) throw new AppError(404, "Order not found");
+      await internationalAudit(req.actorId!, order.user_id, "admin-view-courier-responses", id);
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ responses: await shipmentCourierResponses(id) });
+    }));
+    adminInternationalRouter.post("/orders/:id/check-shipmozo", asyncHandler(async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await checkPendingShipmozoOrder(uuid(req.params.id), req.actorId!));
+    }));
     const calculatorSeller = async (id: unknown) => {
       if (typeof id !== "string") throw new AppError(400, "Select a seller");
       const seller = await db.query.users.findFirst({ where: eq(users.id, uuid(id)) });

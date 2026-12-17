@@ -1,6 +1,7 @@
 import axios from "axios";
 import { PDFDocument } from "pdf-lib";
 import { AppError } from "../utils/AppError.js";
+import { reportCourierResponse, type CourierResponseObserver } from "./courierResponse.js";
 
 export const SHIPMOZO_BASE = "https://shipping-api.com/app/api/v1";
 export const SHIPMOZO_ENDPOINTS = {
@@ -42,7 +43,7 @@ export type ShipmozoTransport = (request: {
   timeout: number;
   maxRedirects: number;
   maxContentLength: number;
-}) => Promise<{ data: any }>;
+}) => Promise<{ data: any; status?: number; headers?: Record<string, unknown> }>;
 export class ShipmozoError extends AppError {
   constructor(
     message: string,
@@ -66,6 +67,7 @@ function budget() {
     );
 }
 export class ShipmozoClient {
+  responseObserver?: CourierResponseObserver;
   constructor(
     private keys: ShipmozoKeys,
     private transport: ShipmozoTransport = (request) => axios.request(request),
@@ -106,6 +108,13 @@ export class ShipmozoClient {
       });
     } catch (error: any) {
       const status = error?.response?.status;
+      await reportCourierResponse(this.responseObserver, {
+        operation,
+        httpStatus: status,
+        requestId: error?.response?.headers?.["x-request-id"],
+        body: error?.response?.data,
+        transportError: status ? undefined : "No HTTP response received",
+      }, [this.keys.publicKey, this.keys.privateKey]);
       if (status === 429)
         throw new AppError(
           429,
@@ -119,6 +128,12 @@ export class ShipmozoClient {
       );
     }
     const envelope = response.data;
+    await reportCourierResponse(this.responseObserver, {
+      operation,
+      httpStatus: response.status ?? 200,
+      requestId: typeof response.headers?.["x-request-id"] === "string" ? response.headers["x-request-id"] : undefined,
+      body: envelope,
+    }, [this.keys.publicKey, this.keys.privateKey]);
     if (
       !envelope ||
       typeof envelope !== "object" ||
@@ -218,6 +233,10 @@ export async function shipmozoPdf(source: string) {
 }
 export const shipmozoArray = (data: any): any[] =>
   Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
+export function shipmozoOrderDetail(data: unknown, orderId: string) {
+  const entries = Array.isArray(data) ? data : [data];
+  return entries.find(row => String(row?.order_id) === orderId);
+}
 export function shipmozoAssignment(data: any) {
   const row = Array.isArray(data) ? data[0] : data;
   const awb = row?.awb_number ?? row?.shipping_details?.awb_number;

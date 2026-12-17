@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { CourierResponses } from "./CourierResponses";
 const label = (key: string) =>
   (
     ({
@@ -105,6 +106,9 @@ export function ShipmentReview({
           <h3>
             {detail.data.reference} · {detail.data.status}
           </h3>
+          {basePath === "/international" && (
+            <CourierResponses orderId={id} checkShipmozo={detail.data.carrier === "shipmozo" && detail.data.status === "booking_pending"} />
+          )}
           {detail.data.pricing && (
             <section aria-label="Internal shipment pricing">
               <h3>Internal pricing · Admin only</h3>
