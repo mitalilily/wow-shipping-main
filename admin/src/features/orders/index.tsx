@@ -543,13 +543,15 @@ export default function OrdersPage() {
       <Table
         className="portal-data-table"
         rowKey="id"
-        loading={query.isFetching}
+        loading={query.isLoading}
         dataSource={rows}
         columns={columns.filter((c) => !hidden.includes(c.key))}
         rowSelection={{
           selectedRowKeys: selected,
           onChange: (keys) => setSelected(keys as string[]),
+          getCheckboxProps: order => ({ "aria-label": `Select order ${order.orderId}` }),
         }}
+        locale={{ emptyText: "No domestic orders match these filters" }}
         scroll={{ x: 1250 }}
         pagination={{
           current: page,

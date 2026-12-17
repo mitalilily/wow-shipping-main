@@ -299,11 +299,15 @@ export function InternationalOrdersTable() {
         <Table
           className="portal-data-table"
           rowKey="id"
-          loading={q.isFetching}
+          loading={q.isLoading}
           dataSource={filtered}
           columns={columns}
           scroll={{ x: 1100 }}
-          rowSelection={{ selectedRowKeys: selection, onChange: keys => setSelection(keys as string[]) }}
+          rowSelection={{
+            selectedRowKeys: selection,
+            onChange: keys => setSelection(keys as string[]),
+            getCheckboxProps: order => ({ "aria-label": `Select order ${order.data?.orderId || order.reference}` }),
+          }}
           pagination={{
             current: Math.min(page, Math.max(1, Math.ceil(filtered.length / limit))),
             pageSize: limit, total: filtered.length, showSizeChanger: true,

@@ -66,7 +66,7 @@
 .order-list-actions { margin-inline-start: auto; }
 
 .order-list-actions .ant-btn, .order-table-toolbar .ant-btn {
-  min-block-size: 36px;
+  min-block-size: 40px;
   font-weight: 600;
 }
 
@@ -81,12 +81,17 @@
 .order-table-toolbar > .ant-input-affix-wrapper {
   flex: 1 1 280px;
   min-inline-size: 0;
-  min-block-size: 36px;
+  min-block-size: 40px;
+}
+.portal-shell .order-table-toolbar > .ant-input-affix-wrapper > input.ant-input {
+  min-height: 0;
+  padding-block: 0;
 }
 
 .order-type-filter { min-inline-size: 112px; }
 .order-seller-filter { min-inline-size: 172px; }
-.order-table-toolbar .ant-select .ant-select-selector { min-block-size: 36px; }
+.portal-shell .order-table-toolbar .ant-select { block-size: 40px; }
+.portal-shell .order-table-toolbar .ant-select .ant-select-selector { min-height: 40px; }
 .order-workspace .ant-table-wrapper { min-inline-size: 0; }
 .order-workspace .ant-table-cell { overflow-wrap: anywhere; }
 .order-workspace .portal-row-secondary { margin-block: 3px 0; }
@@ -139,7 +144,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 32px;
+  min-block-size: 40px;
   padding-inline: 10px;
   border: 1px solid #9cafc4;
   border-radius: 8px;
