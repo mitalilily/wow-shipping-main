@@ -187,6 +187,7 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
   const [draft, set] = useState<any>(),
     [busy, wait] = useState(false),
     [column, col] = useState(""),
+    [showFuel, setShowFuel] = useState(false),
     [dirty, mark] = useState(false);
   const card = useQuery({
     queryKey: ["purchase", id],
@@ -249,7 +250,10 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
       {node}
     </div>
   );
-  const matrix = ["up_to_kg", "unit", "step_kg", ...c.columns];
+  const separateFuel = c.rows.some((row: any) => row.fuelBasis);
+  const fuelHeaders = (columns: string[]) => columns.map((zone) => "FUEL_" + zone);
+  const matrix = ["up_to_kg", "unit", "step_kg", ...c.columns,
+    ...(separateFuel ? fuelHeaders(c.columns) : [])];
   const alter = (key: string, i: number, patch: any) =>
     update({
       [key]: c[key].map((r: any, j: number) =>
@@ -320,7 +324,12 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
             "Choose where this courier operates.",
             pick(
               c.countries,
-              (v) => update({ countries: v }),
+              (v) => update({
+                countries: v,
+                ...(c.countryZones ? { countryZones: Object.fromEntries(
+                  Object.entries(c.countryZones).filter(([code]) => v.includes(code)),
+                ) } : {}),
+              }),
               "Choose countries",
             ),
           )}
@@ -331,11 +340,11 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
           )}
           {field(
             "Matrix by",
-            "Zone columns use the postcode list in Serviceability.",
+            "Zone columns use the country assignments below and postal areas in Serviceability.",
             choice(
               { country: "Country code", zone: "Postcode zone" },
               c.lookup,
-              (lookup) => update({ lookup }),
+              (lookup) => update({ lookup, countryZones: undefined }),
               "Matrix type",
             ),
           )}
@@ -368,7 +377,32 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
                 />,
               ),
             )}
+          {field("Fuel surcharge %", "Applied to the carrier's fuel basis before GST and the selling margin.", (
+            <input type="number" step="0.01" aria-label="Fuel surcharge %" value={c.fuelPercent ?? ""}
+              onChange={(e) => update({ fuelPercent: num(e.target.value) })} />
+          ))}
         </div>
+        {c.lookup === "zone" && (c.countryZones || !c.rows.length) && (
+          <details>
+            <summary>Country zones <Help text="Assign each country to its carrier matrix column. A matching postal zone takes priority." /></summary>
+            <div className="rate-fields">
+              {c.countries.map((code: string) => field(
+                code,
+                "Choose the matrix column for this country.",
+                <select aria-label={code + " zone"} value={c.countryZones?.[code] || ""}
+                  onChange={(e) => {
+                    const zones = { ...c.countryZones };
+                    if (e.target.value) zones[code] = e.target.value;
+                    else delete zones[code];
+                    update({ countryZones: zones });
+                  }}>
+                  <option value="">Postal zones only</option>
+                  {c.columns.map((zone: string) => <option key={zone}>{zone}</option>)}
+                </select>,
+              ))}
+            </div>
+          </details>
+        )}
         <details>
           <summary>Limits, dates & exchange rates</summary>
           <div className="rate-fields">
@@ -638,6 +672,9 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
         <div className="flex flex-wrap items-center gap-3 my-3">
           <strong>Rate matrix · {c.currency || "INR"}</strong>
           <Help text="Each row covers weights above the previous limit through this limit. Leave the final limit blank for no upper bound. A blank price makes the route unavailable." />
+          {separateFuel && <Button size="small" onClick={() => setShowFuel(!showFuel)}>
+            {showFuel ? "Show freight rates" : "Show fuel basis"}
+          </Button>}
           <Button
             size="small"
             icon={<Download size={14} />}
@@ -671,14 +708,21 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
                 throw Error(
                   "Use the template columns and units flat, kg or step",
                 );
-              const columns = head.slice(3).map((s) => s.toUpperCase());
+              const headings = head.slice(3).map((s) => s.toUpperCase());
+              const fuelAt = headings.findIndex((s) => s.startsWith("FUEL_"));
+              const columns = fuelAt < 0 ? headings : headings.slice(0, fuelAt);
+              if (fuelAt >= 0 && headings.slice(fuelAt).join() !== fuelHeaders(columns).join())
+                throw Error("Fuel columns must match the freight columns in order");
+              if (separateFuel && fuelAt < 0)
+                throw Error("Include the fuel basis columns from the template");
               update({
                 columns,
                 rows: data.map(([to, unit, step, ...rates]) => ({
                   to: num(to),
                   unit,
                   step: num(step),
-                  rates: rates.map(num),
+                  rates: rates.slice(0, columns.length).map(num),
+                  ...(fuelAt < 0 ? {} : { fuelBasis: rates.slice(fuelAt).map(num) }),
                 })),
               });
             }}
@@ -689,7 +733,8 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
             onClick={() =>
               csv("purchase-rates", [
                 matrix,
-                ...c.rows.map((r: any) => [r.to, r.unit, r.step, ...r.rates]),
+                ...c.rows.map((r: any) => [r.to, r.unit, r.step, ...r.rates,
+                  ...(separateFuel ? r.fuelBasis || c.columns.map(() => null) : [])]),
               ])
             }
           >
@@ -710,6 +755,7 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
                 rows: c.rows.map((r: any) => ({
                   ...r,
                   rates: [...r.rates, null],
+                  ...(r.fuelBasis ? { fuelBasis: [...r.fuelBasis, null] } : {}),
                 })),
               });
               col("");
@@ -737,11 +783,17 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
                           columns: c.columns.filter(
                             (_: any, n: number) => j !== n,
                           ),
+                          ...(c.countryZones ? { countryZones: Object.fromEntries(
+                            Object.entries(c.countryZones).filter(([, zone]) => zone !== x),
+                          ) } : {}),
                           rows: c.rows.map((r: any) => ({
                             ...r,
                             rates: r.rates.filter(
                               (_: any, n: number) => j !== n,
                             ),
+                            ...(r.fuelBasis ? { fuelBasis: r.fuelBasis.filter(
+                              (_: any, n: number) => j !== n,
+                            ) } : {}),
                           })),
                         }),
                       x,
@@ -792,12 +844,12 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
                         aria-label={c.columns[j] + " row " + (i + 1)}
                         type="number"
                         step="any"
-                        value={v ?? ""}
+                        value={(showFuel ? r.fuelBasis?.[j] : v) ?? ""}
+                        placeholder={showFuel ? "Full freight" : undefined}
                         onChange={(e) =>
                           alter("rows", i, {
-                            rates: r.rates.map((p: any, k: number) =>
-                              k === j ? num(e.target.value) : p,
-                            ),
+                            [showFuel ? "fuelBasis" : "rates"]: r.rates.map((p: any, k: number) =>
+                              k === j ? num(e.target.value) : showFuel ? r.fuelBasis?.[k] ?? null : p),
                           })
                         }
                       />

@@ -86,6 +86,10 @@ export function validateCard(c: any) {
     "Enter tax to two decimal places",
   );
   check(typeof c.terms === "string" && c.terms.length < 40000, "Invalid terms");
+  check(c.fuelPercent == null || (amount(c.fuelPercent) && c.fuelPercent <= 100), "Check fuel percentage");
+  check(c.contents == null || ["documents", "goods"].includes(c.contents), "Check service contents");
+  check(c.wholeKgAbove == null || positive(c.wholeKgAbove), "Check whole-kg threshold");
+  check(c.nonCommercialOnly == null || typeof c.nonCommercialOnly === "boolean", "Check commercial eligibility");
   for (const key of [
     "min",
     "max",
@@ -144,6 +148,13 @@ export function validateCard(c: any) {
     "Check matrix columns for duplicate or invalid countries or zones",
   );
   check(
+    !c.countryZones ||
+      (c.lookup === "zone" &&
+        Object.entries(c.countryZones).every(([key, value]) =>
+          c.countries.includes(key) && c.columns.includes(value))),
+    "Check assigned country zones",
+  );
+  check(
     Array.isArray(c.rows) && c.rows.length && c.rows.length <= 1000,
     "Enter at least one rate row",
   );
@@ -161,6 +172,12 @@ export function validateCard(c: any) {
         r.rates.length === c.columns.length &&
         r.rates.every((v: any) => v === null || positive(v)),
       "Check prices and units in row " + (i + 1),
+    );
+    check(
+      !r.fuelBasis ||
+        (Array.isArray(r.fuelBasis) && r.fuelBasis.length === c.columns.length &&
+          r.fuelBasis.every((v: any) => v === null || amount(v))),
+      "Check fuel basis in row " + (i + 1),
     );
     if (r.unit === "step")
       check(
@@ -229,7 +246,9 @@ export function purchaseQuote(
   if (
     !inDate(c) ||
     !c.countries.includes(d.country) ||
-    c.exclude.includes(d.country)
+    c.exclude.includes(d.country) ||
+    (c.contents && c.contents !== d.shipmentType) ||
+    (c.nonCommercialOnly && (d.preferences?.purpose || d.purpose) === "Commercial")
   )
     unavailable();
   const boxes = d.packages;
@@ -268,8 +287,8 @@ export function purchaseQuote(
       .sort((a, b) => b.code.length - a.code.length);
     const best = zones.filter((a) => a.code.length === zones[0]?.code.length);
     const choices = new Set(best.map((a) => a.zone));
-    if (!choices.size) unavailable();
-    if (choices.size === 1) column = best[0].zone;
+    if (!choices.size) column = c.countryZones?.[d.country];
+    else if (choices.size === 1) column = best[0].zone;
     else {
       const found = best.filter((a) => city && a.locality === city);
       if (found.length !== 1)
@@ -303,6 +322,8 @@ export function purchaseQuote(
   }
   const ceil = (n: number, unit: number) =>
     Number((Math.ceil(n / unit - 1e-9) * unit).toFixed(9));
+  const roundWeight = (n: number) =>
+    ceil(n, c.wholeKgAbove != null && n > c.wholeKgAbove ? 1 : c.round);
   const parts = boxes.map((p: any) => {
     check(
       [p.length, p.breadth, p.height, p.weight].every(positive),
@@ -334,8 +355,8 @@ export function purchaseQuote(
   const sum = parts.reduce((n, p) => n + p.weight, 0);
   const weight =
     c.basis === "box"
-      ? parts.reduce((n, p) => n + ceil(p.weight, c.round), 0)
-      : ceil(sum, c.round);
+      ? parts.reduce((n, p) => n + roundWeight(p.weight), 0)
+      : roundWeight(sum);
   if ((c.min && sum < c.min) || (c.max && weight > c.max)) unavailable();
   const tier =
     c.basis === "average" ? ceil(weight / boxes.length, c.round) : weight;
@@ -352,6 +373,13 @@ export function purchaseQuote(
   const minor = (n: number) => Math.round(Number(n.toFixed(6)) * 100 + 1e-7);
   let freight = minor(base * fx(c.currency || "INR"));
   const details = [{ name: "Freight", minor: freight }];
+  if (c.fuelPercent) {
+    const multiplier = row.unit === "kg" ? weight : c.basis === "average" ? boxes.length : 1;
+    const basis = row.fuelBasis?.[idx] == null ? base : row.fuelBasis[idx] * multiplier;
+    const fuel = minor(basis * c.fuelPercent / 100 * fx(c.currency || "INR"));
+    freight += fuel;
+    details.push({ name: "Fuel surcharge", minor: fuel });
+  }
   const handled = new Set<string>();
   for (const f of c.charges) {
     if (

@@ -38,6 +38,19 @@ test("zones resolve multiple suburbs, missing prices never become free shipping"
  assert.equal(purchaseQuote(c,{...data,city:"north"},zones,policy).price.preTax?.freightMinor,55000)
  assert.throws(()=>validateCard({...c,rows:c.rows.slice().reverse()}))
 })
+test("country zone fallback and separate fuel basis retain net freight before GST",()=>{
+ const c=validateCard({...config, lookup:"zone", countryZones:{GB:"A"}, columns:["A","B"],
+  fuelPercent:42.5, contents:"goods", wholeKgAbove:5, round:.5,
+  rows:[{to:5,unit:"flat",rates:[1000,null]},{to:10,unit:"kg",rates:[100,null],fuelBasis:[80,null]}]})
+ const shipment={...data,shipmentType:"goods",packages:[box(5.2)]}
+ const q=purchaseQuote(c,shipment,[],policy)
+ assert.equal(q.chargeableWeight,6)
+ assert.equal(q.price.preTax?.freightMinor,80400)
+ assert.equal(q.breakdown.taxMinor,14472)
+ const area=cleanArea({country:"GB",code:"SW1A1AA",kind:"zone",mode:"exact",zone:"B"})
+ assert.throws(()=>purchaseQuote(c,shipment,[area],policy))
+ assert.throws(()=>purchaseQuote(c,{...shipment,shipmentType:"documents"},[],policy))
+})
 test("foreign totals use inverse INR quotes, missing currencies and stale feeds fail closed",async()=>{
  const response={base_code:"INR",result:"success",time_last_update_unix:Date.now()/1000,rates:{INR:1,GBP:.01}}
  assert.throws(()=>parseRates({...response,base_code:"EUR"}))
