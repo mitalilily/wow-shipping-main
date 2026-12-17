@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { AppError } from "../utils/AppError.js";
 import {
-  internationalMarkup,
+  internationalPlanMarkup,
   internationalSellerPlan,
 } from "./internationalPricing.js";
 import { m5cAccount } from "./m5cAccounts.js";
@@ -125,8 +125,7 @@ export async function writeAreas(
   );
   return { count: rows.length };
 }
-async function active(user: string) {
-  const plan = await internationalSellerPlan(user);
+async function active(plan: string) {
   return (
     await db.execute<{id:string;name:string;m:{accountCode:string;serviceCode:string};binding:string;from:string|null;until:string|null}>(sql`SELECT c.id,c.name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
  FROM couriers c JOIN wow_purchase_cards p ON p.courier_id=c.id JOIN wowshipping_international_plan_couriers r ON r.courier_id=c.id
@@ -138,7 +137,7 @@ async function active(user: string) {
   );
 }
 export async function hasPurchaseRates(user: string) {
-  return !!(await active(user)).length;
+  return !!(await active(await internationalSellerPlan(user))).length;
 }
 export async function pricePurchase(
   user: string,
@@ -147,12 +146,22 @@ export async function pricePurchase(
   database: any = db,
   lock = false,
 ) {
+  return pricePlanPurchase(await internationalSellerPlan(user, database, lock), data, account, database, lock);
+}
+async function pricePlanPurchase(
+  plan: string,
+  data: any,
+  account: string,
+  database: any = db,
+  lock = false,
+  allowCountryEstimate = false,
+) {
   const id = data.purchaseCourierId;
   check(
     typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id),
     "Select a courier",
   );
-  const policy = await internationalMarkup("m5c", user, id, database, lock);
+  const policy = await internationalPlanMarkup("m5c", plan, id, database, lock);
   const c = await purchaseService(id, database);
   check(
     c.is_enabled &&
@@ -167,7 +176,7 @@ export async function pricePurchase(
   ).rows[0];
   if (!card || card.binding !== c.binding)
     throw new AppError(409, "Rates unavailable for this service");
-  const areas = (
+  const areas = !normalizeCode(data.postalCode) ? [] : (
     await database.execute(
       sql`SELECT country,code,mode,kind,zone,locality FROM wow_purchase_areas WHERE courier_id=${id} AND country=${data.country} AND (code=${normalizeCode(data.postalCode)} OR (country='US' AND code=left(${normalizeCode(data.postalCode)},5)) OR mode<>'exact')`,
     )
@@ -179,6 +188,7 @@ export async function pricePurchase(
     data,
     areas,
     policy,
+    allowCountryEstimate,
   );
   return {
     ...result,
@@ -193,10 +203,13 @@ export async function pricePurchase(
   };
 }
 export async function purchaseOffers(user: string, data: any) {
+  return purchaseOffersForPlan(await internationalSellerPlan(user), data);
+}
+export async function purchaseOffersForPlan(plan: string, data: any, allowCountryEstimate = false) {
   const quotes: any[] = [];
   let warning: string | undefined;
   const accounts = new Set();
-  for (const row of await active(user)) {
+  for (const row of await active(plan)) {
     try {
       const account = row.m.accountCode;
       if (!accounts.has(account)) {
@@ -204,14 +217,20 @@ export async function purchaseOffers(user: string, data: any) {
         accounts.add(account);
       }
       const serviceCode = row.m.serviceCode;
-      const result = await pricePurchase(
-        user,
+      const result = await pricePlanPurchase(
+        plan,
         { ...data, serviceCode, purchaseCourierId: row.id },
         account,
+        db,
+        false,
+        allowCountryEstimate,
       );
       quotes.push({
         carrier: "m5c",
-        bookable: true,
+        bookable: !(allowCountryEstimate && !normalizeCode(data.postalCode)),
+        ...(allowCountryEstimate && !normalizeCode(data.postalCode)
+          ? { quoteBasis: "Country estimate. Postal-zone coverage and surcharges require a destination postcode." }
+          : {}),
         id: row.id,
         name: row.name,
         serviceCode,

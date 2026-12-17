@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Segmented } from "antd";
 import {
   Calculator,
   ArrowRight,
@@ -20,6 +21,7 @@ import { scrollFadeUp, staggeredChild, animationConfig } from "@/config/animatio
 import { usePublicRateEstimate, type PublicRateOption } from "@/queries/usePublicTools";
 import { formatCurrency } from "@/lib/utils";
 import { brand } from "@/config";
+import { LiveInternationalCalculator } from "@/pages/international/LiveInternationalCalculator";
 
 const benefits = [
   {
@@ -200,6 +202,7 @@ function RateOptionCard({
    ═══════════════════════════════════════════════════════════ */
 
 export function RateCalculatorPage() {
+  const [routeType, setRouteType] = useState<"domestic" | "international">("domestic");
   const [formData, setFormData] = useState({
     origin: "",
     destination: "",
@@ -281,7 +284,7 @@ export function RateCalculatorPage() {
             Instantly
           </>
         }
-        subtitle={`Enter your shipment details to see exactly what ${brand.name} will charge you. Every rate below is our own published pricing.`}
+        subtitle={`Compare domestic and international shipping prices with ${brand.name}.`}
       />
 
       {/* ━━━ CALCULATOR ━━━ */}
@@ -291,6 +294,18 @@ export function RateCalculatorPage() {
         <div className="absolute bottom-20 -left-32 w-96 h-96 rounded-full bg-primary/[0.03] blur-3xl pointer-events-none" />
 
         <Container maxWidth="lg" className="relative z-10">
+          <div className="mb-4">
+            <Segmented<"domestic" | "international">
+              aria-label="Shipment type"
+              value={routeType}
+              onChange={setRouteType}
+              options={[
+                { label: "Domestic", value: "domestic" },
+                { label: "International", value: "international" },
+              ]}
+            />
+          </div>
+          {routeType === "international" ? <LiveInternationalCalculator publicEstimate embedded /> : <>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -624,11 +639,12 @@ export function RateCalculatorPage() {
               </motion.div>
             )}
           </AnimatePresence>
+          </>}
         </Container>
       </section>
 
       {/* ━━━ BENEFITS ━━━ */}
-      <section className="py-16 sm:py-24 bg-background">
+      {routeType === "domestic" && <section className="py-16 sm:py-24 bg-background">
         <Container maxWidth="xl">
           <motion.div {...scrollFadeUp} className="text-center mb-12 sm:mb-16">
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-foreground mb-4">
@@ -661,7 +677,7 @@ export function RateCalculatorPage() {
             ))}
           </div>
         </Container>
-      </section>
+      </section>}
 
       {/* ━━━ CTA BANNER ━━━ */}
       <CtaBanner

@@ -51,6 +51,14 @@ test("country zone fallback and separate fuel basis retain net freight before GS
  assert.throws(()=>purchaseQuote(c,shipment,[area],policy))
  assert.throws(()=>purchaseQuote(c,{...shipment,shipmentType:"documents"},[],policy))
 })
+test("country estimates without a postal code keep area-only services and bookings gated",()=>{
+ const shipment={...data,postalCode:""};
+ const zone={...config,lookup:"zone",columns:["A"]};
+ assert.throws(()=>purchaseQuote(config,shipment,[],policy),/postcode/);
+ assert.throws(()=>purchaseQuote(zone,shipment,[],policy,true),/needs a destination postcode/);
+ assert.equal(purchaseQuote({...zone,countryZones:{GB:"A"}},shipment,[],policy,true).price.sellingTotalMinor,
+   purchaseQuote(config,shipment,[],policy,true).price.sellingTotalMinor);
+})
 test("foreign totals use inverse INR quotes, missing currencies and stale feeds fail closed",async()=>{
  const response={base_code:"INR",result:"success",time_last_update_unix:Date.now()/1000,rates:{INR:1,GBP:.01}}
  assert.throws(()=>parseRates({...response,base_code:"EUR"}))

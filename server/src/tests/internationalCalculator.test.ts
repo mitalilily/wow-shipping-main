@@ -7,7 +7,11 @@ test("calculator validates countries, postcodes, package dimensions and declared
   assert.equal(calculatorInput(input()).packages[0].weight, 1);
   assert.throws(() => calculatorInput({ ...input(), country: "IN" }), /international destination/);
   assert.throws(() => calculatorInput({ ...input(), originPostalCode: "bad" }), /pickup pincode/);
-  assert.throws(() => calculatorInput({ ...input(), postalCode: "" }), /postal code/);
+  assert.equal(calculatorInput({ ...input(), postalCode: undefined }).postalCode, "");
+  assert.equal(calculatorInput({ ...input(), postalCode: " " }).postalCode, "");
+  assert.equal(calculatorInput({ ...input(), postalCode: " SW1A 1AA " }).postalCode, "SW1A 1AA");
+  assert.throws(() => calculatorInput({ ...input(), postalCode: 12345 }), /postal code/);
+  assert.throws(() => calculatorInput({ ...input(), postalCode: "A".repeat(31) }), /postal code/);
   assert.throws(() => calculatorInput({ ...input(), packages: [] }), /1–50 packages/);
   assert.throws(() => calculatorInput({ ...input(), packages: [{ weight: -1, length: 20, breadth: 10, height: 10 }] }), /weight/);
   assert.throws(() => calculatorInput({ ...input(), orderValue: "" }), /declared value/);

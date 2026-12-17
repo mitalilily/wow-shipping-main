@@ -306,10 +306,17 @@ export async function internationalOfferRules(
   userId: string,
   account: { accountId?: string; customerCode?: string },
 ) {
-  const plan = await internationalSellerPlan(userId);
+  return internationalPlanOfferRules(carrier, await internationalSellerPlan(userId), account);
+}
+export async function internationalPlanOfferRules(
+  carrier: string,
+  plan: string,
+  account: { accountId?: string; customerCode?: string },
+) {
   const rows = (
     await db.execute(sql`SELECT r.*,c.meta_data FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id
-    WHERE r.plan_slug=${plan} AND c.service_provider=${carrier} AND c.is_enabled=true AND r.markup_percent IS NOT NULL`)
+    JOIN plans p ON p.slug=r.plan_slug
+    WHERE r.plan_slug=${plan} AND p.is_active AND c.service_provider=${carrier} AND c.is_enabled=true AND r.markup_percent IS NOT NULL`)
   ).rows;
   return rows
     .filter((r: any) =>

@@ -10,6 +10,9 @@ import {
   handlePublicRateEstimate,
   handlePublicTrack,
 } from "../controllers/publicTools.controller.js";
+import { calculatePublicInternationalRates } from "../services/internationalRateCalculator.js";
+import { resolvePublicPlan } from "../services/publicTools.js";
+import { postalCountries } from "../data/postalCountries.js";
 
 /**
  * Unauthenticated endpoints powering the marketing site's rate calculator and
@@ -25,6 +28,14 @@ router.post(
   validate,
   asyncHandler(handlePublicRateEstimate),
 );
+router.get("/international-countries", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.json({ countries: postalCountries.filter(c => c.code !== "IN").map(({ code, name }) => ({ code, name })) });
+});
+router.post("/international-rate-estimate", publicToolsLimiter, asyncHandler(async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await calculatePublicInternationalRates(await resolvePublicPlan(), req.body));
+}));
 
 router.get(
   "/track/:awb",

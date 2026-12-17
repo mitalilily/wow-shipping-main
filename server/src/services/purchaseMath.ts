@@ -242,6 +242,7 @@ export function purchaseQuote(
   d: any,
   areas: any[],
   policy: MarkupPolicy,
+  allowCountryEstimate = false,
 ) {
   if (
     !inDate(c) ||
@@ -261,7 +262,9 @@ export function purchaseQuote(
       .trim()
       .replace(/\s+/g, " ")
       .toUpperCase();
-  if (!code) unavailable("Enter a destination postcode.");
+  if (!code && !allowCountryEstimate) unavailable("Enter a destination postcode.");
+  if (!code && c.lookup === "zone" && !c.countryZones?.[d.country])
+    unavailable("This service needs a destination postcode.");
   // A ZIP+4 shares its first five digits with the base delivery area.
   const primary = d.country==="US" && /^\d{9}$/.test(code) ? code.slice(0,5) : code;
   const matched = areas.filter(
