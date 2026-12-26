@@ -6,6 +6,7 @@ import type {
   ListPricingResponse,
   GetPricingByCourierResponse,
   UpsertPricingPayload,
+  LivePricingPayload,
   BatchUpsertPricingPayload,
   B2cPricingItem,
 } from "./types";
@@ -81,6 +82,11 @@ export const b2cPricingApi = {
   ): Promise<{ message: string }> => {
     const { data } = await api.post("/b2c-pricing", payload);
     return data as { message: string };
+  },
+
+  saveLive: async (payload: LivePricingPayload): Promise<{ message: string }> => {
+    const { data } = await api.post("/b2c-pricing/live", payload);
+    return data;
   },
 
   batchUpsert: async (

@@ -107,6 +107,7 @@ export const upsertPricingValidation = [
   body("mode")
     .isIn(["air", "surface"])
     .withMessage("Mode must be air or surface"),
+  body("pricingMethod").optional().isIn(["manual"]),
   otherChargesValidation(),
   ...weightSlabsValidation,
   ...zoneRatesValidation("zoneRates"),
@@ -122,6 +123,16 @@ export const batchUpsertPricingValidation = [
   body("planRates")
     .isObject()
     .withMessage("planRates must be an object keyed by plan slug"),
+];
+
+export const livePricingValidation = [
+  body("courierId").isUUID().withMessage("Valid courier ID is required"),
+  body("plan").isString().trim().toLowerCase().notEmpty().isLength({ max: 64 }),
+  body("mode").isIn(["air", "surface"]),
+  body("margin").custom(value => {
+    const margin = nonNegativeDecimal(value);
+    return margin !== null && margin <= 1000 && Math.abs(margin * 100 - Math.round(margin * 100)) < 0.000001;
+  }).withMessage("Enter a margin from 0 to 1000% with at most two decimal places").bail().toFloat(),
 ];
 
 export const pricingIdValidation = [

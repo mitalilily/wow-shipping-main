@@ -59,6 +59,13 @@ test("country estimates without a postal code keep area-only services and bookin
  assert.equal(purchaseQuote({...zone,countryZones:{GB:"A"}},shipment,[],policy,true).price.sellingTotalMinor,
    purchaseQuote(config,shipment,[],policy,true).price.sellingTotalMinor);
 })
+test("postcode exclusions apply only inside the selected country",()=>{
+ const c=validateCard({...config,exclude:["GB"],excludedPostcodes:{GB:["sw1a-1aa"]}});
+ assert.throws(()=>purchaseQuote(c,data,[],policy),/No rate/);
+ assert.ok(purchaseQuote(c,{...data,postalCode:"SW1A 2AA"},[],policy).price.sellingTotalMinor);
+ assert.throws(()=>purchaseQuote({...c,excludedPostcodes:{GB:[]}},data,[],policy),/No rate/);
+ assert.throws(()=>validateCard({...c,excludedPostcodes:{US:["12345"]}}),/Select the country/);
+})
 test("foreign totals use inverse INR quotes, missing currencies and stale feeds fail closed",async()=>{
  const response={base_code:"INR",result:"success",time_last_update_unix:Date.now()/1000,rates:{INR:1,GBP:.01}}
  assert.throws(()=>parseRates({...response,base_code:"EUR"}))

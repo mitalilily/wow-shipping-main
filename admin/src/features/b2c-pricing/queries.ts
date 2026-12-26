@@ -116,6 +116,11 @@ export function useUpsertPricing() {
   });
 }
 
+export function useSaveLivePricing() {
+  const onSuccess = useInvalidatePricing();
+  return useMutation({ mutationFn: b2cPricingApi.saveLive, onSuccess });
+}
+
 export function useBatchUpsertPricing() {
   const onSuccess = useInvalidatePricing();
   return useMutation({

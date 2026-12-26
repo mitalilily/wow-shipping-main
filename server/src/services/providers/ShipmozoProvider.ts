@@ -3,6 +3,7 @@ import { BaseProvider } from "./BaseProvider.js";
 import type {
   OrderCreationParams,
   ServiceabilityParams,
+  ServiceabilityResult,
 } from "../../types/provider.js";
 import { shipmozoAccount, shipmozoWarehouse } from "../shipmozoAccount.js";
 import {
@@ -14,6 +15,7 @@ import { db } from "../../config/db.js";
 import { orders, platformSettings } from "../../db/schema.js";
 import { requireLiveCourierBooking } from "../liveBookingGate.js";
 import { AppError } from "../../utils/AppError.js";
+import { nonNegativeDecimal } from "../../utils/nonNegativeDecimal.js";
 
 export function shipmozoRatePayload(p: ServiceabilityParams) {
   const dimensions = p.packages?.length
@@ -149,7 +151,7 @@ export class ShipmozoProvider extends BaseProvider {
       throw new AppError(409, "Courier belongs to another Shipmozo account");
     return client;
   }
-  async checkServiceability(params: ServiceabilityParams) {
+  async checkServiceability(params: ServiceabilityParams): Promise<ServiceabilityResult> {
     try {
       const rates = shipmozoArray(
         await (await this.client()).call("rates", shipmozoRatePayload(params)),
@@ -158,6 +160,14 @@ export class ShipmozoProvider extends BaseProvider {
         serviceableCouriers: rates
           .map((r) => r.name)
           .filter((n) => typeof n === "string"),
+        liveQuotes: rates.flatMap((rate) => {
+          const serviceId = String(rate.id ?? "").trim();
+          const total = nonNegativeDecimal(rate.total_charges);
+          const rto = nonNegativeDecimal(rate.rto_charges);
+          const currency = rate.currency_code ?? rate.currency;
+          if (!serviceId || !total || (currency && String(currency).toUpperCase() !== "INR")) return [];
+          return [{ serviceId, total, ...(rto === null ? {} : { rto }) }];
+        }),
       });
     } catch {
       return this.serviceabilityResult(false);

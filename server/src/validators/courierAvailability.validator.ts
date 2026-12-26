@@ -31,6 +31,7 @@ export const availableCouriersValidation = [
     .optional()
     .isFloat({ min: 0 })
     .withMessage("orderAmount must be a non-negative number"),
+  body("codAmount").optional().isFloat({ min: 0 }).withMessage("COD amount must be a non-negative number"),
   body("orderType")
     .optional()
     .isIn(["B2B", "B2C"])

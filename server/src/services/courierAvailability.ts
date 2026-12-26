@@ -7,7 +7,7 @@ import logger from "../config/logger.js";
 import { brandFor } from "../config/courierBrands.js";
 import { resolveCourierLogo } from "./courier.js";
 import { AppError } from "../utils/AppError.js";
-import { configuredB2cRate } from "./configuredB2cRate.js";
+import { configuredB2cRate, liveB2cRate } from "./configuredB2cRate.js";
 
 const TAG = "[CourierAvailability]";
 
@@ -27,6 +27,7 @@ export interface AvailableCourierParams {
   height?: number; // cm
   paymentType: "prepaid" | "cod";
   orderAmount?: number;
+  codAmount?: number;
   orderType?: "B2B" | "B2C";
   plan?: string;
 }
@@ -246,6 +247,7 @@ export async function fetchAvailableCouriers(
     height,
     paymentType,
     orderAmount,
+    codAmount: params.codAmount,
   });
 
   // 4. Build per-account lookup maps for the accounts that passed
@@ -312,6 +314,8 @@ export async function fetchAvailableCouriers(
     brandName: string | null;
     brandLogo: string | null;
     accountId: string;
+    remoteServiceId: unknown;
+    allowedByName: boolean;
   };
 
   const boundCouriers: BoundCourier[] = [];
@@ -340,7 +344,7 @@ export async function fetchAvailableCouriers(
 
     // For aggregator providers, also enforce per-courier-name filter.
     const allowedNames = serviceableCouriersByAccount.get(boundAccountId);
-    if (allowedNames && !allowedNames.has(c.name.toLowerCase())) {
+    if (account.slug !== "shipmozo" && allowedNames && !allowedNames.has(c.name.toLowerCase())) {
       logger.warn(
         `${TAG} ${c.name} (${account.name}) dropped — not in aggregator's serviceable list [${[...allowedNames].join(", ")}]`,
       );
@@ -355,6 +359,8 @@ export async function fetchAvailableCouriers(
       brandName: c.brandName,
       brandLogo: c.brandLogo,
       accountId: boundAccountId,
+      remoteServiceId: meta.courierId,
+      allowedByName: !allowedNames || allowedNames.has(c.name.toLowerCase()),
     });
   }
 
@@ -405,6 +411,25 @@ export async function fetchAvailableCouriers(
     if (!courier) continue;
     const account = accountById.get(courier.accountId);
     if (!account) continue;
+
+    const usesLive = pricing.liveMarginPercent != null;
+    if (!usesLive && !courier.allowedByName) continue;
+    if (usesLive) {
+      const exactDimensions = [length, breadth, height].every(
+        dimension => dimension != null && Number.isFinite(dimension) && dimension > 0,
+      );
+      if (account.slug !== "shipmozo" || params.orderType === "B2B" || !exactDimensions) continue;
+      const manual = configuredB2cRate(pricing, zone, chargeableWeight, paymentType, orderAmount);
+      const rate = liveB2cRate(pricing.liveMarginPercent!, byAccountId.get(account.id)?.liveQuotes, courier.remoteServiceId, manual?.rate.rto);
+      if (!rate) continue;
+      results.push({
+        courierId: courier.id, name: courier.name, serviceProviderId: account.id, serviceProvider: account.slug,
+        serviceProviderDisplayName: brandFor(account.slug).name, brandName: courier.brandName,
+        logo: resolveCourierLogo(courier.logo, courier.brandLogo), mode: (pricing.mode as "air" | "surface" | null) ?? "surface",
+        zone: { code: zone.code, name: zone.name }, chargeableWeight, minWeight: 0, rate,
+      });
+      continue;
+    }
 
     const zoneRates = pricing.zoneRates ?? [];
     const zoneRate = zoneRates.find((zr) => zr.zone === zone.id || zr.zone === zone.code);

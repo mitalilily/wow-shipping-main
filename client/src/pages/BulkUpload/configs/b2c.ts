@@ -166,6 +166,7 @@ export const b2cBulkConfig: BulkUploadConfig<B2CBase, B2CCourier, CreateOrderPay
       height: base.height,
       paymentType: base.paymentType,
       orderAmount: base.orderAmount,
+      codAmount: base.codAmount,
       orderType: "B2C",
     });
     return list.map((c) => ({ courierId: c.courierId, name: c.name, totalCharge: c.rate.totalCharge, raw: c }));

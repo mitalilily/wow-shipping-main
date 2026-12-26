@@ -4,6 +4,7 @@ import {
   getPricingByCourier,
   upsertPricing,
   batchUpsertPricing,
+  saveLiveB2cPricing,
   deletePricing,
 } from "../services/b2cPricing.js";
 import { recordAudit } from "../utils/auditLog.js";
@@ -46,6 +47,18 @@ export async function handleUpsertPricing(req: Request, res: Response) {
     message: "Pricing saved",
     pricing: { id: doc._id, courier: doc.courier, plan: doc.plan },
   });
+}
+
+export async function handleSaveLiveB2cPricing(req: Request, res: Response) {
+  const before = await getPricingByCourier(req.body.courierId, req.body.plan);
+  const doc = await saveLiveB2cPricing(req.body);
+  recordAudit(req, {
+    action: "pricing.b2c.live_margin",
+    targetType: "Pricing",
+    targetId: doc._id,
+    metadata: { previousRateCard: before, savedRateCard: doc },
+  });
+  res.json({ message: "Live quote margin saved", pricing: doc });
 }
 
 export async function handleBatchUpsertPricing(req: Request, res: Response) {

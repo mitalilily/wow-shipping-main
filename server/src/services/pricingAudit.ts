@@ -100,13 +100,15 @@ async function capturePricingAuditDefinition(input: {
     return {
       ...base,
       pricingModel: "b2c",
-      weightPricing,
+      ...(pricing?.liveMarginPercent == null ? {} : { pricingMethod: "live" }),
+      weightPricing: pricing?.liveMarginPercent == null ? weightPricing : null,
       pricingCard: pricing
         ? toJson({
             id: pricing.id,
             plan: pricing.plan,
             mode: pricing.mode,
             otherCharges: pricing.otherCharges,
+            liveMarginPercent: pricing.liveMarginPercent,
             weightSlabs: pricing.weightSlabs,
             zoneRates: pricing.zoneRates,
             createdAt: pricing.createdAt.toISOString(),
@@ -196,7 +198,7 @@ export async function compactPricingAudit(snapshot: PricingAuditSnapshot, userId
   const cardPayload = b2c ? { ...card } : obj(card.zoneRate);
   delete cardPayload.selectedZoneRate; delete cardPayload.selectedSlabIndex;
   const pricingCardVersionId = await choose(b2c ? "b2c_pricing" : "b2b_zone_rates", String(cardPayload.id), cardPayload,
-    b2c ? ["plan", "mode", "otherCharges", "weightSlabs", "zoneRates"] : ["plan", "ratePerKg", "rtoRatePerKg", "volumetricDivisor", "originZoneId", "destinationZoneId"]);
+    b2c ? ["plan", "mode", "otherCharges", "weightSlabs", "zoneRates", "liveMarginPercent"] : ["plan", "ratePerKg", "rtoRatePerKg", "volumetricDivisor", "originZoneId", "destinationZoneId"]);
   const additional = obj(card.additionalCharges);
   const additionalChargesVersionId = !b2c && additional.id ? await choose("b2b_additional_charges", String(additional.id), additional, Object.keys(additional).filter((key) => !["createdAt", "updatedAt"].includes(key))) : null;
   const { pricingCard: _definition, ...booking } = snapshot;

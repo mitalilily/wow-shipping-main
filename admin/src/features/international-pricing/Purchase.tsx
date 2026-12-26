@@ -74,6 +74,12 @@ export function ImportCsv({ onRead }: { onRead: (data: string[][]) => any }) {
     </label>
   );
 }
+function normalizeExcludedPostcode(value: string) {
+  const code = value.trim().toUpperCase().replace(/[\s-]/g, "");
+  if (!/^[A-Z0-9]{1,30}$/.test(code)) throw Error("Use postal codes with letters or digits");
+  return code;
+}
+
 const empty = {
   countries: [],
   exclude: [],
@@ -187,6 +193,7 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
   const [draft, set] = useState<any>(),
     [busy, wait] = useState(false),
     [column, col] = useState(""),
+    [exclusionCountry, setExclusionCountry] = useState<string>(),
     [showFuel, setShowFuel] = useState(false),
     [dirty, mark] = useState(false);
   const card = useQuery({
@@ -335,9 +342,72 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
           )}
           {field(
             "Exclude",
-            "Temporarily suspend selected countries.",
-            pick(c.exclude, (v) => update({ exclude: v }), "None"),
+            "Exclude the entire selected country when its postcode list is empty.",
+            pick(c.exclude, (exclude) => update({
+              exclude,
+              excludedPostcodes: Object.fromEntries(
+                Object.entries(c.excludedPostcodes ?? {}).filter(([code]) => exclude.includes(code)),
+              ),
+            }), "None"),
           )}
+          <div>
+            <div>Excluded PIN / postal codes <Help text="Enter codes to exclude only those destinations in the selected country. An empty list excludes the entire country." /></div>
+            <Select
+              className="w-full"
+              size="small"
+              aria-label="Country for excluded postal codes"
+              placeholder="Choose an excluded country"
+              value={c.exclude.includes(exclusionCountry) ? exclusionCountry : c.exclude[0]}
+              options={countries.filter((country: { value: string }) => c.exclude.includes(country.value))}
+              onChange={setExclusionCountry}
+            />
+            <Select
+              className="w-full mt-1"
+              size="small"
+              aria-label="Excluded postal codes"
+              mode="tags"
+              tokenSeparators={[","]}
+              maxTagCount={3}
+              disabled={!c.exclude.length}
+              placeholder="Type a postcode and press Enter"
+              value={c.excludedPostcodes?.[c.exclude.includes(exclusionCountry) ? exclusionCountry : c.exclude[0]] ?? []}
+              onChange={(values: string[]) => {
+                const code = c.exclude.includes(exclusionCountry) ? exclusionCountry : c.exclude[0];
+                try {
+                  update({ excludedPostcodes: {
+                    ...c.excludedPostcodes,
+                    [code]: [...new Set(values.map(normalizeExcludedPostcode))],
+                  } });
+                } catch (error) { fail(error); }
+              }}
+            />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="small" onClick={() => csv("excluded-postcodes-template", [["country", "postal_code"]])}>
+                Sample CSV
+              </Button>
+              <ImportCsv onRead={([header, ...rows]) => {
+                if (header.map(value => value.toLowerCase()).join(",") !== "country,postal_code")
+                  throw Error("Use the CSV columns country and postal_code");
+                const exclude = new Set<string>(c.exclude);
+                const postcodes: Record<string, string[]> = { ...c.excludedPostcodes };
+                const additions = new Map<string, Set<string>>();
+                const known = new Set(countries.map((country: { value: string }) => country.value));
+                for (const [index, row] of rows.entries()) {
+                  const [rawCountry, postcode] = row;
+                  const code = rawCountry?.toUpperCase();
+                  if (row.length !== 2 || !known.has(code)) throw Error("Enter a valid country code in row " + (index + 2));
+                  if (!additions.has(code)) additions.set(code, new Set(postcodes[code] ?? []));
+                  additions.get(code)!.add(normalizeExcludedPostcode(postcode));
+                  exclude.add(code);
+                }
+                for (const [code, values] of additions) postcodes[code] = [...values];
+                if (Object.values(postcodes).reduce((count, values) => count + values.length, 0) > 10000)
+                  throw Error("Use at most 10,000 excluded postcodes");
+                setExclusionCountry(additions.keys().next().value);
+                update({ exclude: [...exclude], excludedPostcodes: postcodes });
+              }} />
+            </div>
+          </div>
           {field(
             "Matrix by",
             "Zone columns use the country assignments below and postal areas in Serviceability.",

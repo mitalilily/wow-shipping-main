@@ -43,3 +43,11 @@ test("per-service plan pricing controls status; M5C never claims a live booking 
   assert.ok(rows.filter(r => r.id === "other").every(r => r.pricingStatus === "pricing_pending"));
   assert.ok(sellerCourierCatalogue(services, new Set(["active"]), ["shipmozo", "m5c"], empty()).every(r => r.pricingStatus === "pricing_pending"));
 });
+
+test("live B2C pricing is visible without exposing its margin or provider", () => {
+  const priced = empty();
+  priced.b2c.add("one");
+  const rows = sellerCourierCatalogue([courier("one")], new Set(["active"]), [], priced, new Set(["one"]));
+  assert.deepEqual(rows, [{ id: "one", name: "Courier one", logo: "/courier.svg", shippingType: "b2c",
+    pricingStatus: "rates_available", pricingMethod: "live" }]);
+});

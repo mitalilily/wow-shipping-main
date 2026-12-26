@@ -10,6 +10,7 @@ export type SellerRateCardCourier = {
   logo: string | null;
   shippingType: "b2c" | "b2b" | "international";
   pricingStatus: "rates_available" | "quote_on_booking" | "pricing_pending" | "quote_unavailable";
+  pricingMethod?: "live";
 };
 
 /** Discovery is separate from booking eligibility. Never return account data or margins. */
@@ -18,6 +19,7 @@ export function sellerCourierCatalogue(
   activeAccounts: Set<string>,
   assigned: string[],
   priced: Record<SellerRateCardCourier["shippingType"], Set<string>>,
+  liveB2cIds: Set<string> = new Set(),
 ): SellerRateCardCourier[] {
   return couriers.flatMap((courier) => {
     if (!courier.isEnabled || !activeAccounts.has(courier.serviceProviderId || "")) return [];
@@ -32,12 +34,14 @@ export function sellerCourierCatalogue(
           : ["shipmozo", "skynet","m5c"].includes(courier.serviceProvider)
             ? "quote_on_booking"
             : "quote_unavailable";
-      return [{ id: courier.id, name: courier.name, logo: courier.logo, shippingType, pricingStatus }];
+      return [{ id: courier.id, name: courier.name, logo: courier.logo, shippingType, pricingStatus,
+        ...(shippingType === "b2c" && liveB2cIds.has(courier.id) ? { pricingMethod: "live" as const } : {}),
+      }];
     });
   }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-export async function sellerRateCardCouriers(userId: string, plan: string, b2cIds: string[]) {
+export async function sellerRateCardCouriers(userId: string, plan: string, b2cIds: string[], liveB2cIds: string[] = []) {
   const [catalogue, accounts, assigned, international, b2b] = await Promise.all([
     listCouriers({ configured: true, isEnabled: true, limit: 10000 }),
     configuredProviderAccounts(),
@@ -54,5 +58,5 @@ export async function sellerRateCardCouriers(userId: string, plan: string, b2cId
       b2c: new Set(b2cIds),
       b2b: new Set(b2b.rows.map(r => String(r.courier_id))),
       international: new Set(international.rows.map(r => String(r.courier_id))),
-    });
+    }, new Set(liveB2cIds));
 }

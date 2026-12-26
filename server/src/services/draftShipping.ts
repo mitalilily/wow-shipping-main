@@ -401,6 +401,7 @@ export async function rateDrafts(
       height: b2bTop ? b2bTop.height : dims.height ? Number(dims.height) : undefined,
       paymentType: (row.paymentMode as "prepaid" | "cod") ?? "prepaid",
       orderAmount: num(row.declaredValue),
+      codAmount: num(row.codAmount),
       orderType: isB2B(row) ? "B2B" as const : "B2C" as const,
       plan,
     };

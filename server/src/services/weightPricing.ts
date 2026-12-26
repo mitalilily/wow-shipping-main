@@ -30,6 +30,8 @@ export function calculateWeightAdjustment(order: Data, audit: Data | null, measu
   if (original.total <= 0 || Object.values(original).some((v) => !Number.isFinite(v) || v < 0) || Math.abs(money(original.forward + original.cod + original.other) - original.total) > 0.01) review("the saved booking debit does not reconcile with its components");
   if (audit!.bookedRate?.totalCharge != null && Math.abs(money(number(audit!.bookedRate.totalCharge)) - original.total) > 0.01) review("the booking amount differs from its immutable pricing record");
   const card = object(audit!.pricingCard);
+  if (audit!.pricingMethod === "live" || card.liveMarginPercent != null)
+    review("the booking used a live courier quote. Verify the carrier's revised charge before adjusting the wallet");
   let originalRatedForward = 0, revisedForward = 0, revisedCod = original.cod, revisedOther = original.other, revisedRtoQuote = original.rtoQuote;
   let slabDetails: Data = {};
   if (audit!.pricingModel === "b2c") {

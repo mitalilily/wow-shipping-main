@@ -55,6 +55,7 @@ export interface AvailableCouriersParams {
   height?: number;
   paymentType: "prepaid" | "cod";
   orderAmount?: number;
+  codAmount?: number;
   orderType?: "B2B" | "B2C";
 }
 
@@ -159,6 +160,7 @@ export interface RateCardCourier {
   logo: string | null;
   shippingType: "b2c" | "b2b" | "international";
   pricingStatus: "rates_available" | "quote_on_booking" | "pricing_pending" | "quote_unavailable";
+  pricingMethod?: "live";
 }
 
 export interface RateCardResponse {

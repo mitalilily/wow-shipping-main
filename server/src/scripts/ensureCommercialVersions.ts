@@ -6,6 +6,8 @@ export async function ensureCommercialVersions(): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.execute(sql.raw(`
       SELECT pg_advisory_xact_lock(hashtextextended('wowshipping-commercial-schema-v1',0));
+      ALTER TABLE b2c_pricing ADD COLUMN IF NOT EXISTS live_margin_percent numeric(6,2)
+        CHECK (live_margin_percent BETWEEN 0 AND 1000);
       CREATE TABLE IF NOT EXISTS commercial_pricing_versions (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(), kind text NOT NULL,
         source_id uuid NOT NULL, revision integer NOT NULL, payload jsonb NOT NULL,

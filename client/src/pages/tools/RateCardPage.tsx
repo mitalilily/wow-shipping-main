@@ -259,7 +259,7 @@ export function RateCardPage() {
     { title: "Pricing", key: "pricingStatus", width: 220,
       render: (_, courier) => <Tag color={courier.pricingStatus === "pricing_pending" ? "gold" :
         courier.pricingStatus === "quote_unavailable" ? "orange" : "cyan"}>
-        {courier.pricingStatus === "rates_available" ? "Plan rates configured" :
+        {courier.pricingStatus === "rates_available" ? (courier.pricingMethod === "live" ? "Live rate at booking" : "Plan rates configured") :
           courier.pricingStatus === "quote_on_booking" ? "Quoted at booking" :
           courier.pricingStatus === "quote_unavailable" ? "Quote unavailable" : "Pricing pending"}
       </Tag> },

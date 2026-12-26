@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, gte, or, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
-import { b2cPricing, b2cZones, couriers } from "../db/schema.js";
+import { b2cPricing, b2cZones, couriers, plans, serviceProviders } from "../db/schema.js";
 import type { Pagination } from "../types/index.js";
 import { AppError } from "../utils/AppError.js";
 import { additionalTermsError, type AdditionalWeightTerms } from "../utils/b2cWeightRate.js";
@@ -32,8 +32,9 @@ type PopulatedZoneRate = AdditionalWeightTerms & {
   slabRates: Array<{ forward: number; rto: number; codCharges: number; codPercent: number }>;
 };
 
-export type PopulatedB2cPricing = Omit<B2cPricingRow, "zoneRates" | "courierId" | "otherCharges"> & {
+export type PopulatedB2cPricing = Omit<B2cPricingRow, "zoneRates" | "courierId" | "otherCharges" | "liveMarginPercent"> & {
   otherCharges: number;
+  liveMarginPercent: number | null;
   _id: string;
   courier: { id: string; _id: string; name: string; serviceProvider: string } | null;
   zoneRates: PopulatedZoneRate[];
@@ -95,6 +96,7 @@ function shape(
   return {
     ...rest,
     otherCharges: Number(row.otherCharges ?? 0),
+    liveMarginPercent: row.liveMarginPercent == null ? null : Number(row.liveMarginPercent),
     _id: row.id,
     courier: courier
       ? { id: courier.id, _id: courier.id, name: courier.name, serviceProvider: courier.serviceProvider }
@@ -207,6 +209,7 @@ export async function upsertPricing(data: {
   otherCharges: number | string;
   weightSlabs: WeightSlabInput[];
   zoneRates: ZoneRateInput[];
+  pricingMethod?: "manual";
 }): Promise<PopulatedB2cPricing> {
   const otherCharges = normalizedOtherCharges(data.otherCharges);
   const zoneRates = await prepareZoneRates({ ...data, otherCharges });
@@ -226,19 +229,54 @@ export async function upsertPricing(data: {
     .values(values)
     .onConflictDoUpdate({
       target: [b2cPricing.courierId, b2cPricing.plan],
+      ...(data.pricingMethod === "manual" ? {} : { setWhere: sql`${b2cPricing.liveMarginPercent} IS NULL` }),
       set: {
         mode: values.mode,
         otherCharges: values.otherCharges,
         weightSlabs: values.weightSlabs,
         zoneRates: values.zoneRates,
+        ...(data.pricingMethod === "manual" ? { liveMarginPercent: null } : {}),
         updatedAt: now,
       },
     })
     .returning();
 
+  if (!doc) throw new B2cPricingError(409, "This plan uses a live quote. Select Manual rate card to replace it.");
+
   const [courier] = await db.select().from(couriers).where(eq(couriers.id, doc.courierId));
   const zoneLookup = await resolveZoneLookup([doc]);
   return shape(doc, courier, zoneLookup);
+}
+
+export async function saveLiveB2cPricing(data: {
+  courierId: string;
+  plan: string;
+  mode: "air" | "surface";
+  margin: number;
+}): Promise<PopulatedB2cPricing> {
+  const [courier, plan] = await Promise.all([
+    db.query.couriers.findFirst({
+      where: and(eq(couriers.id, data.courierId), eq(couriers.isEnabled, true),
+        eq(couriers.serviceProvider, "shipmozo"), sql`${couriers.businessType} ? 'b2c'`),
+    }),
+    db.query.plans.findFirst({ where: and(eq(plans.slug, data.plan), eq(plans.isActive, true)) }),
+  ]);
+  const meta = courier?.metaData as { serviceProviderId?: string; courierId?: string | number } | undefined;
+  if (!courier || !meta?.serviceProviderId || !String(meta.courierId ?? "").trim())
+    throw new B2cPricingError(400, "Choose a Shipmozo service linked to a domestic rate quote");
+  const provider = await db.query.serviceProviders.findFirst({
+    where: and(eq(serviceProviders.id, meta.serviceProviderId), eq(serviceProviders.slug, "shipmozo"), eq(serviceProviders.isActive, true)),
+  });
+  if (!provider || !plan) throw new B2cPricingError(400, "Select an active plan and a configured Shipmozo courier");
+  const liveMarginPercent = String(data.margin);
+  const updatedAt = new Date();
+  const [doc] = await db.insert(b2cPricing).values({
+    courierId: courier.id, plan: plan.slug, mode: data.mode, liveMarginPercent, updatedAt,
+  }).onConflictDoUpdate({
+    target: [b2cPricing.courierId, b2cPricing.plan],
+    set: { mode: data.mode, liveMarginPercent, updatedAt },
+  }).returning();
+  return shape(doc, courier, await resolveZoneLookup([doc]));
 }
 
 export async function batchUpsertPricing(data: {
@@ -258,17 +296,21 @@ export async function batchUpsertPricing(data: {
     otherCharges: String(otherCharges), weightSlabs: data.weightSlabs,
     zoneRates: await prepareZoneRates({ ...data, otherCharges, plan, zoneRates }), updatedAt: new Date(),
   })));
-  await db.transaction(async tx => {
+  const saved = await db.transaction(async tx => {
+    let count = 0;
     for (const values of prepared) {
-      await tx.insert(b2cPricing).values(values).onConflictDoUpdate({
-        target: [b2cPricing.courierId, b2cPricing.plan], set: {
+      const rows = await tx.insert(b2cPricing).values(values).onConflictDoUpdate({
+        target: [b2cPricing.courierId, b2cPricing.plan],
+        setWhere: sql`${b2cPricing.liveMarginPercent} IS NULL`, set: {
           mode: values.mode, otherCharges: values.otherCharges, weightSlabs: values.weightSlabs,
           zoneRates: values.zoneRates, updatedAt: values.updatedAt,
         },
-      });
+      }).returning({ id: b2cPricing.id });
+      count += rows.length;
     }
+    return count;
   });
-  return { saved: prepared.length };
+  return { saved };
 }
 
 export async function deletePricing(id: string): Promise<B2cPricingRow> {

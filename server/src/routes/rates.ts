@@ -71,6 +71,7 @@ router.get(
     // Filter out entries where every zone's slab rates are all zero (unconfigured pricing).
     // Also drops rows whose courier is missing, and zone-rates with missing slabRates / zone.
     const pricing = rawPricing
+      .filter(p => p.liveMarginPercent == null)
       .map((p) => {
         const courier = courierById.get(p.courierId);
         if (!courier) return null;
@@ -88,7 +89,9 @@ router.get(
         ),
       );
 
-    const catalogue = await sellerRateCardCouriers(req.userId!, plan, pricing.map(p => p.courierId));
+    const liveB2cIds = rawPricing.filter(p => p.liveMarginPercent != null).map(p => p.courierId);
+    const catalogue = await sellerRateCardCouriers(req.userId!, plan,
+      [...pricing.map(p => p.courierId), ...liveB2cIds], liveB2cIds);
     const visibleB2c = new Set(catalogue.filter(c => c.shippingType === "b2c").map(c => c.id));
     res.setHeader("Cache-Control", "no-store");
     res.json({ plan, pricing: pricing.filter(p => visibleB2c.has(p.courierId)), couriers: catalogue });

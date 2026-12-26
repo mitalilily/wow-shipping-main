@@ -7,6 +7,8 @@ import {
   useB2cZones,
   useAllPricingByCourier,
   useBatchUpsertPricing,
+  useSaveLivePricing,
+  useUpsertPricing,
 } from "../queries";
 import { MODE_OPTIONS } from "../config";
 import { getSlabColor } from "../slabColors";
@@ -74,6 +76,8 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
   const [selectedCourier, setSelectedCourier] = useState<string | undefined>();
   const [form, setForm] = useState<PricingForm>(DEFAULT_FORM);
   const [activeTab, setActiveTab] = useState<string>("");
+  const [methodOverride, setMethodOverride] = useState<"manual" | "live">();
+  const [margin, setMargin] = useState<number | null>();
 
   const { data: couriersData } = useCouriers({ limit: 250, businessType: "b2c" });
   const { data: zonesData } = useB2cZones({ limit: 250 });
@@ -81,10 +85,25 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
   const { data: courierPricing, isFetching: loadingPricing } =
     useAllPricingByCourier(selectedCourier);
   const batchUpsert = useBatchUpsertPricing();
+  const saveManual = useUpsertPricing();
+  const saveLive = useSaveLivePricing();
 
   const couriers = couriersData?.couriers ?? [];
   const zones = (zonesData?.zones ?? []).filter((z) => z.isActive);
   const plans = plansData?.plans ?? [];
+  const selectedSaved = courierPricing?.pricing.find(item => item.plan === activeTab);
+  const supportsLive = couriers.find(courier => courier.id === selectedCourier)?.serviceProvider === "shipmozo";
+  const method = methodOverride ?? (selectedSaved?.liveMarginPercent != null ? "live" : "manual");
+  const saving = batchUpsert.isPending || saveManual.isPending || saveLive.isPending;
+  const showError = (error: unknown) => {
+    const response = error as { response?: { data?: { error?: string } } };
+    message.error(response?.response?.data?.error || "Pricing could not be saved");
+  };
+  const selectPlan = (plan: string) => {
+    setActiveTab(plan);
+    setMargin(undefined);
+    setMethodOverride(undefined);
+  };
 
   useEffect(() => {
     if (plans.length > 0 && !activeTab) {
@@ -119,7 +138,8 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
 
     const pricingDocs = courierPricing.pricing;
     if (Array.isArray(pricingDocs) && pricingDocs.length > 0) {
-      const first = pricingDocs[0];
+      const first = pricingDocs.find(doc => doc.plan === editingItem?.plan && doc.weightSlabs?.length)
+        ?? pricingDocs.find(doc => doc.weightSlabs?.length) ?? pricingDocs[0];
       const slabs = first.weightSlabs?.length ? first.weightSlabs : DEFAULT_SLABS;
       const planRates: Record<string, Record<string, ZoneFormRow>> = {};
 
@@ -159,6 +179,16 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
 
   // ── Validation + save ────────────────────────────────────────────────
   function handleSave() {
+    if (method === "live") {
+      const value = margin === undefined ? selectedSaved?.liveMarginPercent : margin;
+      if (!selectedCourier || !activeTab || !supportsLive || value == null) {
+        message.warning("Select a Shipmozo courier and a plan, then enter its margin");
+        return;
+      }
+      saveLive.mutate({ courierId: selectedCourier, plan: activeTab, mode: form.mode, margin: value },
+        { onSuccess: () => { message.success("Live quote margin saved"); handleClose(); }, onError: showError });
+      return;
+    }
     if (!Number.isFinite(form.otherCharges) || form.otherCharges < 0) {
       message.error("Other charges must be a valid non-negative number");
       return;
@@ -203,7 +233,10 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
         }
       }
     }
-    for (const plan of plans) {
+    const restoringManual = selectedSaved?.liveMarginPercent != null;
+    const eligiblePlans = restoringManual ? plans.filter(plan => plan.slug === activeTab)
+      : plans.filter(plan => !courierPricing?.pricing.some(item => item.plan === plan.slug && item.liveMarginPercent != null));
+    for (const plan of eligiblePlans) {
       planRates[plan.slug] = zones.map((z) => {
         const row = form.planRates[plan.slug]?.[z.id];
         return {
@@ -221,6 +254,12 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
       });
     }
 
+    if (restoringManual) {
+      saveManual.mutate({ pricingMethod: "manual", courierId: selectedCourier, plan: activeTab,
+        mode: form.mode, otherCharges: form.otherCharges, weightSlabs: form.weightSlabs, zoneRates: planRates[activeTab] ?? [] },
+        { onSuccess: () => { message.success("Manual pricing saved"); handleClose(); }, onError: showError });
+      return;
+    }
     batchUpsert.mutate(
       {
         courierId: selectedCourier,
@@ -231,9 +270,10 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
       },
       {
         onSuccess: () => {
-          message.success("Pricing saved for all plans");
+          message.success("Manual pricing saved");
           handleClose();
         },
+        onError: showError,
       },
     );
   }
@@ -242,7 +282,7 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
     hydratedCourierRef.current = null;
     setSelectedCourier(undefined);
     setForm(DEFAULT_FORM);
-    setActiveTab(plans[0]?.slug ?? "");
+    selectPlan(plans[0]?.slug ?? "");
     onClose();
   }
 
@@ -637,7 +677,8 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
       open={open}
       onCancel={handleClose}
       onOk={handleSave}
-      confirmLoading={batchUpsert.isPending}
+      confirmLoading={saving}
+      okButtonProps={{ disabled: loadingPricing || !selectedCourier }}
       okText={editingItem ? "Save Changes" : "Add Pricing"}
       width="98vw"
       style={{ maxWidth: 1280 }}
@@ -654,7 +695,11 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
               showSearch
               placeholder="Choose a B2C courier"
               value={selectedCourier}
-              onChange={(val) => setSelectedCourier(val)}
+              onChange={(val) => {
+                setSelectedCourier(val);
+                setMethodOverride(undefined);
+                setMargin(undefined);
+              }}
               className="w-full"
               allowClear
               loading={loadingPricing}
@@ -679,6 +724,35 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
             />
           </div>
           <div>
+            <label className="block text-xs font-medium text-muted mb-1.5">Pricing method</label>
+            <Select<"manual" | "live">
+              aria-label="Pricing method"
+              className="w-full"
+              value={method}
+              onChange={setMethodOverride}
+              options={[
+                { value: "manual", label: "Manual rate card" },
+                { value: "live", label: "Live courier quote", disabled: !supportsLive },
+              ]}
+            />
+          </div>
+        </div>
+        {method === "live" ? (
+          <div className="grid gap-4 rounded-lg border border-border-light p-4 sm:grid-cols-2">
+            <label className="text-sm">Plan
+              <Select aria-label="Live pricing plan" className="mt-1 w-full" value={activeTab}
+                onChange={plan => { setActiveTab(plan); setMargin(undefined); setMethodOverride("live"); }}
+                options={plans.map(plan => ({ label: plan.name, value: plan.slug }))} />
+            </label>
+            <label className="text-sm">Margin (%)
+              <InputNumber aria-label="Margin (%)" className="mt-1 !w-full" min={0} max={1000} precision={2}
+                value={margin === undefined ? selectedSaved?.liveMarginPercent : margin}
+                onChange={setMargin} />
+            </label>
+            <p className="text-sm text-muted sm:col-span-2">The margin applies to the courier’s quoted INR total for the shipment. The service appears only when a quote is available for the route. Saved manual rates can be restored by switching methods.</p>
+          </div>
+        ) : <>
+          <div className="max-w-xs">
             <label className="block text-xs font-medium text-muted mb-1.5">
               Other Charges (₹)
             </label>
@@ -690,7 +764,6 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
               className="!w-full"
             />
           </div>
-        </div>
 
         {/* Weight slabs editor */}
         <div className="rounded-lg border border-border-light p-3 bg-background-elevated/30">
@@ -825,7 +898,7 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
                     key={plan.slug}
                     role="tab"
                     aria-selected={isActive}
-                    onClick={() => setActiveTab(plan.slug)}
+                    onClick={() => selectPlan(plan.slug)}
                     className={
                       isActive
                         ? "px-4 py-1.5 text-xs font-semibold rounded-md bg-primary text-white shadow-sm transition-all"
@@ -849,6 +922,7 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
             No active plans found. Create plans in Plan Management first.
           </p>
         )}
+        </>}
       </div>
     </Modal>
   );

@@ -20,6 +20,8 @@ export interface ServiceabilityResult {
   serviceable: boolean;
   /** Courier names serviceable for this route (used by aggregators like ShipEx to filter at courier level) */
   serviceableCouriers?: string[];
+  /** Exact INR forward quotes indexed by the provider's service ID. Server only. */
+  liveQuotes?: Array<{ serviceId: string; total: number; rto?: number }>;
 }
 
 export interface OrderCreationParams {

@@ -66,6 +66,7 @@ export interface B2cPricingItem {
   plan: string;
   mode: "air" | "surface";
   otherCharges: number;
+  liveMarginPercent?: number | null;
   weightSlabs: WeightSlab[];
   zoneRates: PopulatedZoneRate[];
   createdAt: string;
@@ -82,12 +83,20 @@ export interface GetPricingByCourierResponse {
 }
 
 export interface UpsertPricingPayload {
+  pricingMethod?: "manual";
   courierId: string;
   plan: string;
   mode: "air" | "surface";
   otherCharges: number;
   weightSlabs: WeightSlab[];
   zoneRates: ZoneRate[];
+}
+
+export interface LivePricingPayload {
+  courierId: string;
+  plan: string;
+  mode: "air" | "surface";
+  margin: number;
 }
 
 export interface BatchUpsertPricingPayload {

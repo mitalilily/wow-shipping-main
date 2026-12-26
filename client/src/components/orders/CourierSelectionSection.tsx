@@ -21,6 +21,7 @@ import { type AvailableCourier } from "@/queries/useDelhiveryRate";
 import { ratesApi } from "@/lib/ratesApi";
 import { animationConfig } from "@/config/animations";
 import { calcSubtotal } from "@/utils/orderHelpers";
+import { calculateOrderAmounts } from "@/utils/orderAmounts";
 import {
   expandPackagesByQuantity,
   totalBillableWeightKg,
@@ -326,8 +327,10 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
   const pickupAddress = addresses.find((a) => a.id === pickupAddressId);
   const pickupPincode = pickupAddress?.pincode ?? "";
 
-  // Calculate order amount from products
-  const orderAmount = calcSubtotal(products);
+  // Match the submitted order value and partial COD amount when requesting a quote.
+  const formValues = watch();
+  const { totalOrderValue, codAmount } = calculateOrderAmounts(formValues, products);
+  const orderAmount = orderType === "B2B" ? calcSubtotal(products) : totalOrderValue;
 
   // For B2B, weight is the sum of max(dead, volumetric) × qty across all box types
   // — same formula the backend uses, so canFetch / hasWeight stay in sync with the rate.
@@ -401,7 +404,8 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
           breadth: breadth || undefined,
           height: height || undefined,
           paymentType: paymentType as "prepaid" | "cod",
-          orderAmount: paymentType === "cod" ? orderAmount : undefined,
+          orderAmount,
+          codAmount: paymentType === "cod" ? codAmount : undefined,
           orderType: "B2C",
         });
       }
@@ -428,7 +432,7 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
       onRatesLoadingChange?.(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, length, breadth, height, paymentType, orderAmount, orderType]);
+  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, length, breadth, height, paymentType, orderAmount, codAmount, orderType]);
 
   // Auto-fetch on mount AND whenever fetch inputs change (debounced via the deps below)
   // so that bumping a box's `quantity` re-prices without needing a manual refresh.
@@ -442,7 +446,7 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
     const timer = setTimeout(() => fetchCouriers(), 300);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, length, breadth, height, paymentType, orderAmount, orderType]);
+  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, length, breadth, height, paymentType, orderAmount, codAmount, orderType]);
 
   const handleRefresh = () => fetchCouriers();
 

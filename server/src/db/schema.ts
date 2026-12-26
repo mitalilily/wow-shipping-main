@@ -345,6 +345,7 @@ export const b2cPricing = pgTable(
     plan: varchar("plan", { length: 64 }).notNull(),
     mode: varchar("mode", { length: 32 }),
     otherCharges: numeric("other_charges", { precision: 12, scale: 2 }),
+    liveMarginPercent: numeric("live_margin_percent", { precision: 6, scale: 2 }),
     weightSlabs: jsonb("weight_slabs").$type<Array<{ minWeight: number; maxWeight: number | null }>>(),
     zoneRates: jsonb("zone_rates").$type<
       Array<{

@@ -154,10 +154,11 @@ export default function PricingTab() {
       ),
     },
     {
-      title: "Slabs",
+      title: "Rates",
       key: "slabs",
       width: 240,
       render: (_, record) => {
+        if (record.liveMarginPercent != null) return <Tag color="blue">Live quote + {record.liveMarginPercent}%</Tag>;
         const slabs = record.weightSlabs ?? [];
         if (slabs.length === 0) return <span className="text-muted text-xs">—</span>;
         return <SlabsCell slabs={slabs} />;
@@ -169,8 +170,8 @@ export default function PricingTab() {
       key: "otherCharges",
       mobileHidden: true,
       width: 120,
-      render: (v: number) => (
-        <span className="text-sm text-foreground">{v}</span>
+      render: (v: number, record) => (
+        <span className="text-sm text-foreground">{record.liveMarginPercent == null ? v : "Included in quote"}</span>
       ),
     },
     {
@@ -217,7 +218,7 @@ export default function PricingTab() {
       <PageHeader
         icon={List}
         title="Courier Pricing"
-        subtitle="Configure per-courier pricing with weight slabs and zone rates"
+        subtitle="Configure manual rate cards or live courier quote margins by plan"
         card={false}
         stats={[
           { icon: IndianRupee, iconColor: "text-emerald-500", value: pagination?.total ?? 0, label: "configured" },

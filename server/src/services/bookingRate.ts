@@ -1,10 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db } from "../config/db.js";
-import { b2cPricing, b2cZones, locations, users } from "../db/schema.js";
+import { b2cPricing, b2cZones, couriers, locations, users } from "../db/schema.js";
 import { determineB2CZone } from "../utils/determineB2CZone.js";
 import { AppError } from "../utils/AppError.js";
-import { configuredB2cRate } from "./configuredB2cRate.js";
+import { configuredB2cRate, liveB2cRate } from "./configuredB2cRate.js";
+import { createProvider, loadAccountById } from "./providers/index.js";
 import { fetchB2bAvailableCouriers } from "./b2bRateCalculation.js";
 import type { CreateOrderInput } from "./orderCreation.js";
 
@@ -54,8 +55,28 @@ export async function authoritativeBookingRate(input: CreateOrderInput, origin: 
   const zone = await db.query.b2cZones.findFirst({ where: and(eq(b2cZones.code, code), eq(b2cZones.isActive, true)) });
   const weight = Math.ceil(Math.max(input.weight, input.length * input.breadth * input.height / 5));
   const configured = zone && configuredB2cRate(pricing, zone, weight, input.paymentType, input.orderAmount);
-  if (!configured || !zone) throw new AppError(400, "No configured courier rate for this zone/weight on the assigned plan");
-  const actual = { ...configured.rate, zone: zone.code };
+  if (!zone) throw new AppError(400, "No configured courier rate for this zone/weight on the assigned plan");
+  let rate = configured?.rate;
+  if (pricing.liveMarginPercent != null) {
+    const courier = await db.query.couriers.findFirst({
+      where: and(eq(couriers.id, input.courierId), eq(couriers.isEnabled, true), eq(couriers.serviceProvider, "shipmozo"),
+        sql`${couriers.businessType} ? 'b2c'`),
+    });
+    const meta = courier?.metaData as { serviceProviderId?: string; courierId?: string } | undefined;
+    const account = meta?.serviceProviderId ? await loadAccountById(meta.serviceProviderId) : null;
+    const provider = account?.slug === "shipmozo" ? createProvider(account) : null;
+    const quote = await provider?.checkServiceability({
+      origin, destination: input.pincode, weight: input.weight, length: input.length,
+      breadth: input.breadth, height: input.height, paymentType: input.paymentType,
+      orderAmount: input.orderAmount, codAmount: input.codAmount, orderType: "B2C",
+    });
+    rate = (quote?.serviceable
+      ? liveB2cRate(pricing.liveMarginPercent, quote.liveQuotes, meta?.courierId, configured?.rate.rto)
+      : null) ?? undefined;
+    if (!rate) throw new AppError(409, "The courier no longer has a live rate for this shipment. Refresh courier rates.");
+  }
+  if (!rate) throw new AppError(400, "No configured courier rate for this zone/weight on the assigned plan");
+  const actual = { ...rate, zone: zone.code };
   assertBookingQuote(input.rate, actual);
   return actual;
 }

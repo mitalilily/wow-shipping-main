@@ -28,6 +28,20 @@ export const normalizeCode = (s: unknown) =>
     .trim()
     .toUpperCase()
     .replace(/[\s-]/g, "");
+const exclusionPostcode = /^[A-Z0-9]{1,30}$/;
+function checkPostcodeExclusions(exclude: string[], value: unknown) {
+  if (value === undefined) return;
+  check(value && typeof value === "object" && !Array.isArray(value), "Invalid postcode exclusions");
+  let total = 0;
+  for (const [code, postcodes] of Object.entries(value)) {
+    check(exclude.includes(code) && Array.isArray(postcodes), "Select the country for excluded postcodes");
+    total += postcodes.length;
+    check(total <= 10000 && postcodes.every(value =>
+      typeof value === "string" && value.length <= 40 && exclusionPostcode.test(normalizeCode(value))),
+      "Enter up to 10,000 valid excluded postcodes");
+  }
+}
+
 export function cleanArea(a: any) {
   const code = normalizeCode(a.code),
     locality = String(a.locality ?? "")
@@ -67,6 +81,7 @@ export function validateCard(c: any) {
     c && list(c.countries) && c.countries.length && list(c.exclude),
     "Select destination countries",
   );
+  checkPostcodeExclusions(c.exclude, c.excludedPostcodes);
   check(
     ["country", "zone"].includes(c.lookup) &&
       ["average", "box", "shipment"].includes(c.basis),
@@ -247,7 +262,6 @@ export function purchaseQuote(
   if (
     !inDate(c) ||
     !c.countries.includes(d.country) ||
-    c.exclude.includes(d.country) ||
     (c.contents && c.contents !== d.shipmentType) ||
     (c.nonCommercialOnly && (d.preferences?.purpose || d.purpose) === "Commercial")
   )
@@ -267,6 +281,13 @@ export function purchaseQuote(
     unavailable("This service needs a destination postcode.");
   // A ZIP+4 shares its first five digits with the base delivery area.
   const primary = d.country==="US" && /^\d{9}$/.test(code) ? code.slice(0,5) : code;
+  if (c.exclude.includes(d.country)) {
+    const postcodes: string[] = c.excludedPostcodes?.[d.country] ?? [];
+    if (!postcodes.length || postcodes.some(value => {
+      const excluded = normalizeCode(value);
+      return excluded === code || excluded === primary;
+    })) unavailable();
+  }
   const matched = areas.filter(
     (a) =>
       a.country === d.country &&

@@ -15,6 +15,7 @@ export async function handleFetchAvailableCouriers(req: Request, res: Response) 
     height,
     paymentType,
     orderAmount,
+    codAmount,
     orderType,
     plan: requestedPlan,
   } = req.body;
@@ -45,6 +46,7 @@ export async function handleFetchAvailableCouriers(req: Request, res: Response) 
     height: height ? Number(height) : undefined,
     paymentType,
     orderAmount: orderAmount ? Number(orderAmount) : undefined,
+    codAmount: codAmount == null ? undefined : Number(codAmount),
     orderType: orderType || undefined,
     plan,
   });
