@@ -287,6 +287,7 @@ function App() {
           path="/settings/courier-priority"
           element={<CourierPriorityPage />}
         />
+        <Route path="/settings/courier-selection" element={<Navigate to="/tools/rate-card" replace />} />
         <Route
           path="/settings/api-integration"
           element={<Navigate to="/developers/api" replace />}

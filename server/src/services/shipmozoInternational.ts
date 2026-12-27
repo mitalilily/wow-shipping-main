@@ -1,5 +1,14 @@
+import { createHash } from "node:crypto";
 import { AppError } from "../utils/AppError.js";
 import { shipmozoArray, type ShipmozoClient } from "./shipmozo.js";
+
+/** Short provider reference, deterministically linked to the internal UUID. */
+export function shipmozoBookingReference(orderId: string) {
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(orderId))
+    throw new AppError(400, "Invalid internal order ID");
+  const bits = createHash("sha256").update(orderId.toLowerCase()).digest("hex").slice(0, 20);
+  return `W${BigInt(`0x${bits}`).toString(36).toUpperCase().padStart(16, "0")}`;
+}
 
 export async function shipmozoDestination(client: ShipmozoClient, data: any, requireState = true) {
   const countries = shipmozoArray(await client.call("countries"));

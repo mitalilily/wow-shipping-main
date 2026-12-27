@@ -12,6 +12,8 @@ export interface PageHeaderStat {
   iconColor: string;
   /** Numeric value — animated from 0 on mount, re-animated on change */
   value: number;
+  /** Number of decimal places to retain in the stat (for money). */
+  precision?: number;
   /** Label shown after the number, e.g. "total", "active" */
   label: string;
 }
@@ -79,7 +81,7 @@ const filterRowVariants = {
 
 /* ── Animated counter hook ── */
 
-function useAnimatedCounter(target: number, duration = 600): number {
+function useAnimatedCounter(target: number, duration = 600, precision = 0): number {
   const [count, setCount] = useState(0);
   const prevRef = useRef(0);
 
@@ -99,13 +101,14 @@ function useAnimatedCounter(target: number, duration = 600): number {
       const elapsed = now - start;
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
-      setCount(Math.round(from + (target - from) * eased));
+      const scale = 10 ** precision;
+      setCount(Math.round((from + (target - from) * eased) * scale) / scale);
       if (progress < 1) raf = requestAnimationFrame(tick);
     }
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [target, duration]);
+  }, [target, duration, precision]);
 
   return count;
 }
@@ -113,14 +116,14 @@ function useAnimatedCounter(target: number, duration = 600): number {
 /* ── Sub-components ── */
 
 const StatItem = memo(function StatItem({ stat }: { stat: PageHeaderStat }) {
-  const animated = useAnimatedCounter(stat.value);
+  const animated = useAnimatedCounter(stat.value, 600, stat.precision);
   const Icon = stat.icon;
 
   return (
     <motion.div variants={itemVariants} className="flex items-center gap-1.5">
       <Icon size={14} className={stat.iconColor} />
       <span className="text-sm font-medium text-foreground tabular-nums">
-        {animated.toLocaleString("en-IN")}
+        {animated.toLocaleString("en-IN", { minimumFractionDigits: stat.precision ?? 0, maximumFractionDigits: stat.precision ?? 0 })}
       </span>
       <span className="text-xs text-muted">{stat.label}</span>
     </motion.div>

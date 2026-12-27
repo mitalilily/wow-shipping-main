@@ -312,7 +312,10 @@ function B2cCalculator({ form, setForm, query, onReset }: B2cCalculatorProps) {
 
       {/* Results */}
       {couriers && couriers.length === 0 && (
-        <EmptyState description="No couriers are available for this route and parameters." />
+        <div>
+          <EmptyState description="No priced courier returned a rate for this route and package." />
+          <p className="text-sm text-muted text-center mt-2">Check that your plan has a priced service in <Link to="/tools/rate-card" className="text-primary underline">Rate Card</Link>, then verify the PIN codes and weight. If rates are listed, ask support to check serviceability.</p>
+        </div>
       )}
 
       {couriers && couriers.length > 0 && (

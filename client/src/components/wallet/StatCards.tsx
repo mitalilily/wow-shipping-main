@@ -38,10 +38,11 @@ interface WalletStatCardsProps {
   balance: number | undefined;
   balanceLoading: boolean;
   stats: WalletTransactionStats | undefined;
+  filtered?: boolean;
   credit?: { creditLimit: number; usedCredit: number };
 }
 
-export function WalletStatCards({ balance, balanceLoading, stats, credit }: WalletStatCardsProps) {
+export function WalletStatCards({ balance, balanceLoading, stats, credit, filtered = false }: WalletStatCardsProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
       <StatCard
@@ -55,14 +56,14 @@ export function WalletStatCards({ balance, balanceLoading, stats, credit }: Wall
         index={1}
         icon={<TrendingUp size={20} className="text-emerald-600" />}
         iconBg="bg-emerald-500/10"
-        label="Total Credits"
+        label={filtered ? "Credits matching filters" : "Total Credits"}
         value={formatCurrency(stats?.totalCredits ?? 0)}
       />
       <StatCard
         index={2}
         icon={<TrendingDown size={20} className="text-red-500" />}
         iconBg="bg-red-500/10"
-        label="Total Debits"
+        label={filtered ? "Debits matching filters" : "Total Debits"}
         value={formatCurrency(stats?.totalDebits ?? 0)}
       />
       <StatCard

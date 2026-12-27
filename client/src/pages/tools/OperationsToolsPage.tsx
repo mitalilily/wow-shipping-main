@@ -125,9 +125,9 @@ export function OperationsToolsPage() {
                 )}
               </tbody>
             </table>
-            {log !== "Bulk Order Import" && (
+            {(log !== "Bulk Order Import" || orders.length === 0) && (
               <div className="seller-empty">
-                <h3>No Data Found</h3>
+                <h3>{log === "Bulk Order Import" ? "No bulk import activity yet" : "No Data Found"}</h3>
               </div>
             )}
           </div>

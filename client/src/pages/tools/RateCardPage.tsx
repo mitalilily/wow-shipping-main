@@ -44,6 +44,8 @@ export function RateCardPage() {
   const catalogue = data?.couriers ?? [];
   const visibleCouriers = catalogue.filter(c => c.shippingType === shippingType &&
     (courierFilter === "all" || c.name === courierFilter));
+  const bookableCount = visibleCouriers.filter(c =>
+    c.pricingStatus === "rates_available" || c.pricingStatus === "quote_on_booking").length;
 
   // Filter by courier name (never the provider/aggregator).
   const courierNames = useMemo(
@@ -254,7 +256,9 @@ export function RateCardPage() {
     { title: "Courier", key: "name", mobileTitle: true,
       render: (_, courier) => <div className="flex items-center gap-2.5">
         <CourierMark size="sm" name={courier.name} logo={courier.logo} />
-        <span className="font-medium text-foreground">{courier.name}</span>
+        <span className="font-medium text-foreground">{courier.name}
+          <small className="block text-xs text-muted">Service {courier.serviceCode || courier.id.slice(0, 8).toUpperCase()}</small>
+        </span>
       </div> },
     { title: "Pricing", key: "pricingStatus", width: 220,
       render: (_, courier) => <Tag color={courier.pricingStatus === "pricing_pending" ? "gold" :
@@ -282,7 +286,7 @@ export function RateCardPage() {
           value={courierFilter} onChange={setCourierFilter} className="min-w-[220px]"
           options={[{ label: "All couriers", value: "all" }, ...courierNames.map(name => ({ label: name, value: name }))]}
         />
-        <span className="ml-auto text-sm text-foreground">{visibleCouriers.length} available service{visibleCouriers.length !== 1 ? "s" : ""}</span>
+        <span className="ml-auto text-sm text-foreground">{visibleCouriers.length} listed · {bookableCount} priced for booking</span>
       </div>
       <p className="text-sm text-muted mb-4">
         Availability depends on the shipment and destination. Services with pricing pending or quotes unavailable cannot be booked.

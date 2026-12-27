@@ -37,6 +37,7 @@ import {
   shipmozoDestination,
   shipmozoInternationalPayload,
   shipmozoInternationalRatePayload,
+  shipmozoBookingReference,
 } from "../services/shipmozoInternational.js";
 import { shipmozoArray, shipmozoAssignment, shipmozoOrderDetail } from "../services/shipmozo.js";
 import { cachedInternationalPdf } from "../services/internationalDocumentStorage.js";
@@ -252,13 +253,14 @@ shipmozoInternationalRouter.post(
     );
     const destination = await shipmozoDestination(client, data);
     // Validate the complete payload before any live mutation.
+    const providerReference = shipmozoBookingReference(order.id);
     shipmozoInternationalPayload(
       data,
       kyc,
       "pending",
       "pending",
       destination,
-      order.reference,
+      providerReference,
     );
     const key = `shipmozo.international.${order.id}`;
     await db.transaction(async (tx) => {
@@ -294,6 +296,7 @@ shipmozoInternationalRouter.post(
         value: {
           state: "submitted",
           accountId: account.accountId,
+          plannedProviderOrderId: providerReference,
           at: new Date().toISOString(),
         },
       });
@@ -333,7 +336,7 @@ shipmozoInternationalRouter.post(
         warehouse,
         String(shipper.shipper_id),
         destination,
-        `W${order.id.replace(/-/g, "").slice(0, 19)}`,
+        providerReference,
       ),
     );
     if (!pushed?.order_id)
