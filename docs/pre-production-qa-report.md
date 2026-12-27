@@ -2,7 +2,7 @@
 
 ## Decision
 
-**No-go for release sign-off.** These are targeted fixes, not proof of a complete booking or payment lifecycle. No real shipment, import, payment or access change was made during this pass. The VPS and live database were not independently inspected in this pass.
+**No-go for release sign-off.** These are targeted fixes, not proof of a complete booking or payment lifecycle. No real shipment, import, payment or access change was made during this pass. The live database was inspected read-only for the pending order and AU 2000 rate mapping.
 
 ## Fixed in this change set
 
@@ -25,12 +25,12 @@ All server unit tests passed: **262 passed, 1 skipped, 0 failed**. Seller and ad
 
 ## Still blocking sign-off
 
-1. **Booking pending:** The historical Shipmozo response has `NEW_ORDER` and no AWB. Reconcile the saved provider order safely. Do not retry booking or mark it booked from HTTP 200 alone.
+1. **Booking pending:** Live order `d89a41b3-c327-4da9-88b5-19f7eea3013b` is still `booking_pending`, with provider order ID `46966AP710666917447` and no AWB. The stored journal state is `pushed`. Only one saved `detail` response was found, with no saved `assign` response. Obtain courier confirmation safely; do not retry booking or mark it booked from HTTP 200 alone.
 2. **Real booking proof:** No permitted end-to-end test has confirmed provider acceptance, AWB, wallet reservation/confirmation, failure recovery and duplicate prevention for Shipmozo, SkyNet and M5C.
 3. **Rate configuration:** Basic B2C and B2B pricing are empty in the observed admin state. The UI now explains this, but seller booking cannot be declared ready until the admin enters prices.
 4. **Courier Selection:** Seller activation and per-courier RTO/ODA controls have no production backend. The misleading setting was replaced by read-only availability; this requested control still needs a designed implementation and isolated test.
 5. **Browser coverage:** Recheck ZIP, City, delivery/product fields with keyboard, paste and autofill on a clean form; also verify narrow table scrolling, modal focus and small-viewport layout in browser.
-6. **Data-dependent checks:** Verify AU 2000 postcode-to-zone mapping against the live rate card; check seller wallet/recipient/contact records and positive tracking with isolated data. Empty UI states alone do not prove a data defect.
+6. **Data-dependent checks:** The live EX - DEL AUS DIRECT card maps AU 2000 / Sydney to zone 2. Basic's 0.5 kg zone-2 base is ₹840 with 12% margin; 18% GST gives ₹1,110.14 after rounding. Check seller wallet/recipient/contact records and positive tracking with isolated data. Empty UI states alone do not prove a data defect.
 7. **Import lifecycle:** Preview example CSV and XLSX with a selected pickup, then test draft import only in an isolated environment. No import was performed here.
 
 The remaining observations in the QA notes (empty NDR, support, COD and pickup lists; filters and unsaved forms) are partial coverage, not verified defects or release sign-off.
