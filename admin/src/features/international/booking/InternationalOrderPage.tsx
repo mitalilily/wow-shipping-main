@@ -643,12 +643,13 @@ export function InternationalOrderPage() {
               </div>
             </fieldset>
             {notice && <Notice>{notice}</Notice>}
-            {step === 4 && !readOnly && (
+            {step === 4 && !readOnly && search.get("rates") !== "1" && <Section title="Choose a courier"><p className="wow-description">Shipment details are ready. Select Book with Courier below to check available services and prices.</p></Section>}
+            {step === 4 && !readOnly && search.get("rates") === "1" && (
               <CourierOptions
                 form={form}
                 setForm={setForm}
                 id={id}
-                autoQuote={search.get("rates") === "1"}
+                autoQuote
                 onError={reportError}
                 onChoose={() => setChosen(true)}
               />
@@ -705,7 +706,7 @@ export function InternationalOrderPage() {
             <div className="wow-sticky-actions">
               {step > 1 && <button type="button" className="wow-secondary" onClick={() => setStep(step - 1)}>Back</button>}
               {step < 4 && <button type="button" className="wow-primary" onClick={() => setStep(step + 1)}>Continue</button>}
-              {step === 4 && !readOnly && !chosen && (
+              {step === 4 && !readOnly && !chosen && search.get("rates") !== "1" && (
                 <>
                   <button
                     type="button"
