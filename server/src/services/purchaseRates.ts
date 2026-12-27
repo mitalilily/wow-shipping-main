@@ -28,7 +28,7 @@ export async function purchaseService(
   );
   const c = (
     await database.execute(
-      sql`SELECT meta_data AS m,is_enabled,name FROM couriers WHERE id=${id}::uuid AND service_provider='m5c' AND business_type ? 'international' ${write ? sql`FOR UPDATE` : sql``}`,
+      sql`SELECT meta_data AS m,is_enabled,coalesce(nullif(meta_data->>'displayName',''),name) AS name FROM couriers WHERE id=${id}::uuid AND service_provider='m5c' AND business_type ? 'international' ${write ? sql`FOR UPDATE` : sql``}`,
     )
   ).rows[0];
   check(c?.m?.accountCode && c.m.serviceCode, "Select a configured courier");
@@ -127,7 +127,7 @@ export async function writeAreas(
 }
 async function active(plan: string) {
   return (
-    await db.execute<{id:string;name:string;m:{accountCode:string;serviceCode:string};binding:string;from:string|null;until:string|null}>(sql`SELECT c.id,c.name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
+    await db.execute<{id:string;name:string;m:{accountCode:string;serviceCode:string};binding:string;from:string|null;until:string|null}>(sql`SELECT c.id,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
  FROM couriers c JOIN wow_purchase_cards p ON p.courier_id=c.id JOIN wowshipping_international_plan_couriers r ON r.courier_id=c.id
  WHERE c.is_enabled AND c.service_provider='m5c' AND r.plan_slug=${plan} AND r.markup_percent IS NOT NULL`)
   ).rows.filter(

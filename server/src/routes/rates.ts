@@ -34,7 +34,7 @@ router.get(
     const enabledCouriers = await db
       .select({
         id: couriers.id,
-        name: couriers.name,
+        name: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`,
         logo: sql<string | null>`coalesce(nullif(${couriers.logo}, ''), ${courierBrands.logoUrl})`,
       })
       .from(couriers)

@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import { courierBrands, couriers, orders, pickupAddresses, plans } from "../db/schema.js";
 import { fetchAvailableCouriers } from "./courierAvailability.js";
@@ -237,7 +237,7 @@ export async function trackPublicShipment(awbInput: string): Promise<PublicTrack
   const courier = order.courierId
     ? await db
         .select({
-          name: couriers.name,
+          name: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`,
           logo: couriers.logo,
           brandLogo: courierBrands.logoUrl,
         })

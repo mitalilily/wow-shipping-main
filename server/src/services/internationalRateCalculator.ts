@@ -52,7 +52,7 @@ async function compareInternationalRates(plan: string, assigned: string[], data:
         const offers = shipmozoArray(await shipClient.call("internationalRates", payload));
         return { quotes: (await inrOffers(offers,"total_charges")).flatMap(offer => {
           const rule = rules.find(r => r.remoteId === String(offer.id));
-          return rule ? [{ ...sellerShipmozoOffer(offer, internationalPrice(offer.inrTotal,rule.policy)), carrier }] : [];
+          return rule ? [{ ...sellerShipmozoOffer(offer, internationalPrice(offer.inrTotal,rule.policy)), name: rule.displayName, carrier }] : [];
         }) };
       }
       const originCode = (account as any).originCode || data.originCode;
@@ -61,7 +61,7 @@ async function compareInternationalRates(plan: string, assigned: string[], data:
       const rates = await skyClient.rates(skynetRateInput({ ...data, skynet: { originCode } }));
       return { quotes: (await inrOffers(rates,"total")).flatMap(rate => {
         const rule = rules.find(r => r.remoteId === rate.serviceCode);
-        return rule ? [{ ...sellerSkynetRate(rate, internationalPrice(rate.inrTotal, rule.policy)), carrier,
+        return rule ? [{ ...sellerSkynetRate(rate, internationalPrice(rate.inrTotal, rule.policy)), name: rule.displayName, carrier,
           ...(missingPostcode ? { bookable: false } : {}) }] : [];
       }) };
     } catch (error) {

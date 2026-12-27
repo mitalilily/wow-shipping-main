@@ -201,12 +201,16 @@ export default function ServiceProvidersPage() {
       width: 190,
       render: (_, record) =>
         ["m5c", "skynet"].includes(record.serviceProvider) ? (
-          <span className="text-sm text-muted">On demand</span>
+          <Tooltip title="Booked international shipments are checked automatically. You can also request live tracking from an order.">
+            <span className="badge-primary inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md">
+              <RefreshCw size={13} /> Automatic · 5 min
+            </span>
+          </Tooltip>
         ) : (
           <Tooltip
             title={
               record.pollTracking
-                ? "We pull this provider's tracking API every 3 hours, on top of any webhooks it sends. Turn off once its webhooks are proven."
+                ? "We pull this provider's tracking API every 30 minutes, on top of any webhooks it sends. Turn off once its webhooks are proven."
                 : "Webhooks only — the tracking cron skips this provider entirely and makes no API calls for it."
             }
           >

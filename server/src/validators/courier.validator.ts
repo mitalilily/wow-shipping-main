@@ -31,7 +31,7 @@ export const createCourierValidation = [
 
 export const updateCourierValidation = [
   param("id").isUUID().withMessage("Invalid courier ID"),
-  body("name").optional().isString().trim().notEmpty().withMessage("Courier name cannot be empty"),
+  body("displayName").optional({ values: "null" }).isString().trim().isLength({ max: 100 }).withMessage("Display name must be at most 100 characters"),
   body("brandId").optional({ values: "null" }).isUUID().withMessage("Invalid brand ID"),
   body("logo").optional({ values: "null" }).isString(),
 ];

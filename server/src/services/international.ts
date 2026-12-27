@@ -97,6 +97,16 @@ export async function ensureInternationalSchema(
       id bigserial PRIMARY KEY, order_id uuid NOT NULL REFERENCES wowshipping_international_orders(id),
       user_id uuid NOT NULL REFERENCES users(id), stage integer NOT NULL, status text NOT NULL, title text NOT NULL,
       description text NOT NULL, occurred_at timestamptz NOT NULL DEFAULT now(), UNIQUE(order_id,stage))`);
+    await tx.execute(sql`ALTER TABLE wowshipping_international_tracking ADD COLUMN IF NOT EXISTS fingerprint text`);
+    await tx.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS wow_international_tracking_event_unique
+      ON wowshipping_international_tracking(order_id, fingerprint) WHERE fingerprint IS NOT NULL`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS wowshipping_international_tracking_sync (
+      order_id uuid PRIMARY KEY REFERENCES wowshipping_international_orders(id) ON DELETE CASCADE,
+      next_poll_at timestamptz NOT NULL DEFAULT now(), lease_until timestamptz,
+      failures integer NOT NULL DEFAULT 0, last_error text NOT NULL DEFAULT '',
+      last_checked_at timestamptz)`);
+    await tx.execute(sql`CREATE INDEX IF NOT EXISTS wow_international_tracking_sync_due
+      ON wowshipping_international_tracking_sync(next_poll_at, lease_until)`);
     await tx.execute(
       sql`ALTER TABLE wowshipping_international_orders ADD COLUMN IF NOT EXISTS demo_booking jsonb`,
     );

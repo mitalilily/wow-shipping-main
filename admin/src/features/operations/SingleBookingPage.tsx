@@ -646,7 +646,7 @@ export default function SingleBookingPage() {
                 </p>
 
             <details className="rounded-xl border border-slate-300 bg-white mb-5" open={businessOpen} onToggle={(event) => setBusinessOpen(event.currentTarget.open)}>
-              <summary className="cursor-pointer px-4 py-3 font-semibold text-slate-900">For B2B / heavy load shipments <span className="font-normal text-slate-600">(optional)</span></summary>
+              <summary className="cursor-pointer px-4 py-3 font-semibold text-slate-900">B2B / heavy load: company, boxes and invoice <span className="font-normal text-slate-600">{orderType === "B2B" ? "(required)" : "(add when needed)"}</span></summary>
               <div className="border-t border-slate-200 p-4 space-y-3">
                 <label className="flex items-center gap-2 text-sm font-medium text-slate-900"><input type="checkbox" checked={orderType === "B2B"} onChange={(event) => { setBusinessOpen(true); setParams({ ...Object.fromEntries(params), type: event.target.checked ? "B2B" : "B2C" }); setRates([]); setChosen(undefined); }} />Book as business freight</label>
                 <p className="text-sm text-slate-600">Enter company, invoice and box details when booking a business freight service. For a parcel with multiple boxes, add each box here.</p>
@@ -727,9 +727,9 @@ export default function SingleBookingPage() {
                     <Form.Item name={[name, "invoiceValue"]} label="Invoice value (₹)" rules={orderType === "B2B" ? required : []}><InputNumber min={0} className="!w-full" /></Form.Item>
                     <Form.Item name={[name, "ebn"]} label="E-way bill number"><Input /></Form.Item>
                     <Form.Item name={[name, "ebnExpiry"]} label="E-way bill expiry"><Input type="date" /></Form.Item>
-                    <Form.Item name={[name, "fileUrl"]} hidden><Input /></Form.Item>
-                    <label className="text-sm font-medium text-slate-800">Invoice PDF (optional)
-                      <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="mt-1 block w-full text-sm" onChange={async (event) => {
+                    <Form.Item name={[name, "fileUrl"]} hidden rules={orderType === "B2B" ? required : []}><Input /></Form.Item>
+                    <label className="text-sm font-medium text-slate-800">Invoice PDF {orderType === "B2B" ? "(required)" : "(optional)"}
+                      <input type="file" accept={orderType === "B2B" ? ".pdf,application/pdf" : ".pdf,.png,.jpg,.jpeg"} className="mt-1 block w-full text-sm" onChange={async (event) => {
                         const file = event.target.files?.[0];
                         if (!file) return;
                         if (!seller) { message.error("Select a seller first"); return; }

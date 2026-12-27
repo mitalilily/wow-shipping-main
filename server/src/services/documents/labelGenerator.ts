@@ -7,6 +7,7 @@ import { orders, pickupAddresses, labelSettings, couriers } from "../../db/schem
 import { labelDefaults } from "../operationalSettings.js";
 import { generateBarcodePng } from "./barcode.js";
 import { downloadDocument } from "../storage.js";
+import { courierDisplayName } from "../courier.js";
 import { drawBlock, drawStack, measureBlock, cityStateLine } from "./pdfText.js";
 import logger from "../../config/logger.js";
 import { formatIstDate } from "../../utils/istDate.js";
@@ -631,7 +632,7 @@ export async function generateLabel(order: OrderRow): Promise<Buffer> {
     // Seller-facing courier name (couriers.name) — never the aggregator /
     // service-provider slug. Falls back to the slug only when the order has no
     // courier row (e.g. manual orders).
-    serviceProvider: courier?.name?.trim() || order.serviceProvider || "",
+    serviceProvider: courier ? courierDisplayName(courier) : order.serviceProvider || "",
     orderDate,
     paymentMode,
     orderAmount,

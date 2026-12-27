@@ -49,6 +49,7 @@ function InvoiceRow({
   const ebnNumber = watch(`invoices.${index}.ebnNumber`) || "";
   const invoiceFile = watch(`invoices.${index}.invoiceFile`);
   const fileUrl = watch(`invoices.${index}.fileUrl`);
+  const isB2B = watch("orderType") === "B2B";
 
   const handleRefreshNumber = () => {
     setValue(`invoices.${index}.invoiceNumber`, generateInvoiceNumber());
@@ -231,13 +232,13 @@ function InvoiceRow({
       {/* Row 3: File upload */}
       <div className="mt-3">
         <label className="block text-xs font-semibold text-foreground mb-1.5">
-          Invoice File
-          <span className="text-muted font-normal ml-1">(Optional)</span>
+          Invoice PDF
+          <span className="text-muted font-normal ml-1">{isB2B ? "(required for B2B)" : "(optional)"}</span>
         </label>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.png,.jpg,.jpeg"
+          accept={isB2B ? ".pdf,application/pdf" : ".pdf,.png,.jpg,.jpeg"}
           onChange={handleFileChange}
           className="hidden"
         />

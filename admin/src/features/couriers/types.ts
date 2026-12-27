@@ -4,6 +4,7 @@ export interface CourierListItem {
   serviceProviderId?: string;
   id: string;
   name: string;
+  originalName: string;
   serviceProvider: string;
   serviceProviderDisplayName: string;
   /** courier_brands row this courier is mapped to, null when unmapped. */
@@ -38,6 +39,7 @@ export interface CreateCourierPayload {
 
 export interface UpdateCourierPayload {
   name?: string;
+  displayName?: string | null;
   brandId?: string | null;
   logo?: string | null;
 }

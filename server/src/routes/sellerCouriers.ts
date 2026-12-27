@@ -25,7 +25,7 @@ router.get(
       db.select({ value: count() }).from(couriers).where(eq(couriers.isEnabled, true)),
       db.select({
         id: couriers.id,
-        name: couriers.name,
+        name: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`,
         courierType: couriers.courierType,
         businessTypes: couriers.businessType,
         brandName: courierBrands.name,

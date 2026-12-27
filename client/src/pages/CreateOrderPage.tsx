@@ -915,7 +915,7 @@ export function CreateOrderPage() {
                     <PackageDetailsSection />
                     <section className="rounded-2xl border border-slate-300 bg-white shadow-sm overflow-hidden">
                       <button type="button" aria-expanded={businessDetailsOpen} onClick={() => setBusinessDetailsOpen((open) => !open)} className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-slate-900 hover:bg-slate-50">
-                        <span>For B2B / heavy load shipments <span className="font-normal text-slate-600">(optional)</span></span>
+                        <span>B2B / heavy load: company, boxes and invoice <span className="font-normal text-slate-600">{methods.watch("orderType") === "B2B" ? "(required for this courier)" : "(add when needed)"}</span></span>
                         <ChevronDown className={`h-4 w-4 transition-transform ${businessDetailsOpen ? "rotate-180" : ""}`} />
                       </button>
                       {businessDetailsOpen && <div className="space-y-4 border-t border-slate-200 p-4 sm:p-5">

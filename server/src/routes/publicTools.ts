@@ -1,4 +1,9 @@
 import { Router } from "express";
+import { eq } from "drizzle-orm";
+import { db } from "../config/db.js";
+import { couriers } from "../db/schema.js";
+import { downloadDocument } from "../services/storage.js";
+import { AppError } from "../utils/AppError.js";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { publicToolsLimiter } from "../middleware/rateLimiter.js";
@@ -20,6 +25,16 @@ import { postalCountries } from "../data/postalCountries.js";
  * courier's public display name/logo, never seller or consignee contact data.
  */
 const router = Router();
+router.get("/courier-icon/:id/:filename", asyncHandler(async (req, res) => {
+  const { id, filename } = req.params;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}\.(png|jpg|webp)$/i.test(filename))
+    throw new AppError(404, "Icon not found");
+  const row = await db.query.couriers.findFirst({ where: eq(couriers.id, id), columns: { logo: true } });
+  if (row?.logo !== `/api/public/courier-icon/${id}/${filename}`) throw new AppError(404, "Icon not found");
+  const { buffer, contentType } = await downloadDocument(`courier-icons/${id}/${filename}`);
+  res.set({ "Content-Type": contentType, "Cache-Control": "public, max-age=86400, immutable" });
+  res.send(buffer);
+}));
 
 router.post(
   "/rate-estimate",

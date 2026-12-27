@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Tag,
   Button,
@@ -7,6 +8,8 @@ import {
   Select,
   Popconfirm,
   message,
+  Modal,
+  Input,
 } from "antd";
 import {
   Plus,
@@ -15,6 +18,7 @@ import {
   CheckCircle2,
   XCircle,
   PackageCheck,
+  Pencil,
 } from "lucide-react";
 import ServiceProviderBadge from "@/components/common/ServiceProviderBadge";
 import CourierBrandLogo from "@/components/common/CourierBrandLogo";
@@ -29,7 +33,9 @@ import {
   useDeleteCourier,
   useToggleCourier,
   useUpdateCourier,
+  COURIERS_KEY,
 } from "./queries";
+import { couriersApi } from "./api";
 import { useCourierBrands } from "../courier-brands/queries";
 import type { CourierListItem } from "./types";
 import AddCourierModal from "./components/AddCourierModal";
@@ -64,8 +70,28 @@ export default function CouriersPage() {
   const deleteCourier = useDeleteCourier();
   const toggleCourier = useToggleCourier();
   const updateCourier = useUpdateCourier();
+  const queryClient = useQueryClient();
 
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editing, setEditing] = useState<CourierListItem | null>(null);
+  const [displayName, setDisplayName] = useState("");
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  async function saveEdit() {
+    if (!editing) return;
+    setSavingEdit(true);
+    try {
+      await updateCourier.mutateAsync({ id: editing.id, payload: { displayName: displayName.trim() || null } });
+      if (iconFile) await couriersApi.uploadIcon(editing.id, iconFile);
+      await queryClient.invalidateQueries({ queryKey: COURIERS_KEY });
+      message.success("Courier display updated");
+      setEditing(null);
+      setIconFile(null);
+    } catch (error: any) {
+      message.error(error?.response?.data?.error || error?.message || "Could not update courier");
+    } finally { setSavingEdit(false); }
+  }
 
   const couriers = data?.couriers ?? [];
   const pagination = data?.pagination;
@@ -107,9 +133,9 @@ export default function CouriersPage() {
             name={record.brandName ?? name}
             logoUrl={record.logo}
           />
-          <Text strong className="!text-foreground">
-            {name}
-          </Text>
+          <div className="min-w-0"><Text strong className="!text-foreground">{name}</Text>
+            {record.originalName !== name && <div className="text-xs text-slate-500">({record.originalName})</div>}
+          </div>
         </div>
       ),
     },
@@ -175,8 +201,14 @@ export default function CouriersPage() {
       title: "Action",
       key: "actions",
       align: "right",
-      width: 60,
+      width: 120,
       render: (_, record) => (
+        <div className="flex items-center justify-end gap-1">
+        <Button size="small" aria-label={`Edit ${record.name}`} icon={<Pencil size={14} />} onClick={() => {
+          setEditing(record);
+          setDisplayName(record.name === record.originalName ? "" : record.name);
+          setIconFile(null);
+        }} />
         <Popconfirm
           title="Delete courier?"
           description={`Are you sure you want to delete "${record.name}"?`}
@@ -192,6 +224,7 @@ export default function CouriersPage() {
             loading={deleteCourier.isPending}
           />
         </Popconfirm>
+        </div>
       ),
     },
   ];
@@ -389,6 +422,23 @@ export default function CouriersPage() {
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
       />
+      <Modal title="Edit courier display" open={!!editing} onOk={() => void saveEdit()}
+        okText="Save changes" okButtonProps={{ loading: savingEdit }}
+        onCancel={() => { if (!savingEdit) setEditing(null); }}>
+        {editing && <div className="space-y-4 py-3">
+          <p className="text-sm text-slate-600">Original service: <strong>{editing.originalName}</strong>. Booking still uses this service.</p>
+          <label className="block text-sm font-medium text-slate-800">Name shown to sellers
+            <Input className="mt-1" maxLength={100} value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              placeholder={editing.originalName} />
+          </label>
+          <label className="block text-sm font-medium text-slate-800">Courier icon (PNG, JPEG or WebP; max 2 MB)
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block w-full text-sm"
+              onChange={(event) => setIconFile(event.target.files?.[0] || null)} />
+          </label>
+          {editing.logo && <img src={editing.logo} alt="Current courier icon" className="h-12 w-12 rounded-lg object-contain" />}
+        </div>}
+      </Modal>
     </div>
   );
 }

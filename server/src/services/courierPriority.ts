@@ -55,7 +55,7 @@ export async function availablePriorityCouriers(userId: string): Promise<Array<O
   if (!seller) throw new AppError(404, "Seller account not found");
 
   const rows = await db
-    .select({ courierId: couriers.id, name: couriers.name, logo: couriers.logo })
+    .select({ courierId: couriers.id, name: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`, logo: couriers.logo })
     .from(couriers)
     .leftJoin(b2cPricing, and(eq(b2cPricing.courierId, couriers.id), eq(b2cPricing.plan, seller.plan ?? "basic")))
     .leftJoin(

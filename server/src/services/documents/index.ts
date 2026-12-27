@@ -322,7 +322,7 @@ export async function generateManifest(
   const rows = await db
     .select({
       order: orders,
-      courierName: couriers.name,
+      courierName: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`,
       brandId: courierBrands.id,
       brandName: courierBrands.name,
     })
@@ -364,12 +364,10 @@ export async function generateManifest(
   // ── Group by brand (falling back to the courier service, then the account) ──
   const buckets = new Map<string, { label: string; rows: typeof rows }>();
   for (const row of rows) {
-    const key =
-      row.brandId ??
-      (row.order.courierId ? `courier:${row.order.courierId}` : `provider:${row.order.serviceProvider ?? "unassigned"}`);
+    const key = `${row.order.orderType === "b2b" ? "b2b" : "parcel"}:${row.order.courierId || row.brandId || row.order.serviceProvider || "unassigned"}`;
     const label =
-      row.brandName?.trim() ||
       row.courierName?.trim() ||
+      row.brandName?.trim() ||
       providerLabels.get(row.order.serviceProvider?.trim() ?? "") ||
       "Unassigned Courier";
     const bucket = buckets.get(key);
@@ -393,7 +391,15 @@ export async function generateManifest(
       bucket.rows.map(async (r) => ({
         orderNo: r.order.orderId,
         awb: r.order.awb ?? "",
-        contents: describeItems(r.order.items),
+        contents: r.order.orderType === "b2b" ? (() => {
+          const meta = (r.order.metadata || {}) as Record<string, any>;
+          const invoice = Array.isArray(meta.invoices) ? meta.invoices[0] : null;
+          const boxes = Array.isArray(meta.packages) ? meta.packages.reduce((n: number, p: any) => n + Number(p.quantity || 1), 0) : 0;
+          return [
+            `Invoice: ${invoice?.invoiceNumber || "—"}  Value: ₹${invoice?.invoiceValue || r.order.declaredValue || "—"}  Boxes: ${boxes || 1}`,
+            ...describeItems(r.order.items),
+          ];
+        })() : describeItems(r.order.items),
         barcodePng: r.order.awb
           ? await generateBarcodePng(r.order.awb, { height: 7, scale: 2, includetext: false }).catch((err) => {
               logger.warn(`${TAG} Manifest barcode failed for AWB=${r.order.awb}: ${err}`);
@@ -410,6 +416,7 @@ export async function generateManifest(
     groups.push({
       manifestId,
       courierName: bucket.label,
+      businessFreight: bucket.rows.every((r) => r.order.orderType === "b2b"),
       lines,
       seller: sellerFromPickup(sellerName, pickup, {
         address: seller?.address,

@@ -11,7 +11,7 @@ import {
 import { checkServiceability } from "./serviceability.js";
 import logger from "../config/logger.js";
 import { brandFor } from "../config/courierBrands.js";
-import { resolveCourierLogo } from "./courier.js";
+import { courierDisplayName, resolveCourierLogo } from "./courier.js";
 import { AppError } from "../utils/AppError.js";
 
 const TAG = "[B2bRateCalculation]";
@@ -410,7 +410,7 @@ export async function fetchB2bAvailableCouriers(
       const provider = brandFor(account?.slug ?? courier.serviceProvider);
       results.push({
         courierId: courier.id,
-        name: courier.name,
+        name: courierDisplayName(courier),
         serviceProvider: courier.serviceProvider,
         serviceProviderId: account?.id ?? courier.accountId,
         serviceProviderDisplayName: provider.name,

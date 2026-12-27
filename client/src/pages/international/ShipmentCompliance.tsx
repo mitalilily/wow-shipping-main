@@ -30,9 +30,9 @@ export function ShipmentClassification({
   return (
     <Section
       title="Shipment classification"
-      description="Choose contents, purpose and clearance separately. Conflicting selections are checked before submission."
+      description="Choose contents and shipment purpose. Documents use CSB-III automatically."
     >
-      <div className="wow-field-grid wow-three-columns">
+      <div className="wow-field-grid">
         <Field label="What are you sending?">
           <select
             value={form.shipmentType || ""}
@@ -41,9 +41,11 @@ export function ShipmentClassification({
                 ...f,
                 complianceVersion: 2,
                 shipmentType: e.target.value,
+                classificationChoice: "",
                 goodsType: e.target.value === "documents" ? "Dox" : "NDox",
-                customsRoute: "",
-                preferences: { ...f.preferences, purpose: "" },
+                customsRoute: e.target.value === "documents" ? "CSB-III" : "",
+                otherPurpose: e.target.value === "documents" ? "Documents" : "",
+                preferences: { ...f.preferences, purpose: e.target.value === "documents" ? "Other" : "" },
               }))
             }
           >
@@ -52,49 +54,32 @@ export function ShipmentClassification({
             <option value="goods">Non-document goods</option>
           </select>
         </Field>
-        <Field label="Why are you sending it?">
+        {form.shipmentType !== "documents" && <Field label="Why are you sending it?">
           <select
-            value={form.preferences.purpose || ""}
-            onChange={(e) =>
+            value={form.classificationChoice || (["Gift", "Sample", "Commercial"].includes(form.preferences?.purpose)
+              ? form.preferences.purpose : form.customsRoute === "CSB-IV" || form.customsRoute === "CSB-V" ? form.customsRoute : "")}
+            onChange={(e) => {
+              const selection = e.target.value;
               setForm((f: any) => ({
                 ...f,
-                preferences: { ...f.preferences, purpose: e.target.value },
-              }))
-            }
+                classificationChoice: selection,
+                customsRoute: ["Gift", "Sample", "CSB-IV"].includes(selection) ? "CSB-IV" : selection ? "CSB-V" : "",
+                csbv: ["CSB-V", "Commercial"].includes(selection),
+                otherPurpose: selection === "CSB-IV" ? f.otherPurpose || "" : "",
+                preferences: { ...f.preferences, purpose: selection === "CSB-IV" ? "Other" : selection === "CSB-V" ? "Commercial" : selection },
+              }));
+            }}
           >
             <option value="">Select purpose</option>
-            {["Gift", "Sample", "Commercial", "Other"].map((p) => (
+            {["Gift", "Sample", "CSB-IV", "CSB-V", "Commercial"].map((p) => (
               <option key={p} value={p}>
-                {p === "Commercial"
-                  ? "Commercial sale"
-                  : p === "Other"
-                    ? "Other purpose"
-                    : p}
+                {p}
               </option>
             ))}
           </select>
-        </Field>
-        <Field label="How will customs clear it?">
-          <select
-            value={form.customsRoute || ""}
-            onChange={(e) =>
-              setForm((f: any) => ({
-                ...f,
-                customsRoute: e.target.value,
-                csbv: e.target.value === "CSB-V",
-              }))
-            }
-          >
-            <option value="">Select clearance route</option>
-            {["CSB-III", "CSB-IV", "CSB-V", "Other"].map((r) => (
-              <option key={r} value={r}>
-                {r === "Other" ? "Another approved route" : r}
-              </option>
-            ))}
-          </select>
-        </Field>
+        </Field>}
       </div>
-      {form.preferences.purpose === "Other" && (
+      {form.preferences.purpose === "Other" && form.shipmentType !== "documents" && (
         <Field label="Purpose explanation">
           <input
             value={form.otherPurpose || ""}

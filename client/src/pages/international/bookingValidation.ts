@@ -10,11 +10,11 @@ export function internationalFormIssues(f: any): BookingIssue[] {
   if (f.phone && !/^\+?[\d ()-]{7,24}$/.test(f.phone)) issues.push({ label: "Mobile Number", message: "Enter a valid recipient phone number with country code." });
   need(f.shipmentType, "What are you sending?");
   need(f.preferences?.purpose, "Why are you sending it?");
-  need(f.customsRoute, "How will customs clear it?");
+  need(f.customsRoute, "Why are you sending it?");
   if (f.shipmentType === "documents") {
     need(f.documentDescription, "Description of documents");
     if (!f.noCommercialValue) issues.push({ label: "What are you sending?", message: "Confirm that the documents have no commercial value." });
-    if (!["CSB-III", "Other"].includes(f.customsRoute)) issues.push({ label: "How will customs clear it?", message: "Documents require CSB-III or another approved route." });
+    if (f.customsRoute !== "CSB-III") issues.push({ label: "What are you sending?", message: "Documents use CSB-III." });
   } else {
 
     if (!f.products?.length) issues.push({ label: "Product Name", message: "Add at least one product." });
@@ -27,9 +27,8 @@ export function internationalFormIssues(f: any): BookingIssue[] {
     });
   }
   if (f.preferences?.purpose === "Other") need(f.otherPurpose, "Purpose explanation");
-  if (f.customsRoute === "Other") need(f.otherRoute, "Alternative clearance instructions");
   if (f.preferences?.purpose === "Commercial") {
-    if (!["CSB-V", "Other"].includes(f.customsRoute)) issues.push({ label: "How will customs clear it?", message: "Commercial sales require CSB-V or another approved route." });
+    if (f.customsRoute !== "CSB-V") issues.push({ label: "Why are you sending it?", message: "Commercial sales use CSB-V." });
     if (f.invoiceType && f.invoiceType !== "commercial") issues.push({ label: "Invoice type", message: "Select Commercial invoice for a commercial sale." });
     if (!["B", "C"].includes(f.preferences?.igst)) issues.push({ label: "Export tax treatment", message: "Select LUT/bond or payment of IGST for this commercial export." });
   }

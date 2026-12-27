@@ -89,6 +89,7 @@ export interface ManifestGroup {
   manifestId: string;
   /** Courier BRAND name (Blue Dart, Delhivery …) — never the aggregator slug. */
   courierName: string;
+  businessFreight?: boolean;
   lines: ManifestLine[];
   /** Pickup details for this brand's shipments, when they differ per group. */
   seller?: ManifestSeller;
@@ -188,7 +189,7 @@ function drawMasthead(doc: Doc, input: ManifestDocInput, group: ManifestGroup): 
   }
 
   doc.fillColor(INK).font("Helvetica-Bold").fontSize(13);
-  doc.text(`${input.platformName} Manifest`, L, y0 + 2, { width: CW, align: "center", lineBreak: false });
+  doc.text(`${input.platformName} ${group.businessFreight ? "B2B Manifest" : "Manifest"}`, L, y0 + 2, { width: CW, align: "center", lineBreak: false });
   doc.fillColor(MUTED).font("Helvetica").fontSize(7);
   doc.text(`Generated on: ${formatStamp(input.generatedAt)}`, L, y0 + 19, {
     width: CW,

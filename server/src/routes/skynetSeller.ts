@@ -159,7 +159,7 @@ skynetSellerRouter.post(
       (rate) => {
         const rule = rules.find((r) => r.remoteId === rate.serviceCode);
         return rule
-          ? [{ ...rate, wowPrice: internationalPrice(rate.inrTotal, rule.policy) }]
+          ? [{ ...rate, name: rule.displayName, wowPrice: internationalPrice(rate.inrTotal, rule.policy) }]
           : [];
       },
     );
@@ -329,7 +329,7 @@ skynetSellerRouter.post(
       (rate) => {
         const rule = rules.find((r) => r.remoteId === rate.serviceCode);
         return rule
-          ? [{ ...rate, wowPrice: internationalPrice(rate.inrTotal, rule.policy) }]
+          ? [{ ...rate, name: rule.displayName, wowPrice: internationalPrice(rate.inrTotal, rule.policy) }]
           : [];
       },
     );

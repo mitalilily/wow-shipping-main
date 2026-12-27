@@ -61,6 +61,13 @@ test("gift preserves origin, unit, box, invoice date and total package weight", 
     "giftDeclaration",
   ]);
 });
+test("literal CSB choices survive a saved draft without changing the customs route", () => {
+  const draft = validateInternationalOrder({ ...base(), classificationChoice: "CSB-V",
+    customsRoute: "CSB-V", preferences: { purpose: "Commercial", currency: "INR", igst: "C" } }, false);
+  assert.equal(draft.classificationChoice, "CSB-V");
+  assert.equal(draft.customsRoute, "CSB-V");
+  assert.equal(draft.preferences.purpose, "Commercial");
+});
 test("document route accepts no products and requires no-value declaration", () => {
   const d = {
     ...base(),

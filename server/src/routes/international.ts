@@ -194,7 +194,7 @@ internationalRouter.get(
             const services =
               pricingConfigured && !res.locals.isDemo
                 ? await rows(
-                    sql`SELECT c.id,c.name,coalesce(b.logo_url,c.logo) AS logo FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id LEFT JOIN courier_brands b ON b.id=c.brand_id JOIN users u ON coalesce(u.plan,'basic')=r.plan_slug WHERE u.id=${req.userId!}::uuid AND c.service_provider=${id} AND c.is_enabled=true AND r.markup_percent IS NOT NULL AND (c.service_provider<>'m5c' OR EXISTS(SELECT 1 FROM wow_purchase_cards p WHERE p.courier_id=c.id AND coalesce(p.config->>'from','')<=to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AND coalesce(nullif(p.config->>'until',''),'9999')>=to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD'))) ORDER BY c.name`,
+                    sql`SELECT c.id,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS name,coalesce(c.logo,b.logo_url) AS logo FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id LEFT JOIN courier_brands b ON b.id=c.brand_id JOIN users u ON coalesce(u.plan,'basic')=r.plan_slug WHERE u.id=${req.userId!}::uuid AND c.service_provider=${id} AND c.is_enabled=true AND r.markup_percent IS NOT NULL AND (c.service_provider<>'m5c' OR EXISTS(SELECT 1 FROM wow_purchase_cards p WHERE p.courier_id=c.id AND coalesce(p.config->>'from','')<=to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AND coalesce(nullif(p.config->>'until',''),'9999')>=to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD'))) ORDER BY c.name`,
                   )
                 : [];
             return {
@@ -942,6 +942,27 @@ internationalRouter.get(
         404,
         "No international shipment with this AWB was found in your account",
       );
+    const savedTracking = async () => (await rows(sql`SELECT status,title,description,occurred_at
+      FROM wowshipping_international_tracking WHERE order_id=${order.id}::uuid
+      AND user_id=${req.userId!}::uuid AND fingerprint IS NOT NULL
+      ORDER BY occurred_at DESC,id DESC LIMIT 100`)).map((event: any) => ({
+        status: event.status,
+        title: event.title,
+        description: event.description,
+        occurred_at: event.occurred_at,
+      }));
+    const liveOrSaved = async (load: () => Promise<{ status: string; events: any[] }>) => {
+      try {
+        const live = await load();
+        res.json({ order: { ...order, status: live.status || order.status }, events: live.events,
+          mode: "live", canAdvance: false, message: "Live courier tracking" });
+      } catch (error) {
+        const events = await savedTracking();
+        if (!events.length) throw error;
+        res.json({ order, events, mode: "saved", canAdvance: false,
+          message: "Showing the last automatic tracking update. Live courier tracking is temporarily unavailable." });
+      }
+    };
     if (order.carrier === "shipmozo") {
       const tracking = await shipmozoInternationalTracking(
         req.userId!,
@@ -962,35 +983,22 @@ internationalRouter.get(
       return;
     }
     if (order.carrier === "skynet") {
-      const result = await skynetOrderTracking(req.userId!, order.id);
-      res.json({
-        order: { ...order, status: result.status },
-        events: result.events,
-        mode: "live",
-        canAdvance: false,
-        message: result.available
-          ? "Live tracking from SkyNet"
-          : "SkyNet has not returned tracking scans yet.",
+      await liveOrSaved(async () => {
+        const result = await skynetOrderTracking(req.userId!, order.id);
+        return { status: result.status, events: result.events };
       });
       return;
     }
     if (order.carrier === "m5c") {
-      const booking = await m5cBookingFor(req.userId!, order.id);
-      const { client } = await m5cAccount(booking.accountCode);
-      const data = await client.call("tracking", { Awbno: order.awb });
-      res.json({
-        order: {
-          ...order,
-          status: data.trackDetails?.[0]?.Status || order.status,
-        },
-        events: (data.Event || []).map((e: any) => ({
-          title: e.EventDescription,
-          description: e.Location,
-          occurred_at: `${String(e.EventDate).slice(0, 10)} ${e.EventTime}`,
-        })),
-        mode: "live",
-        canAdvance: false,
-        message: "Live tracking from M5C",
+      await liveOrSaved(async () => {
+        const booking = await m5cBookingFor(req.userId!, order.id);
+        const { client } = await m5cAccount(booking.accountCode);
+        const data = await client.call("tracking", { Awbno: order.awb });
+        return { status: data.trackDetails?.[0]?.Status || order.status,
+          events: (data.Event || []).map((e: any) => ({
+            title: e.EventDescription, description: e.Location,
+            occurred_at: `${String(e.EventDate).slice(0, 10)} ${e.EventTime}`,
+          })) };
       });
       return;
     }

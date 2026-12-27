@@ -150,6 +150,7 @@ shipmozoInternationalRouter.post(
         ? [
             {
               ...offer,
+              name: rule.displayName,
               wowPrice: internationalPrice(
                 offer.inrTotal,rule.policy,
               ),

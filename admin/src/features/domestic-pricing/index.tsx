@@ -12,13 +12,16 @@ export default function DomesticPricingPage() {
       <h1 className="text-lg font-semibold text-slate-900">Domestic Pricing</h1>
       <p className="mt-1 text-sm text-slate-600">Manage parcel and business freight rates in one place. Courier service eligibility still controls which rates can be used.</p>
     </div>
-    <Tabs defaultActiveKey="parcel-rates" items={[
-      { key: "parcel-rates", label: "Parcel rates", children: <PricingTab /> },
-      { key: "parcel-zones", label: "Parcel zones", children: <B2cZonesTab /> },
-      { key: "freight-rates", label: "Freight rates", children: <ZoneRatesTab /> },
-      { key: "freight-zones", label: "Freight zones", children: <B2bZonesTab /> },
-      { key: "freight-pins", label: "Freight PIN codes", children: <PincodesTab /> },
-      { key: "freight-charges", label: "Freight charges", children: <AdditionalChargesTab /> },
+    <Tabs defaultActiveKey="parcel" items={[
+      { key: "parcel", label: "Parcel pricing", children: <div className="space-y-5">
+        <PricingTab />
+        <details className="rounded-xl border border-slate-300 bg-slate-50 p-4"><summary className="cursor-pointer font-semibold text-slate-900">Parcel zone settings</summary><div className="mt-4"><B2cZonesTab /></div></details>
+      </div> },
+      { key: "freight", label: "B2B / heavy load pricing", children: <div className="space-y-5">
+        <ZoneRatesTab />
+        <details className="rounded-xl border border-slate-300 bg-slate-50 p-4"><summary className="cursor-pointer font-semibold text-slate-900">Freight zones and PIN codes</summary><div className="mt-4 space-y-5"><B2bZonesTab /><PincodesTab /></div></details>
+        <details className="rounded-xl border border-slate-300 bg-slate-50 p-4"><summary className="cursor-pointer font-semibold text-slate-900">Additional freight charges</summary><div className="mt-4"><AdditionalChargesTab /></div></details>
+      </div> },
     ]} />
   </div>;
 }

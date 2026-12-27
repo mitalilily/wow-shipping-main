@@ -1,5 +1,6 @@
 import { registerCron } from "./index.js";
 import { pollTrackingUpdates } from "../services/trackingPoller.js";
+import { pollInternationalTracking } from "../services/internationalTrackingPoller.js";
 import logger from "../config/logger.js";
 
 const TAG = "[TrackingCron]";
@@ -15,5 +16,15 @@ registerCron({
     logger.info(
       `${TAG} polled=${result.polled} updated=${result.updated} errors=${result.errors} skipped=${result.skipped}`,
     );
+  },
+});
+
+registerCron({
+  name: "international-tracking-poller",
+  schedule: "*/5 * * * *",
+  runOnStartup: true,
+  handler: async () => {
+    const result = await pollInternationalTracking();
+    logger.info(`${TAG} international claimed=${result.claimed} checked=${result.checked} errors=${result.errors}`);
   },
 });

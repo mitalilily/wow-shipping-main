@@ -16,6 +16,12 @@ export const couriersApi = {
     const { data } = await api.patch(`/couriers/${id}`, payload);
     return data as { message: string };
   },
+  uploadIcon: async (id: string, file: File): Promise<string> => {
+    const body = new FormData();
+    body.append("icon", file);
+    const { data } = await api.post(`/couriers/${id}/icon`, body, { headers: { "Content-Type": "multipart/form-data" } });
+    return data.logo as string;
+  },
 
   delete: async (id: string): Promise<void> => {
     await api.delete(`/couriers/${id}`);

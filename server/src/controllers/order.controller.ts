@@ -524,7 +524,7 @@ export async function handleGetOrders(req: Request, res: Response) {
   const selectedStatus = typeof status === "string" ? status : "";
   if (req.query.draftsOnly === "true") listConditions.push(unbookedOrder);
   const courierClause = typeof courier === "string" && courier.trim()
-    ? sql`exists (select 1 from ${couriers} where ${couriers.id} = ${orders.courierId} and ${couriers.name} = ${courier.trim()})`
+    ? sql`exists (select 1 from ${couriers} where ${couriers.id} = ${orders.courierId} and coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name}) = ${courier.trim()})`
     : undefined;
   if (courierClause) listConditions.push(courierClause);
   if (orderType && typeof orderType === "string") {
@@ -650,7 +650,7 @@ export async function handleGetOrders(req: Request, res: Response) {
   const orderRows = rows.map((row) => row.order);
   const courierDisplay = await getCourierDisplayMap(orderRows.map((r) => r.courierId));
   // Options are seller/type scoped, not restricted to one paginated response.
-  const courierOptions = await db.selectDistinct({ name: couriers.name }).from(orders)
+  const courierOptions = await db.selectDistinct({ name: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})` }).from(orders)
     .innerJoin(couriers, eq(orders.courierId, couriers.id))
     .where(and(eq(orders.userId, userId), orderNotDeleted,
       typeof orderType === "string" && orderType ? eq(orders.orderType, orderType.toLowerCase()) : undefined))

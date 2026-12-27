@@ -39,9 +39,18 @@ export function resolveCourierLogo(
   return courierLogo || brandLogo || null;
 }
 
+/** Keep the carrier's service name intact for routing and matching. */
+export function courierDisplayName(courier: { name: string; metaData?: unknown }): string {
+  const value = (courier.metaData as Record<string, unknown> | null)?.displayName;
+  return typeof value === "string" && value.trim() ? value.trim() : courier.name;
+}
+
+export const courierDisplayNameSql = sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`;
+
 export interface CourierListItem extends CourierBrandRef {
   id: string;
   name: string;
+  originalName?: string;
   serviceProvider: string;
   serviceProviderDisplayName: string;
   serviceProviderId?: string;
@@ -60,7 +69,8 @@ function toListItem(
   const provider = brandFor(doc.serviceProvider);
   return {
     id: doc.id,
-    name: doc.name,
+    name: courierDisplayName(doc),
+    originalName: doc.name,
     serviceProvider: doc.serviceProvider,
     serviceProviderDisplayName: accountName || provider.name,
     serviceProviderId:
@@ -258,7 +268,7 @@ export async function getCourierNameMap(
   const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
   if (!unique.length) return new Map();
   const rows = await db
-    .select({ id: couriers.id, name: couriers.name })
+    .select({ id: couriers.id, name: courierDisplayNameSql })
     .from(couriers)
     .where(inArray(couriers.id, unique));
   return new Map(rows.map((r) => [r.id, r.name]));
@@ -296,7 +306,7 @@ export async function getCourierDisplayMap(
   const rows = await db
     .select({
       id: couriers.id,
-      name: couriers.name,
+      name: courierDisplayNameSql,
       logo: couriers.logo,
       brandLogo: courierBrands.logoUrl,
     })
@@ -368,14 +378,19 @@ async function assertBrandExists(brandId: string): Promise<void> {
 /** Partial update — currently the brand mapping, name and per-courier logo override. */
 export async function updateCourier(
   id: string,
-  data: { name?: string; brandId?: string | null; logo?: string | null },
+  data: { displayName?: string | null; brandId?: string | null; logo?: string | null },
 ): Promise<CourierRow> {
   if (data.brandId) await assertBrandExists(data.brandId);
 
   const patch: Partial<typeof couriers.$inferInsert> = {
     updatedAt: new Date(),
   };
-  if (data.name !== undefined) patch.name = data.name;
+  if (data.displayName !== undefined) {
+    const existing = await db.query.couriers.findFirst({ where: eq(couriers.id, id) });
+    if (!existing) throw new CourierError(404, "Courier not found");
+    patch.metaData = { ...(existing.metaData as Record<string, unknown> || {}),
+      displayName: data.displayName?.trim() || null };
+  }
   if (data.brandId !== undefined) patch.brandId = data.brandId;
   if (data.logo !== undefined) patch.logo = data.logo;
 

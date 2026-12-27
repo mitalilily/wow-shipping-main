@@ -188,12 +188,6 @@ export function validateCard(c: any) {
         r.rates.every((v: any) => v === null || positive(v)),
       "Check prices and units in row " + (i + 1),
     );
-    check(
-      !r.fuelBasis ||
-        (Array.isArray(r.fuelBasis) && r.fuelBasis.length === c.columns.length &&
-          r.fuelBasis.every((v: any) => v === null || amount(v))),
-      "Check fuel basis in row " + (i + 1),
-    );
     if (r.unit === "step")
       check(
         i === 1 && positive(r.step) && c.rows[0].unit === "flat",
@@ -246,11 +240,10 @@ export function validateCard(c: any) {
   const cents = (value: number | null) => value === null ? null : Math.round((value + Number.EPSILON) * 100) / 100;
   return {
     ...c,
-    rows: c.rows.map((row: any) => ({
-      ...row,
-      rates: row.rates.map(cents),
-      ...(row.fuelBasis ? { fuelBasis: row.fuelBasis.map(cents) } : {}),
-    })),
+    rows: c.rows.map((row: any) => {
+      const { fuelBasis: _unusedFuelBasis, ...rest } = row;
+      return { ...rest, rates: row.rates.map(cents) };
+    }),
   };
 }
 export function inDate(c: any) {
@@ -408,9 +401,7 @@ export function purchaseQuote(
   let freight = minor(base * fx(c.currency || "INR"));
   const details = [{ name: "Freight", minor: freight }];
   if (c.fuelPercent) {
-    const multiplier = row.unit === "kg" ? weight : c.basis === "average" ? boxes.length : 1;
-    const basis = row.fuelBasis?.[idx] == null ? base : row.fuelBasis[idx] * multiplier;
-    const fuel = minor(basis * c.fuelPercent / 100 * fx(c.currency || "INR"));
+    const fuel = minor(base * c.fuelPercent / 100 * fx(c.currency || "INR"));
     freight += fuel;
     details.push({ name: "Fuel surcharge", minor: fuel });
   }

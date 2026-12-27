@@ -30,7 +30,7 @@ export async function internationalPricingCatalog() {
 export async function listManualInternationalRates(plan: string) {
   return (
     await db.execute(
-      sql`SELECT r.*,c.name AS courier_name,c.service_provider AS carrier FROM wowshipping_international_manual_rates r JOIN couriers c ON c.id=r.courier_id WHERE r.plan_slug=${plan} ORDER BY c.name,r.country,r.shipment_type`,
+      sql`SELECT r.*,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS courier_name,c.service_provider AS carrier FROM wowshipping_international_manual_rates r JOIN couriers c ON c.id=r.courier_id WHERE r.plan_slug=${plan} ORDER BY c.name,r.country,r.shipment_type`,
     )
   ).rows;
 }

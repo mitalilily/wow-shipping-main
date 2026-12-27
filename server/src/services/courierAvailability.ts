@@ -5,7 +5,7 @@ import { determineB2CZone } from "../utils/determineB2CZone.js";
 import { checkServiceability } from "./serviceability.js";
 import logger from "../config/logger.js";
 import { brandFor } from "../config/courierBrands.js";
-import { resolveCourierLogo } from "./courier.js";
+import { courierDisplayName, resolveCourierLogo } from "./courier.js";
 import { AppError } from "../utils/AppError.js";
 import { configuredB2cRate, liveB2cRate } from "./configuredB2cRate.js";
 
@@ -431,7 +431,7 @@ export async function fetchAvailableCouriers(
       const rate = liveB2cRate(pricing.liveMarginPercent!, byAccountId.get(account.id)?.liveQuotes, courier.remoteServiceId, manual?.rate.rto);
       if (!rate) continue;
       results.push({
-        courierId: courier.id, name: courier.name, serviceProviderId: account.id, serviceProvider: account.slug,
+        courierId: courier.id, name: courierDisplayName(courier), serviceProviderId: account.id, serviceProvider: account.slug,
         serviceProviderDisplayName: brandFor(account.slug).name, brandName: courier.brandName,
         logo: resolveCourierLogo(courier.logo, courier.brandLogo), mode: (pricing.mode as "air" | "surface" | null) ?? "surface",
         zone: { code: zone.code, name: zone.name }, chargeableWeight, minWeight: 0, rate,
@@ -472,7 +472,7 @@ export async function fetchAvailableCouriers(
     const provider = brandFor(account.slug);
     results.push({
       courierId: courier.id,
-      name: courier.name,
+      name: courierDisplayName(courier),
       serviceProviderId: account.id,
       serviceProvider: account.slug,
       serviceProviderDisplayName: provider.name,

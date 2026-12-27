@@ -37,6 +37,7 @@ const textFields = [
   "recipientType",
   "dutyPayerReference",
   "shipmentType",
+  "classificationChoice",
   "customsRoute",
   "otherPurpose",
   "otherRoute",
@@ -83,6 +84,8 @@ export function internationalExtras(input: any, data: any, complete: boolean) {
     data[key] = input[key] === true;
   }
   data.goodsType = data.shipmentType === "documents" ? "Dox" : "NDox";
+  if (data.classificationChoice && !["Gift", "Sample", "CSB-IV", "CSB-V", "Commercial"].includes(data.classificationChoice))
+    throw new AppError(400, "Invalid shipment classification");
   data.csbv = data.customsRoute === "CSB-V";
   data.packages = (Array.isArray(input.packages) ? input.packages : []).map(
     (p: any) => {
