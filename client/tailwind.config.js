@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["selector", '[data-theme="dark"]'],
-  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}", "../shared/**/*.{js,ts,jsx,tsx}"],
   theme: {
     // Default screens (sm: 640, md: 768, lg: 1024, xl: 1280, 2xl: 1536) — keep in sync with src/config/responsive.ts
     screens: {
