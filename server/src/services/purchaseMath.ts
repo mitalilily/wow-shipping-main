@@ -241,7 +241,17 @@ export function validateCard(c: any) {
     if (["overweight", "oversize"].includes(f.trigger))
       check(positive(f.limit), "Enter threshold for " + f.name);
   }
-  return c;
+  // Workbook formulas can leave binary float tails in JSON. Matrix prices are
+  // monetary amounts, so store cents rather than propagating those tails.
+  const cents = (value: number | null) => value === null ? null : Math.round((value + Number.EPSILON) * 100) / 100;
+  return {
+    ...c,
+    rows: c.rows.map((row: any) => ({
+      ...row,
+      rates: row.rates.map(cents),
+      ...(row.fuelBasis ? { fuelBasis: row.fuelBasis.map(cents) } : {}),
+    })),
+  };
 }
 export function inDate(c: any) {
   const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);

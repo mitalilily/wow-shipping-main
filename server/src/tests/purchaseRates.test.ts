@@ -22,6 +22,12 @@ test("per-box foreign charges and margin are applied before GST",()=>{
  assert.throws(()=>purchaseQuote({...c,charges:[{...fee,state:"block"}]},data,[remote],policy))
  assert.throws(()=>validateCard({...c,charges:[{...fee,amount:null}]}))
 })
+test("imported matrix money is stored in cents without changing the quoted minor units",()=>{
+ const c=validateCard({...config,currency:"INR",fx:{},rows:[{to:null,unit:"flat",rates:[2920.399999]}]})
+ assert.equal(c.rows[0].rates[0],2920.4)
+ const q=purchaseQuote(c,data,[],policy)
+ assert.equal(q.price.providerCostMinor,344607)
+})
 test("per-box discount then rounding, and average-weight rate selection",()=>{
  const packages=[{length:50,breadth:40,height:31,weight:10.2},box(15.5),box(17.1)]
  assert.equal(purchaseQuote({...config,basis:"box"},{...data,packages},[],policy).chargeableWeight,46)

@@ -15,7 +15,7 @@ test("available couriers remain visible without prices; seller fields exclude pr
   const rows = sellerCourierCatalogue([courier("one")], new Set(["active"]), ["shipmozo"], empty());
   assert.equal(rows.length, 2);
   assert.ok(rows.every(r => r.pricingStatus === "pricing_pending"));
-  assert.deepEqual(Object.keys(rows[0]).sort(), ["id", "name", "logo", "shippingType", "pricingStatus"].sort());
+  assert.deepEqual(Object.keys(rows[0]).sort(), ["id", "name", "logo", "serviceCode", "shippingType", "pricingStatus"].sort());
   assert.ok(!JSON.stringify(rows).includes("PRIVATE ACCOUNT"));
   assert.ok(!JSON.stringify(rows).includes("shipmozo"));
 });
@@ -48,6 +48,6 @@ test("live B2C pricing is visible without exposing its margin or provider", () =
   const priced = empty();
   priced.b2c.add("one");
   const rows = sellerCourierCatalogue([courier("one")], new Set(["active"]), [], priced, new Set(["one"]));
-  assert.deepEqual(rows, [{ id: "one", name: "Courier one", logo: "/courier.svg", shippingType: "b2c",
+  assert.deepEqual(rows, [{ id: "one", name: "Courier one", logo: "/courier.svg", serviceCode: "ONE", shippingType: "b2c",
     pricingStatus: "rates_available", pricingMethod: "live" }]);
 });

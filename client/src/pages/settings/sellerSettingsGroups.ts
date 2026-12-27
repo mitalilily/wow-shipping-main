@@ -112,33 +112,10 @@ export const sellerSettingsGroups = [
           "Set your courier priority ranking on basis of which they will be assigned to orders during bulk courier assignment",
       },
       {
-        title: "Courier Selection",
-        href: "/settings/courier-selection",
+        title: "Courier Availability",
+        href: "/tools/rate-card",
         description:
-          "Activate or deactivate couriers, and block/unblock RTO or ODA pincodes for individual couriers",
-      },
-      {
-        title: "Courier Rules",
-        href: "/settings/courier-rules",
-        description:
-          "Gain more shipping control by creating custom courier rules which will be auto-applied during bulk shipments",
-      },
-      {
-        title: "Courier Activity Logs",
-        href: "/settings/courier-activity-logs",
-        description: "Records of courier activation & deactivation actions",
-      },
-      {
-        title: "Courier Auto Assignment",
-        href: "/settings/courier-auto-assignment",
-        description:
-          "Automatically assign orders to couriers based on your preferences",
-      },
-      {
-        title: "Pincode Block List",
-        href: "/settings/pincode-block-list",
-        description:
-          "Block delivery to specific pincodes across all orders and shipments",
+          "See the services listed on your plan and which have booking prices configured.",
       },
     ],
   },

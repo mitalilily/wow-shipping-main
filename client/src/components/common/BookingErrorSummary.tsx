@@ -2,11 +2,12 @@ import { useEffect, useRef } from "react";
 export type BookingErrorItem = { label: string; message: string; index?: number; onFix?: () => void };
 export function BookingErrorSummary({ issues }: { issues: BookingErrorItem[] }) {
   const ref = useRef<HTMLDivElement>(null);
+  const issueSignature = issues.map(issue => `${issue.label}\u0000${issue.message}\u0000${issue.index ?? 0}`).join("\u0001");
   useEffect(() => {
     if (!issues.length) return;
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     ref.current?.focus({ preventScroll: true });
-  }, [issues]);
+  }, [issueSignature]);
   if (!issues.length) return null;
   const fix = (issue: BookingErrorItem) => {
     if (issue.onFix) return issue.onFix();

@@ -9,9 +9,15 @@ import type { B2bAvailableCourier } from "../types";
 export default function RateCalculatorTab() {
   const [form] = Form.useForm();
   const [results, setResults] = useState<B2bAvailableCourier[]>([]);
+  const [calculated, setCalculated] = useState(false);
+  const [calculationError, setCalculationError] = useState("");
   const calculateRate = useCalculateB2bRate();
 
   async function handleCalculate() {
+    setCalculationError("");
+    setCalculated(false);
+    setResults([]);
+    try {
     const values = await form.validateFields();
     const expandedPackages = expandPackagesByQuantity(
       values.packages as Array<{
@@ -29,6 +35,11 @@ export default function RateCalculatorTab() {
       isInsurance: values.isInsurance ?? false,
     });
     setResults(res.data ?? []);
+    setCalculated(true);
+    } catch (error) {
+      if (error && typeof error === "object" && "errorFields" in error) return;
+      setCalculationError(error instanceof Error ? error.message : "Unable to calculate rates. Please retry.");
+    }
   }
 
   return (
@@ -135,8 +146,10 @@ export default function RateCalculatorTab() {
       <div className="space-y-4">
         <h3 className="font-semibold text-foreground">Results</h3>
         {results.length === 0 ? (
-          <div className="text-center py-12 text-foreground/50">
-            Enter details and click Calculate to see B2B rates
+          <div className="text-center py-12 text-foreground/70" role={calculationError ? "alert" : "status"}>
+            {calculationError || (calculated
+              ? "No B2B rates were returned for these details. Check active plan rates, serviceability and zone mapping."
+              : "Enter details and click Calculate to see B2B rates")}
           </div>
         ) : (
           results.map((courier) => (

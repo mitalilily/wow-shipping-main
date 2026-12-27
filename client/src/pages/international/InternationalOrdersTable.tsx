@@ -370,7 +370,7 @@ export function InternationalOrdersTable({
         {q.isLoading ? (
           <p role="status">Loading shipments…</p>
         ) : (
-          <div className="wow-table-scroll">
+          <><p className="wow-horizontal-hint">Scroll the table sideways to view courier, AWB, price and actions.</p><div className="wow-table-scroll" role="region" aria-label="International orders table" tabIndex={0}>
             <table className="wow-table wow-orders-table">
               <thead>
                 <tr>
@@ -485,7 +485,7 @@ export function InternationalOrdersTable({
             {!filtered.length && (
               <div className="wow-empty">No orders match these filters.</div>
             )}
-          </div>
+          </div></>
         )}
         <div className="wow-order-pagination">
           <span>

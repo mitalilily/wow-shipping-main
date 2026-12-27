@@ -13,6 +13,7 @@ import {
 } from "../services/providers/ShipmozoProvider.js";
 import {
   shipmozoInternationalPayload,
+  shipmozoBookingReference,
   shipmozoInternationalRatePayload,
   validateShipmozoInternational,
 } from "../services/shipmozoInternational.js";
@@ -290,6 +291,15 @@ test("international booking is kilograms but quotes are grams; CSB5 carries tax 
       ),
     /CSB5/,
   );
+});
+test("provider booking reference is short, stable, unique for distinct internal orders and alphanumeric", () => {
+  const first = "d89a41b3-c327-4da9-88b5-19f7eea3013b";
+  const second = "ca6ad5a4-4641-406a-891d-8c86b669ed5e";
+  const a = shipmozoBookingReference(first);
+  assert.match(a, /^W[A-Z0-9]{16}$/);
+  assert.equal(a, shipmozoBookingReference(first.toUpperCase()));
+  assert.notEqual(a, shipmozoBookingReference(second));
+  assert.equal(shipmozoInternationalPayload(international(), { iec: "IEC123", adCode: "12345678901234", gstin: "07ABCDE1234F1Z5" }, "w", "s", { countryId: 233, stateId: 12 }, a).order_id, a);
 });
 test("documents cannot silently use goods declarations and do not need a commodity HSN", () => {
   const d: any = {

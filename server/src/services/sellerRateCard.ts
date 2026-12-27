@@ -8,6 +8,7 @@ export type SellerRateCardCourier = {
   id: string;
   name: string;
   logo: string | null;
+  serviceCode: string;
   shippingType: "b2c" | "b2b" | "international";
   pricingStatus: "rates_available" | "quote_on_booking" | "pricing_pending" | "quote_unavailable";
   pricingMethod?: "live";
@@ -34,7 +35,7 @@ export function sellerCourierCatalogue(
           : ["shipmozo", "skynet","m5c"].includes(courier.serviceProvider)
             ? "quote_on_booking"
             : "quote_unavailable";
-      return [{ id: courier.id, name: courier.name, logo: courier.logo, shippingType, pricingStatus,
+      return [{ id: courier.id, name: courier.name, logo: courier.logo, serviceCode: courier.id.slice(0, 8).toUpperCase(), shippingType, pricingStatus,
         ...(shippingType === "b2c" && liveB2cIds.has(courier.id) ? { pricingMethod: "live" as const } : {}),
       }];
     });

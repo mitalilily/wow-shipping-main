@@ -21,7 +21,8 @@ export default function InternationalBulkUpload({ admin = false, embedded = fals
   const reset = () => { setRows([]); setError(""); preview.reset(); upload.reset(); setBatchId(""); };
   function template(csv=false) {
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([columns]), "International orders");
+    const example: Record<string, string> = { orderId: "EXAMPLE-REPLACE-ME", shipmentType: "goods", purpose: "Commercial", customsRoute: "CSB-V", country: "AU", postalCode: "2000", state: "NSW", city: "Sydney", address1: "Example address", name: "Example recipient", phone: "+61000000000", email: "example@example.invalid", currency: "INR", weightKg: "0.5", lengthCm: "10", breadthCm: "10", heightCm: "10", productName: "Example item", unitPrice: "1000", quantity: "1", originCountry: "IN", unit: "PCS" };
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(csv ? [columns, columns.map(key => example[key] || "")] : [columns]), "International orders");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
       ["Field", "Instructions"], ["Limits", "Up to 100 orders per upload. Select the pickup above; choose couriers after checking live rates."],
       ["shipmentType", "documents or goods"], ["purpose", "Gift, Sample, Commercial or Other"], ["customsRoute", "CSB-III, CSB-IV, CSB-V or Other"],
@@ -67,7 +68,7 @@ export default function InternationalBulkUpload({ admin = false, embedded = fals
   const valid = preview.data?.rows.filter((r: any) => !r.error) || [];
   return <div className="wow-international wow-upload-wizard">{!embedded && <><h1>International bulk upload</h1>
     <nav className="wow-tabs" aria-label="Upload type"><Link to={admin ? "/orders/bulk-create" : "/orders/bulk-upload"}>Domestic</Link><Link aria-current="page" to={admin ? "/international/bulk-upload" : "/international/orders/bulk-upload"}>International</Link></nav></>}
-    <p className="wow-description">Upload up to 100 international orders. Each valid row becomes a draft for review before booking.</p>
+    <p className="wow-description">Upload up to 100 international orders. Each valid row becomes a draft for review before booking. Use shipmentType: documents or goods; purpose: Gift, Sample, Commercial or Other; customsRoute: CSB-III, CSB-IV, CSB-V or Other. Replace the fictional example in Sample CSV before importing.</p>
     <div className="wow-upload-steps"><span><b>1</b> Choose pickup</span><span><b>2</b> Validate rows</span><span><b>3</b> Review and import</span></div>
     <section className="wow-section"><h2>1. Choose pickup location</h2><div className="wow-field-grid">
       {admin && <label className="wow-field"><span>Seller</span><select value={sellerId} onChange={e => { setSellerId(e.target.value); setPickup(""); reset(); }}><option value="">Select seller</option>{sellers.data?.map((s: any) => <option key={s.id} value={s.id}>{s.businessName || s.name || s.email}</option>)}</select></label>}

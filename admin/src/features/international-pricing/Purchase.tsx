@@ -150,6 +150,20 @@ const limits = [
   ],
 ];
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
+const moneyText = (value: number | null | undefined) => value == null ? "" : (Math.round((Number(value) + Number.EPSILON) * 100) / 100).toFixed(2);
+function MoneyCell({ value, label, placeholder, onChange }: { value: number | null; label: string; placeholder?: string; onChange: (value: number | null) => void }) {
+  const [text, setText] = useState(() => moneyText(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => { if (!focused) setText(moneyText(value)); }, [value, focused]);
+  return <input aria-label={label} type="number" min="0" step="0.01" value={text} placeholder={placeholder}
+    onFocus={() => setFocused(true)}
+    onChange={event => {
+      const next = event.target.value;
+      setText(next);
+      if (next === "" || Number.isFinite(Number(next))) onChange(next === "" ? null : Number(next));
+    }}
+    onBlur={() => { setFocused(false); setText(moneyText(value)); }} />;
+}
 const units = { flat: "Flat", kg: "Per kg", step: "Extra step" };
 const triggers = {
   always: "All shipments",
@@ -910,16 +924,15 @@ export function Purchase({ id, refresh }: { id: string; refresh: () => void }) {
                   </td>
                   {r.rates.map((v: number | null, j: number) => (
                     <td key={j}>
-                      <input
-                        aria-label={c.columns[j] + " row " + (i + 1)}
-                        type="number"
-                        step="any"
-                        value={(showFuel ? r.fuelBasis?.[j] : v) ?? ""}
+                      <MoneyCell
+                        key={showFuel ? "fuel" : "freight"}
+                        label={c.columns[j] + " row " + (i + 1)}
+                        value={(showFuel ? r.fuelBasis?.[j] : v) ?? null}
                         placeholder={showFuel ? "Full freight" : undefined}
-                        onChange={(e) =>
+                        onChange={(next) =>
                           alter("rows", i, {
                             [showFuel ? "fuelBasis" : "rates"]: r.rates.map((p: any, k: number) =>
-                              k === j ? num(e.target.value) : showFuel ? r.fuelBasis?.[k] ?? null : p),
+                              k === j ? next : showFuel ? r.fuelBasis?.[k] ?? null : p),
                           })
                         }
                       />

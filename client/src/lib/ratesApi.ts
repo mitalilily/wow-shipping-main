@@ -157,6 +157,7 @@ export interface RateCardPricing {
 export interface RateCardCourier {
   id: string;
   name: string;
+  serviceCode: string;
   logo: string | null;
   shippingType: "b2c" | "b2b" | "international";
   pricingStatus: "rates_available" | "quote_on_booking" | "pricing_pending" | "quote_unavailable";

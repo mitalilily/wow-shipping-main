@@ -123,6 +123,7 @@ export function WalletPage() {
         balance={walletData?.balance}
         balanceLoading={balanceLoading}
         stats={txnData?.stats}
+        filtered={activeCount > 0}
         credit={{
           creditLimit: Number(creditData?.account.creditLimit ?? 0),
           usedCredit: Number(creditData?.account.usedCredit ?? 0),

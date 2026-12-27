@@ -8,6 +8,23 @@ import { validateInternationalOrder } from "./internationalValidation.js";
 import { AppError } from "../utils/AppError.js";
 
 export const INTERNATIONAL_BULK_LIMIT = 100;
+export function normalizeInternationalBulkEnums(source: any) {
+  const input = { ...source };
+  const contents = String(input.shipmentType || "").trim().toLowerCase().replace(/[\s_-]+/g, " ");
+  input.shipmentType = contents === "non document goods" || contents === "non document" ? "goods" : contents;
+  if (!["documents", "goods"].includes(input.shipmentType))
+    throw new AppError(400, "shipmentType: use documents or goods (Non-document goods in the form)");
+  const purpose = String(input.preferences?.purpose || "").trim().toLowerCase();
+  const acceptedPurpose: Record<string, string> = { gift: "Gift", sample: "Sample", commercial: "Commercial", "commercial sale": "Commercial", other: "Other", "other purpose": "Other" };
+  if (!acceptedPurpose[purpose])
+    throw new AppError(400, "purpose: use Gift, Sample, Commercial or Other");
+  input.preferences = { ...input.preferences, purpose: acceptedPurpose[purpose] };
+  const route = String(input.customsRoute || "").trim().toUpperCase();
+  input.customsRoute = route === "OTHER" ? "Other" : route;
+  if (!["CSB-III", "CSB-IV", "CSB-V", "Other"].includes(input.customsRoute))
+    throw new AppError(400, "customsRoute: use CSB-III, CSB-IV, CSB-V or Other");
+  return input;
+}
 export async function previewInternationalBulk(userId: string, rows: unknown, courierId: string) {
   if (!Array.isArray(rows) || !rows.length || rows.length > INTERNATIONAL_BULK_LIMIT)
     throw new AppError(400, `Upload between 1 and ${INTERNATIONAL_BULK_LIMIT} orders`);
@@ -25,7 +42,7 @@ export async function previewInternationalBulk(userId: string, rows: unknown, co
   const seen = new Set<string>();
   return rows.map((source, index) => {
     try {
-      const input: any = { ...(source as any), carrier: selected?.serviceProvider || "unassigned" };
+      const input: any = normalizeInternationalBulkEnums({ ...(source as any), carrier: selected?.serviceProvider || "unassigned" });
       if (input.courierSettings && selected) input[selected.serviceProvider] = input.courierSettings;
       const data = validateInternationalOrder(input, false);
       if (data.carrier !== "unassigned" && !assigned.includes(data.carrier)) throw new AppError(403, "Courier is not assigned to this seller");

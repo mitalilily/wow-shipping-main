@@ -229,6 +229,7 @@ export default function WalletsPage() {
             icon: IndianRupee,
             iconColor: "text-green-500",
             value: stats?.totalBalance ?? 0,
+            precision: 2,
             label: "total balance (₹)",
           },
           {

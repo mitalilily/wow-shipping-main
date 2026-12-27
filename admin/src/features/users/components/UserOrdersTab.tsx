@@ -145,6 +145,7 @@ export function UserOrdersTab({ userId }: UserOrdersTabProps) {
 
   return (
     <div className="space-y-3 pt-1">
+      <p className="text-sm text-muted">Domestic orders only. International shipments are listed under International Orders.</p>
 
       {/* Search */}
       <Input
@@ -178,7 +179,7 @@ export function UserOrdersTab({ userId }: UserOrdersTabProps) {
               }
             : false
         }
-        locale={{ emptyText: "No orders found for this user" }}
+        locale={{ emptyText: "No domestic orders found for this seller" }}
         scroll={{ x: 800 }}
         onRow={(record) => ({
           style: { cursor: "pointer" },
