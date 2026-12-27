@@ -188,7 +188,6 @@ export const sidebarConfig: SidebarEntry[] = [
         "/operational-settings?setting=status_mapping",
         Settings,
       ),
-      item("KYC & Documents", "/settings/kyc", Truck),
       item("Activity Log", "/activity-log", FileText),
     ],
   },

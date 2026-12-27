@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { BulkBooking } from "./BulkBooking";
+import InternationalBulkUpload from "./InternationalBulkUpload";
 const groups: any = {
   all: [],
   draft: ["draft", "ready"],
@@ -26,6 +27,7 @@ export function InternationalOrdersTable({
 }: {
   admin?: boolean;
 }) {
+  const navigate = useNavigate();
   const [status, setStatus] = useState("all"),
     [search, setSearch] = useState(""),
     [page, setPage] = useState(1),
@@ -34,6 +36,7 @@ export function InternationalOrdersTable({
     [notice, setNotice] = useState(""),
     [booking, setBooking] = useState(false),
     [tracking, setTracking] = useState<any>();
+  const [uploadOpen, setUploadOpen] = useState(() => new URLSearchParams(window.location.search).get("upload") === "1");
   const q = useQuery({
     queryKey: ["international-order-table", admin],
     queryFn: async () => {
@@ -78,6 +81,34 @@ export function InternationalOrdersTable({
     e?.response?.data?.error || e.message || "Action failed";
   const open = (o: any) =>
     admin ? `/international/bookings/${o.id}` : `/international/orders/${o.id}`;
+  async function cloneOrder(order: any) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data } = await request(order, `/international/orders/${order.id}/clone`, "post", {});
+      await q.refetch();
+      navigate(open(data));
+    } catch (e) {
+      setNotice(error(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function deleteOrder(order: any) {
+    if (!window.confirm(`Delete draft ${order.data?.orderId || order.reference}? This cannot be undone.`)) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await request(order, `/international/orders/${order.id}`, "delete");
+      setSelection(values => values.filter(id => id !== order.id));
+      await q.refetch();
+      setNotice("Draft deleted.");
+    } catch (e) {
+      setNotice(error(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   async function download(kind: string) {
     setBusy(true);
     setNotice("");
@@ -185,16 +216,9 @@ export function InternationalOrdersTable({
           </p>
         </div>
         <div className="wow-form-actions">
-          <Link
-            className="wow-secondary"
-            to={
-              admin
-                ? "/international/bulk-upload"
-                : "/international/orders/bulk-upload"
-            }
-          >
+          <button className="wow-secondary" type="button" onClick={() => setUploadOpen(true)}>
             Bulk upload
-          </Link>
+          </button>
           <Link
             className="wow-primary"
             to={
@@ -263,6 +287,16 @@ export function InternationalOrdersTable({
               </b>
             </button>
           ))}
+        </div>
+        <div className="wow-order-metrics" aria-label="International order summary">
+          {[
+            ["Total", rows.length],
+            ["Drafts", rows.filter((o: any) => groups.draft.includes(o.status)).length],
+            ["Booking pending", rows.filter((o: any) => o.status === "booking_pending").length],
+            ["In transit", rows.filter((o: any) => groups.in_transit.includes(o.status)).length],
+            ["Delivered", rows.filter((o: any) => o.status === "delivered").length],
+            ["Cancelled", rows.filter((o: any) => o.status === "cancelled").length],
+          ].map(([label, value]) => <div key={String(label)}><strong>{value}</strong><span>{label}</span></div>)}
         </div>
         <div className="wow-order-toolbar">
           <label className="wow-field">
@@ -366,10 +400,12 @@ export function InternationalOrdersTable({
                   </th>
                   <th>Order details</th>
                   {admin && <th>Seller</th>}
-                  <th>Recipient / destination</th>
-                  <th>Package</th>
-                  <th>Courier / AWB</th>
-                  <th>Status / payment</th>
+                  <th>Recipient / phone</th>
+                  <th>Status</th>
+                  <th>Destination / package</th>
+                  <th>Courier</th>
+                  <th>AWB</th>
+                  <th>Shipping price</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -404,51 +440,35 @@ export function InternationalOrdersTable({
                     )}
                     <td>
                       {o.data?.name || "—"}
-                      <small>
-                        {o.data?.city} · {o.data?.country}
-                      </small>
-                      <small>{o.data?.postalCode}</small>
+                      <small>{o.data?.phone || "—"}</small>
                     </td>
                     <td>
-                      {o.data?.weight || "—"} kg
-                      <small>{o.data?.packages?.length || 1} package(s)</small>
-                      <small>{o.data?.products?.length || 0} product(s)</small>
+                      <span className="wow-status">{o.status.replaceAll("_", " ")}</span>
+                      <small>Prepaid</small>
+                    </td>
+                    <td>
+                      {[o.data?.city, o.data?.country, o.data?.postalCode].filter(Boolean).join(" · ") || "—"}
+                      <small>{o.data?.weight || "—"} kg · {o.data?.packages?.length || 1} package(s)</small>
                     </td>
                     <td>
                       {o.courierName ||
                         o.courier_name ||
                         (o.awb ? "Courier service" : "Awaiting selection")}
-                      <small>
-                        {o.awb ? (
-                          <button
-                            className="wow-text-button"
-                            disabled={busy}
-                            onClick={() => track(o)}
-                          >
-                            {o.awb}
-                          </button>
-                        ) : (
-                          "Not booked"
-                        )}
-                      </small>
                     </td>
                     <td>
-                      <span className="wow-status">
-                        {o.status.replaceAll("_", " ")}
-                      </span>
-                      <small>
-                        Prepaid
-                        {o.shippingPrice != null
-                          ? ` · INR ${Number(o.shippingPrice).toFixed(2)}`
-                          : ""}
-                      </small>
+                      {o.awb ? <button className="wow-text-button" disabled={busy} onClick={() => track(o)}>{o.awb}</button> : "—"}
                     </td>
                     <td>
-                      <Link className="wow-secondary" to={open(o)}>
-                        {["draft", "ready"].includes(o.status)
-                          ? "Edit / Book"
-                          : "View shipment"}
-                      </Link>
+                      {o.shippingPrice != null ? new Intl.NumberFormat("en-IN", {style:"currency",currency:"INR"}).format(Number(o.shippingPrice)) : "—"}
+                    </td>
+                    <td>
+                      <div className="wow-order-actions">
+                        <Link className="wow-secondary" to={open(o)}>
+                          {["draft", "ready"].includes(o.status) ? "Ship now" : "View shipment"}
+                        </Link>
+                        <button className="wow-secondary" type="button" disabled={busy} onClick={() => void cloneOrder(o)}>Clone</button>
+                        <button className="wow-secondary wow-danger" type="button" disabled={busy || !!o.awb || !["draft", "ready", "cancelled"].includes(o.status)} title={o.awb ? "Booked shipment history cannot be deleted" : undefined} onClick={() => void deleteOrder(o)}>Delete</button>
+                      </div>
                       {o.awb && (
                         <button
                           className="wow-text-button"
@@ -467,12 +487,12 @@ export function InternationalOrdersTable({
             )}
           </div>
         )}
-        <div className="wow-row">
+        <div className="wow-order-pagination">
           <span>
             {filtered.length} shipment(s) · Page {page} of{" "}
             {Math.max(1, Math.ceil(filtered.length / 20))}
           </span>
-          <div className="wow-form-actions">
+          <div className="wow-order-pagination-buttons">
             <button
               className="wow-secondary"
               disabled={page <= 1}
@@ -527,6 +547,7 @@ export function InternationalOrdersTable({
           }}
         />
       )}
+      {uploadOpen && <div className="wow-modal-backdrop" onClick={() => setUploadOpen(false)}><section className="wow-bulk-dialog wow-upload-dialog" role="dialog" aria-modal="true" aria-label="Bulk upload international orders" onClick={event => event.stopPropagation()}><div className="wow-row"><h2>Bulk international upload</h2><button className="wow-secondary" type="button" onClick={() => setUploadOpen(false)}>Close</button></div><InternationalBulkUpload embedded /></section></div>}
     </div>
   );
 }

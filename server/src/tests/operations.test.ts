@@ -269,6 +269,12 @@ test("operations persist, stay seller scoped, and credit each bank reference exa
       },
       database,
     );
+    const phoneEnquiry = await submitEnquiry(
+      { name: "Website visitor", phone: "+91 98765 43210", email: "", subject: "International shipping", message: "From Delhi to London" },
+      database,
+    );
+    const phoneSearch = await listOperations("enquiries", scope, { search: "98765 43210" }, database);
+    assert.equal(phoneSearch.rows.some((row: any) => row.id === phoneEnquiry.id), true);
     await assert.rejects(
       reviewEnquiry(
         staff,

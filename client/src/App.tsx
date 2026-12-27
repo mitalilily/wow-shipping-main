@@ -1,4 +1,3 @@
-import InternationalBulkUpload from "./pages/international/InternationalBulkUpload";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "./components/common";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
@@ -160,7 +159,7 @@ function App() {
           path="/international/orders"
           element={<InternationalOrdersPage />}
         />
-        <Route path="/international/orders/bulk-upload" element={<InternationalBulkUpload />} />
+        <Route path="/international/orders/bulk-upload" element={<Navigate to="/international/orders?upload=1" replace />} />
         <Route
           path="/international/orders/create"
           element={<InternationalOrderPage />}

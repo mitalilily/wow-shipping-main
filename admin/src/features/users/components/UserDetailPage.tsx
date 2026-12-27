@@ -1,9 +1,10 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Spin, Tabs } from "antd";
 import { ArrowLeft, User, Package, ShieldCheck, Landmark, Building2, MapPin, Users, BarChart3 } from "lucide-react";
 import { useUser } from "../queries";
 import { useAdminKyc } from "@/features/kyc/queries";
 import { KycReviewPanel } from "@/features/kyc";
+import { InternationalKycReviewPanel } from "@/features/kyc/components/InternationalKycReviewPanel";
 import { BankAccountsPanel } from "@/features/bank-accounts";
 import { PickupAddressesPanel } from "@/features/pickup-addresses";
 import type { KycStatus } from "@/features/kyc/types";
@@ -17,6 +18,15 @@ import { UserTeamMembersTab } from "./UserTeamMembersTab";
 export default function UserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") || "overview";
+  const kycType = searchParams.get("kycType") === "international" ? "international" : "domestic";
+  const selectKycType = (type: "domestic" | "international") => {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", "kyc");
+    next.set("kycType", type);
+    setSearchParams(next);
+  };
   const { data, isLoading } = useUser(id!);
   const { data: kyc } = useAdminKyc(id!);
 
@@ -61,7 +71,12 @@ export default function UserDetailPage() {
 
       {/* Tabs */}
       <Tabs
-        defaultActiveKey="overview"
+        activeKey={activeTab}
+        onChange={tab => {
+          const next = new URLSearchParams(searchParams);
+          next.set("tab", tab);
+          setSearchParams(next);
+        }}
         items={[
           {
             key: "overview",
@@ -103,7 +118,11 @@ export default function UserDetailPage() {
             ),
             children: (
               <div className="pt-1">
-                <KycReviewPanel userId={user.id} />
+                <nav className="wow-kyc-switch" aria-label="KYC type">
+                  <button type="button" className={kycType === "domestic" ? "active" : ""} aria-pressed={kycType === "domestic"} onClick={() => selectKycType("domestic")}>Domestic</button>
+                  <button type="button" className={kycType === "international" ? "active" : ""} aria-pressed={kycType === "international"} onClick={() => selectKycType("international")}>International</button>
+                </nav>
+                {kycType === "domestic" ? <KycReviewPanel userId={user.id} /> : <InternationalKycReviewPanel userId={user.id} />}
               </div>
             ),
           },

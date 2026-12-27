@@ -71,7 +71,7 @@ export default function InternationalBookingPage() {
     <>
       <div className="wow-notice">
         Booking for {data.data.sellers.find((s: any) => s.id === owner)?.seller_code || "selected seller"}.
-        {" "}<Link to={`/settings/kyc?type=international&sellerId=${owner}`}>KYC & documents</Link>
+        {" "}<Link to={`/users-management/${owner}?tab=kyc&kycType=international`}>KYC & documents</Link>
         {!id && <button className="wow-text-button" type="button" onClick={() => setSeller("")}>Change seller</button>}
       </div>
       <QueryClientProvider client={cache}>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Dropdown, Input, Select, Table, Tag } from "antd";
 import { ChevronDown, MoreHorizontal, RefreshCw, Search, Truck } from "lucide-react";
 import { OrderListDrawer, OrderListHeader, OrderTotals } from "@/features/orders/OrderWorkspace";
@@ -27,6 +27,7 @@ const names: any = {
   cancelled: "Cancelled",
 };
 export function InternationalOrdersTable() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const requestedStatus = params.get("status") || "all";
   const status = Object.prototype.hasOwnProperty.call(groups, requestedStatus) ? requestedStatus : "all";
@@ -78,6 +79,34 @@ export function InternationalOrdersTable() {
   const error = (e: any) =>
     e?.response?.data?.error || e.message || "Action failed";
   const open = (o: any) => `/orders/create?type=international&shipment=${encodeURIComponent(o.id)}`;
+  async function cloneOrder(order: any) {
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data } = await request(order, `/international/orders/${order.id}/clone`, "post", {});
+      await q.refetch();
+      navigate(open(data));
+    } catch (e) {
+      setNotice(error(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function deleteOrder(order: any) {
+    if (!window.confirm(`Delete draft ${order.data?.orderId || order.reference}? This cannot be undone.`)) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await request(order, `/international/orders/${order.id}`, "delete");
+      setSelection(values => values.filter(id => id !== order.id));
+      await q.refetch();
+      setNotice("Draft deleted.");
+    } catch (e) {
+      setNotice(error(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   function resetSelection() {
     setPage(1);
     setSelection([]);
@@ -219,11 +248,13 @@ export function InternationalOrdersTable() {
     { title: "Actions", key: "actions", width: 170, fixed: "right" as const, render: (_: unknown, order: any) => (
       <div className="flex gap-2">
         <Link className={["draft", "ready"].includes(order.status) ? "order-row-action is-primary" : "order-row-action"} to={open(order)}>
-          {["draft", "ready"].includes(order.status) ? "Edit / Book" : "View"}
+          {["draft", "ready"].includes(order.status) ? "Ship now" : "View"}
         </Link>
         <Dropdown trigger={["click"]} menu={{ items: [
+          { key: "clone", label: "Clone as draft", disabled: busy, onClick: () => void cloneOrder(order) },
+          { key: "delete", label: "Delete draft", danger: true, disabled: busy || !!order.awb || !["draft", "ready", "cancelled"].includes(order.status), onClick: () => void deleteOrder(order) },
           { key: "track", label: "Track shipment", disabled: !order.awb, onClick: () => showTracking(order.awb) },
-          { key: "kyc", label: <Link to={`/settings/kyc?type=international&sellerId=${order.user_id}`}>Seller KYC & documents</Link> },
+          { key: "kyc", label: <Link to={`/users-management/${order.user_id}?tab=kyc&kycType=international`}>Seller KYC & documents</Link> },
         ] }}>
           <Button aria-label={`More actions for ${order.data?.orderId || order.reference}`} icon={<MoreHorizontal size={16} />} />
         </Dropdown>

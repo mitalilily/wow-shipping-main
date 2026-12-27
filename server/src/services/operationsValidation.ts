@@ -136,10 +136,17 @@ export function rechargeInput(value: unknown) {
 }
 export function enquiryInput(value: unknown) {
   const data = object(value);
+  const contactPhone = text(data.phone, "Phone", false, 30);
+  const digits = contactPhone.replace(/\D/g, "");
+  if (contactPhone && (!/^[+0-9 ()-]+$/.test(contactPhone) || digits.length < 7 || digits.length > 15))
+    throw new AppError(400, "Enter a valid contact phone number");
+  const contactEmail = email(data.email);
+  if (!contactPhone && !contactEmail)
+    throw new AppError(400, "Enter an email or phone number");
   return {
     name: text(data.name, "Name", true, 150),
-    email: email(data.email, true),
-    phone: phone(data.phone, false),
+    email: contactEmail,
+    phone: contactPhone,
     company: text(data.company, "Company", false),
     monthlyVolume: text(data.monthlyVolume, "Monthly volume", false, 100),
     businessModel: text(data.businessModel, "Business model", false, 100),

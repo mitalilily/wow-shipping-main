@@ -333,7 +333,7 @@ export function InternationalOrderPage() {
         <Notice>
           Complete account-level international KYC before booking. You can save
           drafts now.{" "}
-          <Link to="/settings/kyc?type=international">Review international KYC</Link>
+          <Link to="/users-management">Review seller KYC</Link>
         </Notice>
       )}
       {saved.isLoading || (!id && defaults.isLoading) ? (

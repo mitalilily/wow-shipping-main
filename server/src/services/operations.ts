@@ -95,11 +95,11 @@ export async function listOperations(
     const pattern = `%${String(filters.search).slice(0, 200)}%`;
     const searchable =
       resource === "recipients"
-        ? sql`r.first_name||' '||r.last_name||' '||r.phone||' '||r.email`
+        ? sql`coalesce(r.first_name,'')||' '||coalesce(r.last_name,'')||' '||coalesce(r.phone,'')||' '||coalesce(r.email,'')`
         : resource === "warehouses"
           ? sql`coalesce(r.nickname,'')||' '||coalesce(r.contact_name,'')||' '||coalesce(r.pincode,'')`
           : resource === "enquiries"
-            ? sql`r.name||' '||r.email||' '||r.subject`
+            ? sql`coalesce(r.name,'')||' '||coalesce(r.email,'')||' '||coalesce(r.phone,'')||' '||coalesce(r.subject,'')`
             : resource === "recharges"
               ? sql`r.reference`
               : sql`r.reference`;

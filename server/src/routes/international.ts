@@ -693,6 +693,23 @@ async function saveOrder(req: any, res: any) {
   res.status(req.params.id ? 200 : 201).json(serializeOrder(saved[0]));
 }
 internationalRouter.post("/orders", asyncHandler(saveOrder));
+internationalRouter.post("/orders/:id/clone", asyncHandler(async (req, res) => {
+  const [source] = await rows(sql`SELECT * FROM wowshipping_international_orders WHERE id=${uuid(req.params.id)}::uuid AND user_id=${req.userId!}::uuid`);
+  if (!source) throw new AppError(404, "Order not found");
+  const id = randomUUID();
+  const data = JSON.parse(openInternational(source.encrypted_data, `${req.userId}:order:${source.id}`));
+  const draft = {
+    ...data,
+    orderId: `WOW-${id.toUpperCase()}`,
+    orderDate: new Date().toISOString().slice(0, 10),
+    carrier: "unassigned",
+  };
+  for (const key of ["shipmozo", "skynet", "m5c", "quoteId", "courierId", "serviceId"]) delete draft[key];
+  const encrypted = sealInternational(JSON.stringify(draft), `${req.userId}:order:${id}`);
+  const [created] = await rows(sql`INSERT INTO wowshipping_international_orders(id,user_id,reference,carrier,status,encrypted_data) VALUES(${id}::uuid,${req.userId!}::uuid,${`WOWI-${id.toUpperCase()}`},'unassigned','draft',${encrypted}) RETURNING *`);
+  await internationalAudit(req.actorId!, req.userId!, "clone-order-to-draft", id);
+  res.status(201).json(serializeOrder(created));
+}));
 internationalRouter.post("/orders/bulk/preview", asyncHandler(async (req, res) => {
   res.json({ rows: await previewInternationalBulk(req.userId!, req.body.rows, req.body.courierId) });
 }));

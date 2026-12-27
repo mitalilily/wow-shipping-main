@@ -305,7 +305,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
       title: "Seller",
       dataIndex: "seller_name",
       render: (value: string) => value || "—",
-      hidden: ["enquiries", "recipients"].includes(resource),
+      hidden: resource === "enquiries",
     },
   ];
   if (resource === "recipients")
@@ -648,6 +648,11 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
             rowKey="id"
             loading={isFetching}
             dataSource={data?.rows ?? []}
+            locale={{ emptyText: resource === "recipients"
+              ? "No saved recipients yet. Create a client here, or save one from the seller panel."
+              : resource === "enquiries"
+                ? "No contact enquiries have been submitted yet. New website enquiries will appear here."
+                : "No records found." }}
             columns={visibleColumns}
             scroll={{ x: "max-content" }}
             pagination={{
