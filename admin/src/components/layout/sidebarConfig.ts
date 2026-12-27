@@ -105,9 +105,7 @@ export const sidebarConfig: SidebarEntry[] = [
     icon: Users,
     section: "MANAGEMENT",
     items: [
-      item("Pending Clients", "/users-management?tab=not_onboarded", Users),
-      item("Approve Clients", "/users-management?tab=verified", Users),
-      item("KYC Request", "/users-management?tab=pending_kyc", Users),
+      item("Sellers", "/users-management", Users),
       {
         ...item("Plan Management", "/plans", CreditCard),
         requiresRole: "superadmin",
@@ -180,7 +178,6 @@ export const sidebarConfig: SidebarEntry[] = [
         "/operational-settings?setting=labels",
         Settings,
       ),
-      item("COD Settings / Plans", "/plans", CreditCard),
       item(
         "WhatsApp Settings",
         "/operational-settings?setting=whatsapp",
@@ -191,12 +188,7 @@ export const sidebarConfig: SidebarEntry[] = [
         "/operational-settings?setting=status_mapping",
         Settings,
       ),
-      item(
-        "Default Weight Dimensions",
-        "/operational-settings?setting=dimensions",
-        Settings,
-      ),
-      item("International KYC & Documents", "/international", Truck),
+      item("KYC & Documents", "/settings/kyc", Truck),
       item("Activity Log", "/activity-log", FileText),
     ],
   },

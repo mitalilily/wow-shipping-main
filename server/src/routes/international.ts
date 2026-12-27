@@ -58,6 +58,7 @@ import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
+import { internationalKycContext } from "../services/internationalKycContext.js";
 import { users, pickupAddresses } from "../db/schema.js";
 import { requireAuth, requireSuperadminAuth } from "../middleware/auth.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
@@ -264,20 +265,23 @@ internationalRouter.get(
       sql`SELECT * FROM wowshipping_international_profiles WHERE user_id=${req.userId!}::uuid AND section=${req.params.section}`,
     );
     res.setHeader("Cache-Control", "no-store");
+    const domestic = req.params.section === "kyc" ? await internationalKycContext(req.userId!) : null;
     res.json(
       row
         ? {
-            data: JSON.parse(
+            data: { ...domestic?.defaults, ...JSON.parse(
               openInternational(
                 row.encrypted_data,
                 `${req.userId}:${req.params.section}`,
               ),
-            ),
+            ) },
             status: row.status,
             reviewNote: row.review_note,
             revision: row.revision,
+            domesticApproved: domestic?.approved,
+            reusedDocuments: domestic?.evidence.map((item) => item.kind) || [],
           }
-        : { data: {}, status: "draft", revision: 0 },
+        : { data: domestic?.defaults || {}, status: "draft", revision: 0, domesticApproved: domestic?.approved, reusedDocuments: domestic?.evidence.map((item) => item.kind) || [] },
     );
   }),
 );
@@ -285,7 +289,8 @@ internationalRouter.put(
   "/settings/:section",
   asyncHandler(async (req, res) => {
     const section = req.params.section;
-    const data = cleanProfile(section, req.body.data);
+    const domestic = section === "kyc" ? await internationalKycContext(req.userId!) : null;
+    const data = cleanProfile(section, section === "kyc" ? { ...domestic?.defaults, ...req.body.data } : req.body.data);
     const submit = req.body.submit === true;
     if (!Number.isInteger(req.body.revision) || req.body.revision < 0)
       throw new AppError(400, "Reload these settings before saving");
@@ -307,7 +312,7 @@ internationalRouter.put(
       const docs = await rows(
         sql`SELECT kind FROM wowshipping_international_documents WHERE user_id=${req.userId!}::uuid`,
       );
-      validateKycSubmission(data, docs);
+      validateKycSubmission(data, [...docs, ...(domestic?.evidence || [])], domestic?.approved || false);
     }
 
     const encrypted = sealInternational(

@@ -1,10 +1,11 @@
 // Shared booking flow mirrored from seller panel; keep API contracts aligned.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
 import { Section, Notice, errorMessage } from "./common";
-export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
+export function CourierOptions({ form, setForm, id, onChoose, onError, autoQuote }: any) {
   const [selected, setSelected] = useState("");
+  const requestedFor = useRef("");
   const quote = useMutation({
     mutationFn: async () => {
       const addresses = (await api.get("/pickup-addresses")).data.addresses;
@@ -50,12 +51,18 @@ export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
     }));
     onChoose();
   };
+  useEffect(() => {
+    if (autoQuote && id && requestedFor.current !== id) {
+      requestedFor.current = id;
+      quote.mutate();
+    }
+  }, [autoQuote, id]);
   return (
     <Section
       title="Available courier services"
       description="Check this destination and package before choosing a courier. Only services priced on your plan are shown."
     >
-      <button
+      {id && <button
         type="button"
         className="wow-primary"
         disabled={!id || quote.isPending}
@@ -64,7 +71,7 @@ export function CourierOptions({ form, setForm, id, onChoose, onError }: any) {
         {quote.isPending
           ? "Checking availability…"
           : "Check serviceability & compare rates"}
-      </button>
+      </button>}
       {!id && (
         <p className="wow-description">
           Save your shipment details to compare live services.

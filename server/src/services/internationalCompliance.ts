@@ -230,7 +230,7 @@ export function complianceIssues(d: any) {
   return [...new Set(issues)];
 }
 export function requiredOrderDocuments(d: any) {
-  const kinds = ["authorisation"];
+  const kinds: string[] = [];
   if (d.shipmentType === "goods") {
     kinds.push("invoice", "packingList");
     if (d.preferences.purpose === "Gift") kinds.push("giftDeclaration");
@@ -244,7 +244,7 @@ export function requiredOrderDocuments(d: any) {
   if (d.restrictedGoods) kinds.push("exportLicence");
   return [...new Set(kinds)];
 }
-export function validateKycSubmission(d: any, docs: { kind: string }[]) {
+export function validateKycSubmission(d: any, docs: { kind: string }[], domesticApproved = false) {
   const need = (keys: string[]) => {
     for (const k of keys)
       if (!d[k]) throw new AppError(400, `Complete exporter ${k}`);
@@ -253,34 +253,13 @@ export function validateKycSubmission(d: any, docs: { kind: string }[]) {
     if (!docs.some((v) => v.kind === kind))
       throw new AppError(400, `Upload ${kind}`);
   };
-  need([
-    "organisationType",
-    "companyName",
-    "registeredAddress1",
-    "registeredCity",
-    "registeredState",
-    "registeredPostcode",
-    "contactName",
-    "contactEmail",
-    "contactPhone",
-  ]);
+  need(["organisationType", "companyName", "registeredAddress1", "registeredCity", "registeredState", "registeredPostcode", "contactName", "contactEmail", "contactPhone"]);
   if (!d.termsAccepted)
     throw new AppError(400, "Accept the exporter declaration");
-  file("authorisation");
-  file("addressProof");
-  file("identity");
-  if (d.organisationType !== "Individual") {
-    need(["pan", "gstStatus", "iecStatus"]);
-    file("businessRegistration");
-    file("pan");
-    if (d.gstStatus === "registered") {
-      need(["gstin"]);
-      file("gstCertificate");
-    } else need(["gstExemptionReason"]);
-    if (d.iecStatus === "registered") {
-      need(["iec"]);
-      file("iec");
-    } else need(["iecExemptionReason"]);
+  if (!domesticApproved) {
+    file("addressProof");
+    file("identity");
+    if (d.organisationType !== "Individual") file("businessRegistration");
   }
   if (
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.contactEmail) ||

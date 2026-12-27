@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { InternationalKycForm } from "@/pages/international/InternationalSettingsPage";
 import { motion } from "framer-motion";
 import { ArrowLeft, Loader2, ShieldCheck, HelpCircle } from "lucide-react";
 import { useKyc } from "./queries";
@@ -22,6 +23,7 @@ import type { BusinessStructure, CompanyType, DocumentKey } from "./types";
 
 export default function KycPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { data: kyc, isLoading } = useKyc();
 
   const [currentStep, setCurrentStep] = useState(0);
@@ -81,8 +83,15 @@ export default function KycPage() {
     kyc?.status === "approved" ||
     kyc?.status === "pending";
 
+  if (searchParams.get("type") === "international") return <div className="mx-auto max-w-4xl px-4 sm:px-0">
+    <h1 className="text-xl font-semibold text-foreground mb-3">KYC & Documents</h1>
+    <nav className="wow-kyc-switch" aria-label="KYC type"><Link to="/settings/kyc">Domestic</Link><Link to="/settings/kyc?type=international" className="active" aria-current="page">International</Link></nav>
+    <InternationalKycForm />
+  </div>;
+
   return (
     <div className="mx-auto max-w-3xl px-4 sm:px-0">
+      <nav className="wow-kyc-switch" aria-label="KYC type"><Link to="/settings/kyc" className="active" aria-current="page">Domestic</Link><Link to="/settings/kyc?type=international">International (optional)</Link></nav>
       {/* Page Header */}
       <div className="flex items-center justify-between mb-5 sm:mb-6 animate-fade-in-up">
         <div className="flex items-center gap-3 sm:gap-4">
@@ -270,6 +279,7 @@ export default function KycPage() {
         onClose={handleTourClose}
         steps={tourSteps}
       />
+      {isCompleted && <div className="wow-section mt-6"><h2 className="font-semibold">Shipping internationally?</h2><p className="wow-description">Your domestic KYC documents can be reused. Complete the optional exporter details when you need them.</p><Link className="wow-primary" to="/settings/kyc?type=international">Continue to international KYC</Link></div>}
     </div>
   );
 }

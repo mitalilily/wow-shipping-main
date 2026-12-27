@@ -49,6 +49,7 @@ import OperationalSettingsPage from "@/features/operations/SettingsPage";
 import RolesPage from "@/features/admin-staff/RolesPage";
 
 import InternationalManagementPage from "@/features/international";
+import KycWorkspacePage from "@/features/kyc/KycWorkspacePage";
 export default function App() {
   return (
     <Routes>
@@ -199,6 +200,7 @@ export default function App() {
             </SuperadminRoute>
           }
         />
+        <Route path="settings/kyc" element={<SuperadminRoute><KycWorkspacePage /></SuperadminRoute>} />
         <Route
           path="couriers"
           element={

@@ -90,8 +90,20 @@ export function InternationalOrderPage() {
   const qc = useQueryClient();
   const [form, setForm] = useState<any>(initialOrder);
   const [chosen, setChosen] = useState(false);
+  const [step, setStep] = useState(1);
   const [notice, setNotice] = useState("");
   const [issues, setIssues] = useState<BookingIssue[]>([]);
+  const focusIssue = (issue: BookingIssue) => {
+    const targetStep = /pickup location/i.test(issue.label) ? 3 : /product|hsn|quantity|unit price|weight|length|breadth|height|customs|shipment documents|invoice|declaration|export|filing|purpose|what are you sending/i.test(issue.label) ? 2 : 1;
+    setStep(targetStep);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const target = [...document.querySelectorAll<HTMLElement>("[data-field-label]")].find(element => element.dataset.fieldLabel === issue.label) || document.getElementById(`section-${issue.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
+      let parent = target?.parentElement;
+      while (parent) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; }
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+      target?.querySelector<HTMLElement>("input,select,textarea")?.focus({ preventScroll: true });
+    }));
+  };
   const reportError = (error: any) => setIssues(String(errorMessage(error)).split(" • ").map(message => {
     const lower = message.toLowerCase();
     if (lower.startsWith("attach required shipment documents")) {
@@ -108,6 +120,7 @@ export function InternationalOrderPage() {
   useEffect(() => {
     setForm(initialOrder());
     setChosen(false);
+    setStep(search.get("rates") === "1" ? 4 : 1);
     setNotice("");
     defaultsApplied.current = false;
     if (!id) {
@@ -127,7 +140,7 @@ export function InternationalOrderPage() {
     enabled: !!id,
   });
   useEffect(() => {
-    if (saved.data && search.get("rates") === "1") requestAnimationFrame(() => document.getElementById("section-available-courier-services")?.scrollIntoView({behavior:"smooth",block:"start"}));
+    if (saved.data && search.get("rates") === "1") setStep(4);
   }, [saved.data?.id, search]);
   const kyc = useQuery({
     queryKey: ["international-settings", "kyc"],
@@ -205,7 +218,7 @@ export function InternationalOrderPage() {
           : "Draft saved.",
       );
       if (!id || submit) navigate(`/international/orders/${order.id}${submit ? "?rates=1" : ""}`, { replace: true });
-      if (submit) document.getElementById("section-available-courier-services")?.scrollIntoView({ behavior: "smooth" });
+      if (submit) setStep(4);
     },
   });
   const update = (key: string, value: any) => {
@@ -261,16 +274,10 @@ export function InternationalOrderPage() {
     <div className="wow-international wow-order-page">
       <h1>{id ? "International shipment" : "Create international shipment"}</h1>
       <ShippingTabs international />
-      <BookingErrorSummary issues={issues} />
+      <BookingErrorSummary issues={issues.map(issue => ({ ...issue, onFix: () => focusIssue(issue) }))} />
       {kyc.data && kyc.data.status !== "approved" && <Notice>
-        Complete account-level international KYC before booking. You can save drafts now. <Link to="/settings/international/kyc">Complete international KYC</Link>
+        Complete international KYC before booking. You can save drafts now. <Link to="/settings/kyc?type=international">Complete KYC</Link>
       </Notice>}
-      <nav className="seller-subtabs" aria-label="Booking mode">
-        <span className="active" aria-current="page">Single shipment</span>
-        <Link className="seller-button" to="/international/orders/bulk-upload">
-          Bulk Upload
-        </Link>
-      </nav>
       {saved.isLoading || (!id && defaults.isLoading) ? (
         <p role="status">Loading order…</p>
       ) : saved.error || (!id && defaults.error) ? (
@@ -279,17 +286,7 @@ export function InternationalOrderPage() {
         </Notice>
       ) : (
         <>
-          <div className="wow-row">
-            <p className="wow-description">
-              Enter recipient, contents and packages. Your saved exporter details are reused.
-            </p>
-          </div>
-          <div className="wow-order-subnav">
-            <strong>Single shipment</strong>
-            <div>
-              {id && <span className="wow-status">{saved.data?.status}</span>}
-            </div>
-          </div>
+          <div className="wow-order-subnav"><strong>{["", "Order & delivery", "Contents & customs", "Pickup location", "Courier selection"][step]}</strong>{id && <span className="wow-status">{saved.data?.status}</span>}</div>
           {id && (
             <p className="wow-description">
               Reference: {saved.data?.reference}
@@ -297,13 +294,14 @@ export function InternationalOrderPage() {
           )}
           {pickupError && <Notice error>{errorMessage(pickupError)}</Notice>}
           <nav className="wow-booking-progress" aria-label="Booking sections">
-            <a href="#section-delivery-details"><b>1</b>Recipient & pickup</a>
-            <a href="#section-product-details"><b>2</b>Contents & customs</a>
-            <a href="#section-available-courier-services"><b>3</b>Rates & booking</a>
+            {[[1, "Order & delivery"], [2, "Contents & customs"], [3, "Pickup location"], [4, "Courier selection"]].map(([number, label]) => <button key={number} type="button" className={step === number ? "active" : ""} aria-current={step === number ? "step" : undefined} onClick={() => setStep(Number(number))}><b>{number}</b>{label}</button>)}
           </nav>
           <form noValidate onSubmit={(e) => e.preventDefault()} className="wow-form-stack" id="international-booking-form">
             <fieldset disabled={readOnly} className="wow-order-fieldset">
+              <div hidden={step !== 1}>
               <ShipmentClassification form={form} setForm={setForm} />
+              </div>
+              <div hidden={step !== 3}>
               <Section title="Pickup Address">
                 <Field label="Select pickup location">
                   <select
@@ -329,6 +327,8 @@ export function InternationalOrderPage() {
                   Manage pickup addresses
                 </Link>
               </Section>
+              </div>
+              <div hidden={step !== 1}>
               <Section
                 title="Delivery Details"
                 description="Enter the delivery details of your buyer for this order."
@@ -413,6 +413,8 @@ export function InternationalOrderPage() {
                   {input("orderDate", "Order Date", { type: "date" })}
                 </div>
               </Section>
+              </div>
+              <div hidden={step !== 2}>
               {form.shipmentType !== "documents" && (
                 <Section
                   title="Product Details"
@@ -558,10 +560,12 @@ export function InternationalOrderPage() {
                 setForm={setForm}
                 readOnly={readOnly}
               />
+              </div>
             </fieldset>
             {notice && <Notice>{notice}</Notice>}
-            {!readOnly && <CourierOptions form={form} setForm={setForm} id={id} onError={reportError} onChoose={() => setChosen(true)} />}
-            {(chosen || readOnly) && form.carrier === "m5c" && (
+            {step === 4 && !readOnly && <CourierOptions form={form} setForm={setForm} id={id} autoQuote={search.get("rates") === "1"} onError={reportError} onChoose={() => setChosen(true)} />}
+            {step === 4 && chosen && form.carrier === "shipmozo" && !form.shipmozo?.stateId && <Section title="Confirm delivery state"><ShipmozoStateField form={form} setForm={setForm} /></Section>}
+            {step === 4 && (chosen || readOnly) && form.carrier === "m5c" && (
               <M5cBooking
                 form={form}
                 setForm={setForm}
@@ -572,7 +576,7 @@ export function InternationalOrderPage() {
                 autoQuote={chosen && !!saved.data && !!form.pickupAddressId && (form.carrier !== "shipmozo" || !!form.shipmozo?.stateId)}
               />
             )}
-            {(chosen || readOnly) && form.carrier === "skynet" && (
+            {step === 4 && (chosen || readOnly) && form.carrier === "skynet" && (
               <SkynetBooking
                 form={form}
                 setForm={setForm}
@@ -583,7 +587,7 @@ export function InternationalOrderPage() {
                 autoQuote={chosen && !!saved.data && !!form.pickupAddressId && (form.carrier !== "shipmozo" || !!form.shipmozo?.stateId)}
               />
             )}
-            {(chosen || readOnly) && form.carrier === "shipmozo" && (
+            {step === 4 && (chosen || readOnly) && form.carrier === "shipmozo" && (
               <ShipmozoBooking
                 form={form}
                 setForm={setForm}
@@ -595,10 +599,9 @@ export function InternationalOrderPage() {
               />
             )}
             <div className="wow-sticky-actions">
-              <Link className="wow-secondary" to="/international/orders">
-                Back to Orders
-              </Link>
-              {!readOnly && (
+              {step > 1 && <button type="button" className="wow-secondary" onClick={() => setStep(step - 1)}>Back</button>}
+              {step < 4 && <button type="button" className="wow-primary" onClick={() => setStep(step + 1)}>Continue</button>}
+              {step === 4 && !readOnly && !chosen && (
                 <>
                   <button
                     type="button"
@@ -614,7 +617,7 @@ export function InternationalOrderPage() {
                     disabled={save.isPending}
                     onClick={() => save.mutate(true)}
                   >
-                    Save & Continue to Rates
+                    Book with Courier
                   </button>
                 </>
               )}

@@ -33,3 +33,26 @@
 .wow-order-page .seller-subtabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0}.wow-order-page .seller-subtabs>*{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid #c2d5e5;border-radius:8px;background:#fff;color:#174c70;font-weight:600;text-decoration:none}.wow-order-page .seller-subtabs>.active{background:#eaf6ff;border-color:#86b7d8;color:#064d7b}
 
 .wow-orders-table th:last-child,.wow-orders-table td:last-child{position:sticky;right:0;min-width:132px;background:#fff;box-shadow:-7px 0 12px -9px #284b6f88}.wow-orders-table th:last-child{background:#f0f4fa;z-index:2}.wow-orders-table td:last-child{z-index:1}.wow-orders-table td:last-child .wow-secondary{white-space:nowrap}
+/* Guided international booking and unified KYC review. */
+.wow-order-fieldset [hidden]{display:none!important}
+.wow-booking-progress button{flex:1 1 180px;display:flex;align-items:center;min-height:54px;text-align:left;color:#324b68;background:#fff;border:1.5px solid #bdcbdb;border-radius:12px;padding:10px 14px;font-weight:650;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
+.wow-booking-progress button.active{color:#12365b;background:#e9f4fd;border-color:#1476bd;box-shadow:inset 0 0 0 1px #1476bd,0 5px 16px #1e6ba317}
+.wow-booking-progress button:focus-visible,.wow-kyc-switch :is(a,button):focus-visible{outline:3px solid #f89842;outline-offset:2px}
+.wow-sticky-actions{justify-content:flex-end;background:#fff;border:1px solid #c2d2e1;border-radius:13px;padding:13px 16px;box-shadow:0 5px 22px #0d355010}
+.wow-sticky-actions :is(button,a),.wow-form-actions :is(button,a){min-height:42px;border-width:1.5px;font-weight:650}
+.wow-kyc-switch{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0 22px}
+.wow-kyc-switch :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-width:130px;padding:10px 18px;border:1.5px solid #afc2d6;border-radius:10px;background:#fff;color:#244361;font-weight:650;text-decoration:none;cursor:pointer}
+.wow-kyc-switch .active{border-color:#0877bd;background:#e7f4fc;color:#075b91;box-shadow:inset 0 0 0 1px #0877bd}
+.wow-kyc-workspace .wow-kyc-chooser{margin-top:15px}.wow-kyc-review{border:1px solid #c9d8e5;border-radius:14px}
+.wow-kyc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}.wow-kyc-facts>div{padding:12px;border:1px solid #d0dce8;border-radius:9px;background:#f7fbff}.wow-kyc-facts small,.wow-kyc-facts strong{display:block;overflow-wrap:anywhere}.wow-kyc-facts small{color:#54708b;margin-bottom:4px}.wow-kyc-review-actions{margin:20px 0}
+.wow-order-page .wow-section,.wow-kyc-workspace .wow-section{border:1.5px solid #bfd0e0;box-shadow:0 8px 26px #17476d0b;border-radius:14px}
+.wow-order-page .wow-section h2{color:#163b5e}
+.wow-order-page .wow-field :is(input,select,textarea){border-color:#b6c9db}
+.wow-order-page .wow-field :is(input,select,textarea):focus{outline:2px solid #218aca;outline-offset:1px}
+.wow-order-page .wow-primary,.wow-order-page .wow-secondary{border-width:1.5px;border-radius:9px}
+.wow-orders-table{border:1px solid #c5d4e1;border-radius:12px;border-collapse:separate;border-spacing:0;background:#fff}
+.wow-orders-table th{background:#e8f1f9;color:#244565;font-size:12px;letter-spacing:.02em;border-bottom:1px solid #c3d4e2}
+.wow-orders-table td{border-bottom:1px solid #d9e4ee;color:#183d5d}
+.wow-orders-table tr:last-child td{border-bottom:0}
+.wow-orders-table tbody tr:hover{background:#f4faff}
+.wow-orders-table :is(button,a){border-radius:8px}

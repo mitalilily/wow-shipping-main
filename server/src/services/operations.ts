@@ -129,7 +129,9 @@ export async function listOperations(
   const extra =
     resource === "enquiries"
       ? sql``
-      : sql`,coalesce(u.business_name,u.name,u.email,u.seller_code) AS seller_name,u.seller_code`;
+      : resource === "warehouses"
+        ? sql`,coalesce(nullif(u.name,''),nullif(concat_ws(' ',u.first_name,u.last_name),''),u.email,u.seller_code) AS seller_name,u.seller_code`
+        : sql`,coalesce(u.business_name,u.name,u.email,u.seller_code) AS seller_name,u.seller_code`;
   const rechargeExtra = resource === "recharges"
     ? sql`, EXISTS(SELECT 1 FROM wowshipping_recharge_receipts p WHERE p.request_id=r.id) AS has_receipt`
     : sql``;
@@ -137,7 +139,7 @@ export async function listOperations(
     resource === "pickups"
       ? sql`LEFT JOIN pickup_addresses w ON w.id=r.warehouse_id LEFT JOIN couriers c ON c.id=r.courier_id`
       : sql``;
-  const pickupExtra = resource === 'warehouses' ? sql`,wp.company_name` :
+  const pickupExtra = resource === 'warehouses' ? sql`,coalesce(nullif(wp.company_name,''),nullif(u.business_name,''),'—') AS company_name` :
     resource === "pickups"
       ? sql`,w.nickname AS warehouse_name,w.phone AS warehouse_phone,c.name AS courier_name`
       : sql``;

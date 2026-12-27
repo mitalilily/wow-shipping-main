@@ -305,7 +305,7 @@ export default function OperationsPage({ resource }: { resource: Resource }) {
       title: "Seller",
       dataIndex: "seller_name",
       render: (value: string) => value || "—",
-      hidden: ["enquiries", "recipients", "warehouses"].includes(resource),
+      hidden: ["enquiries", "recipients"].includes(resource),
     },
   ];
   if (resource === "recipients")

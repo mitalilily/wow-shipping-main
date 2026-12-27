@@ -1,4 +1,3 @@
-import { ExporterDetails } from "./ExporterDetails";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,7 +41,7 @@ export function InternationalSettingsPage() {
           {sections.map(([id, label]) => (
             <Link
               key={id}
-              to={`/settings/international/${id}`}
+              to={id === "kyc" ? "/settings/kyc?type=international" : `/settings/international/${id}`}
               aria-current={id === section ? "page" : undefined}
             >
               {label}
@@ -68,13 +67,15 @@ export function InternationalSettingsPage() {
     </div>
   );
 }
+export function InternationalKycForm() {
+  return <div className="wow-international"><SettingsForm section="kyc" /></div>;
+}
 function SettingsForm({ section }: { section: string }) {
   const initialized = useRef(false);
   const queryClient = useQueryClient();
   const [form, setForm] = useState<Record<string, any>>({});
   const [revision, setRevision] = useState(0);
   const [message, setMessage] = useState("");
-  const [step, setStep] = useState(1);
   const [confirm, setConfirm] = useState("");
   const profile = useQuery({
     queryKey: ["international-settings", section],
@@ -322,168 +323,43 @@ function SettingsForm({ section }: { section: string }) {
           </Section>
         </>
       )}
-      {section === "kyc" && (
-        <>
-          <nav className="wow-step-tabs" aria-label="KYC steps">
-            <button
-              type="button"
-              aria-current={step === 1 ? "step" : undefined}
-              onClick={() => setStep(1)}
-            >
-              Company details
-            </button>
-            <button
-              type="button"
-              aria-current={step === 2 ? "step" : undefined}
-              onClick={() => setStep(2)}
-            >
-              Submission declaration
-            </button>
-          </nav>
-          {step === 1 ? (
-            <>
-              <Section
-                title="Company details"
-                description="We require company details to process and review international shipping compliance."
-              >
-                <div className="wow-field-grid">
-                  {select("organisationType", "Organisation Type", [
-                    "Individual",
-                    "Company",
-                    "Trust or Foundation",
-                    "Partnership",
-                    "Sole Proprietor",
-                  ])}
-                  {input("companyName", "Company / Legal Name")}
-                </div>
-              </Section>
-              <ExporterDetails form={form} update={update} />
-              <Section title="Company Codes and Documents">
-                <div className="wow-field-grid">
-                  {input("iec", "IEC Code", {
-                    optional: true,
-                    hint: "10-character Import Export Code for applicable commercial exports.",
-                  })}
-                  {input("adCode", "AD Code", {
-                    optional: true,
-                    hint: "14-digit authorised dealer code. Required for CSB5 commercial shipments.",
-                  })}
-                </div>
-                <DocumentUpload
-                  kind="iec"
-                  label="IEC Code Document"
-                  documents={docs.data || []}
-                />
-                <DocumentUpload
-                  kind="adCode"
-                  label="AD Code Document"
-                  documents={docs.data || []}
-                />
-              </Section>
-              <Section title="KYC Documents">
-                <div className="wow-field-grid">
-                  {input("pan", "PAN Card Number", {
-                    optional: form.organisationType === "Individual",
-                  })}
-                  {select("documentType", "Address / Identity Document", [
-                    "PAN Card",
-                    "Aadhaar",
-                    "Passport",
-                    "Voter ID",
-                    "Driving Licence",
-                    "Company Registration",
-                    "GST Certificate",
-                  ])}
-                  {input("documentNumber", "Document Number")}
-                </div>
-                <DocumentUpload
-                  kind="pan"
-                  label="PAN Card"
-                  documents={docs.data || []}
-                />
-                <DocumentUpload
-                  kind="identity"
-                  label="Address / Identity Document"
-                  documents={docs.data || []}
-                />
-                <div className="wow-field-grid">
-                  {input("aadhaar", "Aadhaar Card Number", {
-                    optional: true,
-                    type: "password",
-                    hint: "Optional for this setup. Only supply when required for your selected shipping service. Documents are encrypted and restricted to your account and reviewers.",
-                  })}
-                </div>
-                <DocumentUpload
-                  kind="aadhaarFront"
-                  label="Aadhaar Front (Optional)"
-                  documents={docs.data || []}
-                />
-                <DocumentUpload
-                  kind="aadhaarBack"
-                  label="Aadhaar Back (Optional)"
-                  documents={docs.data || []}
-                />
-                <DocumentUpload
-                  kind="signature"
-                  label="Signature / company stamp (where applicable)"
-                  documents={docs.data || []}
-                />
-              </Section>
-              <Section title="Identity, address and business evidence">
-                {[
-                  ["addressProof", "Legal / exporter address proof"],
-                  [
-                    "businessRegistration",
-                    "Business registration (businesses)",
-                  ],
-                  [
-                    "gstCertificate",
-                    "GST registration (registered businesses)",
-                  ],
-                  ["authorisation", "Signed courier authorisation"],
-                ].map(([kind, label]) => (
-                  <DocumentUpload
-                    key={kind}
-                    kind={kind}
-                    label={label}
-                    documents={docs.data || []}
-                  />
-                ))}
-              </Section>
-              <button
-                className="wow-primary"
-                type="button"
-                onClick={() => setStep(2)}
-              >
-                Next
-              </button>
-            </>
-          ) : (
-            <Section title="Review and submit">
-              <p>
-                Confirm that the information and documents supplied are
-                accurate, belong to you or your organisation, and can be
-                reviewed by WOW Shippings to assess your international shipping
-                setup.
-              </p>
-              <p>
-                Submitting does not book a shipment or accept a carrier
-                contract. Carrier agreements and destination requirements are
-                confirmed separately before shipping.
-              </p>
-              <label className="wow-check">
-                <input
-                  type="checkbox"
-                  checked={!!form.termsAccepted}
-                  onChange={(e) => update("termsAccepted", e.target.checked)}
-                />
-                I confirm the information and documents are accurate and
-                authorise their review for my international shipping account.
-              </label>
-            </Section>
-          )}
-        </>
-      )}
+      {section === "kyc" && <>
+        <Notice>{profile.data?.domesticApproved ? "Your approved domestic KYC documents are reused for international shipping." : "Complete domestic KYC first. You can save these details now and submit when domestic KYC is approved."}</Notice>
+        <Section title="Exporter details" description="Check the details prefilled from your seller profile. Update only what differs on your export documents.">
+          <div className="wow-field-grid">
+            {select("organisationType", "Exporter type", ["Individual", "Company", "Trust or Foundation", "Partnership", "Sole Proprietor"])}
+            {input("companyName", "Legal name")}
+            {input("registeredAddress1", "Registered address")}
+            {input("registeredCity", "City")}
+            {input("registeredState", "State")}
+            {input("registeredPostcode", "PIN code")}
+            {input("contactName", "Contact name")}
+            {input("contactEmail", "Email", { type: "email" })}
+            {input("contactPhone", "Phone", { type: "tel" })}
+          </div>
+        </Section>
+        <Section title="Identity & export registration" description="Your identity document number is needed for courier booking. Export codes apply only when you have them.">
+          <div className="wow-field-grid">
+            {select("documentType", "Identity document", ["PAN Card", "Aadhaar", "Passport", "Voter ID", "Driving Licence"])}
+            {input("documentNumber", "Document number")}
+            {input("iec", "IEC code", { optional: true, hint: "Required for commercial exports or CSB-V filing." })}
+            {input("gstin", "GSTIN", { optional: true })}
+            {input("adCode", "AD code", { optional: true, hint: "Required with IEC for commercial exports or CSB-V filing." })}
+          </div>
+          {form.adCode && <div className="wow-field-grid">
+            {input("adCodePort", "Registered customs port")}
+            <label className="wow-check"><input type="checkbox" checked={!!form.adCodeRegistered} onChange={e => update("adCodeRegistered", e.target.checked)} />AD code is registered for this customs port</label>
+            <DocumentUpload kind="adCode" label="AD code proof" documents={docs.data || []} />
+          </div>}
+          {!form.gstin && <details className="wow-details"><summary>GST exemption, if applicable</summary><div className="wow-field-grid">{select("gstStatus", "GST status", ["registered", "exempt"])}{form.gstStatus === "exempt" && input("gstExemptionReason", "Exemption reason")}</div></details>}
+        </Section>
+        {!profile.data?.domesticApproved && <Section title="Identity evidence" description="Needed only when approved domestic KYC evidence is not available.">
+          <DocumentUpload kind="identity" label="Identity document" documents={docs.data || []} />
+          <DocumentUpload kind="addressProof" label="Address proof" documents={docs.data || []} />
+          {form.organisationType !== "Individual" && <DocumentUpload kind="businessRegistration" label="Business registration" documents={docs.data || []} />}
+        </Section>}
+        <label className="wow-check"><input type="checkbox" checked={!!form.termsAccepted} onChange={e => update("termsAccepted", e.target.checked)} />I confirm these exporter details are accurate and authorise their review.</label>
+      </>}
       {section === "documents" && (
         <>
           <Section
@@ -560,7 +436,7 @@ function SettingsForm({ section }: { section: string }) {
           <button
             type="button"
             className="wow-primary"
-            disabled={save.isPending || (section === "kyc" && step !== 2)}
+            disabled={save.isPending || (section === "kyc" && !profile.data?.domesticApproved)}
             onClick={() => save.mutate(["kyc", "bank"].includes(section))}
           >
             {save.isPending

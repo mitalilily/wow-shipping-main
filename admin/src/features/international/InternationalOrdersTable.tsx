@@ -223,7 +223,7 @@ export function InternationalOrdersTable() {
         </Link>
         <Dropdown trigger={["click"]} menu={{ items: [
           { key: "track", label: "Track shipment", disabled: !order.awb, onClick: () => showTracking(order.awb) },
-          { key: "kyc", label: <Link to={`/international?sellerId=${order.user_id}`}>Seller KYC & documents</Link> },
+          { key: "kyc", label: <Link to={`/settings/kyc?type=international&sellerId=${order.user_id}`}>Seller KYC & documents</Link> },
         ] }}>
           <Button aria-label={`More actions for ${order.data?.orderId || order.reference}`} icon={<MoreHorizontal size={16} />} />
         </Dropdown>

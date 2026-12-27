@@ -56,7 +56,6 @@ test("gift preserves origin, unit, box, invoice date and total package weight", 
   assert.equal(d.products[0].box, 2);
   assert.equal(d.packages.length, 2);
   assert.deepEqual(requiredOrderDocuments(d), [
-    "authorisation",
     "invoice",
     "packingList",
     "giftDeclaration",
@@ -143,11 +142,12 @@ const personal = (): any => ({
   documentNumber: "QA123456",
   termsAccepted: true,
 });
-test("individual KYC needs identity/address/authorisation, not mandatory IEC or PAN", () => {
-  const docs = ["identity", "addressProof", "authorisation"].map((kind) => ({
+test("individual KYC uses domestic identity evidence without requiring an international duplicate", () => {
+  const docs = ["identity", "addressProof"].map((kind) => ({
     kind,
   }));
   assert.doesNotThrow(() => validateKycSubmission(personal(), docs));
+  assert.doesNotThrow(() => validateKycSubmission(personal(), [], true));
   assert.throws(
     () =>
       validateKycSubmission(
@@ -157,7 +157,7 @@ test("individual KYC needs identity/address/authorisation, not mandatory IEC or 
     /addressProof/,
   );
 });
-test("business KYC requires conditional registration documents", () => {
+test("business KYC reuses approved domestic registration but still needs basic exporter identity", () => {
   const d = {
     ...personal(),
     organisationType: "Company",
@@ -177,14 +177,8 @@ test("business KYC requires conditional registration documents", () => {
     "iec",
   ].map((kind) => ({ kind }));
   assert.doesNotThrow(() => validateKycSubmission(d, docs));
-  assert.throws(
-    () =>
-      validateKycSubmission(
-        d,
-        docs.filter((x) => x.kind !== "gstCertificate"),
-      ),
-    /gstCertificate/,
-  );
+  assert.doesNotThrow(() => validateKycSubmission(d, [], true));
+  assert.throws(() => validateKycSubmission(d, []), /addressProof/);
 });
 test("clearance fingerprint invalidates after order or KYC changes", () => {
   const a = clearanceFingerprint(

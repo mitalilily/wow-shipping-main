@@ -13,7 +13,7 @@ export function BookingErrorSummary({ issues }: { issues: BookingErrorItem[] }) 
     const labels = [...document.querySelectorAll<HTMLElement>("[data-field-label]")].filter(e => e.dataset.fieldLabel === issue.label);
     const target = labels[issue.index || 0] || document.getElementById(`section-${issue.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
     if (!target) {
-      if (issue.label === "International KYC") document.querySelector<HTMLAnchorElement>('a[href="/settings/international/kyc"]')?.focus();
+      if (issue.label === "International KYC") document.querySelector<HTMLAnchorElement>('a[href="/settings/kyc?type=international"]')?.focus();
       return;
     }
     let parent = target.parentElement;

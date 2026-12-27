@@ -9,6 +9,7 @@ import {
   validateKycSubmission,
 } from "./internationalCompliance.js";
 import { AppError } from "../utils/AppError.js";
+import { internationalKycContext } from "./internationalKycContext.js";
 export const clearanceFingerprint = (order: any, profile: any, pickup?: any) =>
   createHash("sha256")
     .update(
@@ -27,13 +28,15 @@ export async function internationalReadiness(user: string, data: any) {
       409,
       "International exporter KYC must be approved first",
     );
-  const kyc = JSON.parse(
+  const storedKyc = JSON.parse(
     openInternational(profile.encrypted_data, `${user}:kyc`),
   );
   const docs = await rows(
     sql`SELECT id,kind,name FROM wowshipping_international_documents WHERE user_id=${user}::uuid`,
   );
-  validateKycSubmission(kyc, docs);
+  const domestic = await internationalKycContext(user);
+  const kyc = { ...domestic.defaults, ...storedKyc };
+  validateKycSubmission(kyc, [...docs, ...domestic.evidence], domestic.approved);
   const pickup = await db.query.pickupAddresses.findFirst({
     where: eq(pickupAddresses.id, data.pickupAddressId),
   });

@@ -173,6 +173,7 @@ function App() {
           path="/settings/international/:section"
           element={<InternationalSettingsPage />}
         />
+        <Route path="/settings/international/kyc" element={<Navigate to="/settings/kyc?type=international" replace />} />
         <Route
           path="/settings/international"
           element={<Navigate to="/settings/international/kyc" replace />}
