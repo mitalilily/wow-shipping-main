@@ -16,6 +16,17 @@ test("calculator validates countries, postcodes, package dimensions and declared
   assert.throws(() => calculatorInput({ ...input(), packages: [{ weight: -1, length: 20, breadth: 10, height: 10 }] }), /weight/);
   assert.throws(() => calculatorInput({ ...input(), orderValue: "" }), /declared value/);
 });
+
+test("calculator preserves every box for multi-package courier quotes", () => {
+  const first = input().packages[0];
+  const second = { weight: "2.5", length: "30", breadth: "20", height: "15" };
+  const result = calculatorInput({ ...input(), packages: [first, second] });
+  assert.deepEqual(result.packages, [
+    { weight: 1, length: 20, breadth: 10, height: 10 },
+    { weight: 2.5, length: 30, breadth: 20, height: 15 },
+  ]);
+  assert.throws(() => calculatorInput({ ...input(), packages: Array(51).fill(first) }), /1–50 packages/);
+});
 test("production cannot enable simulated bookings even with a stale environment flag", () => {
   const env = { node: process.env.NODE_ENV, demo: process.env.DEMO_MODE_ENABLED };
   try {

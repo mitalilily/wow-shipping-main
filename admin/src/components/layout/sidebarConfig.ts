@@ -13,6 +13,7 @@ import {
   Settings,
   Scale,
   MapPin,
+  Calculator,
   type LucideIcon,
 } from "lucide-react";
 type Visibility = {
@@ -96,6 +97,7 @@ export const sidebarConfig: SidebarEntry[] = [
       item("Wallet", "/wallet", Wallet, "wallet.view"),
     ],
   },
+  { ...item("Rate Calculator", "/rate-calculator", Calculator), section: "TOOLS" },
   {
     ...item("Recipient/Customer", "/recipients", Users),
     section: "MANAGEMENT",

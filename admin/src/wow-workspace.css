@@ -162,6 +162,12 @@
 .wow-three-columns {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.wow-calculator-boxes { margin-top: 24px; }
+.wow-calculator-boxes-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.wow-calculator-boxes-heading h3 { margin: 0; }
+.wow-calculator-box { min-width: 0; margin: 12px 0; padding: 16px; border: 1px solid #b8cee2; border-radius: 12px; }
+.wow-calculator-box legend { padding: 0 6px; color: #173b5e; font-weight: 700; }
+.wow-calculator-box > button { margin-top: 12px; }
 .wow-field {
   display: flex;
   flex-direction: column;
