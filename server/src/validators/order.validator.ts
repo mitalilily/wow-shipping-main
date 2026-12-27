@@ -117,6 +117,12 @@ function orderFieldValidation(prefix: string): ValidationChain[] {
     ifB2B(body(f("chargesBreakdown"))).optional().isObject(),
     ifB2B(body(f("chargesBreakdown.baseFreight"))).optional().isFloat({ min: 0 }),
     ifB2B(body(f("chargesBreakdown.total"))).optional().isFloat({ min: 0 }),
+    body(f("packages")).optional().custom((boxes) =>
+      Array.isArray(boxes) && boxes.length > 0 && boxes.length <= 100 &&
+      boxes.reduce((count, box) => count + Number(box.quantity ?? 1), 0) <= 100 &&
+      boxes.every((box) => Number.isInteger(Number(box.quantity ?? 1)) && Number(box.quantity ?? 1) >= 1 &&
+        Number(box.weight) > 0 && Number(box.length) > 0 && Number(box.breadth) > 0 && Number(box.height) > 0),
+    ).withMessage("Complete valid details for up to 100 boxes"),
   ];
 }
 

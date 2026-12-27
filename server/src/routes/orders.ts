@@ -1,8 +1,12 @@
 import { Router, type Request, type Response } from "express";
+import multer from "multer";
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "../config/db.js";
+import { users } from "../db/schema.js";
 import { listVisibleTrackingEvents } from "../services/trackingEvents.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireAnyAuth } from "../middleware/auth.js";
+import { uploadDocument, downloadDocument } from "../services/storage.js";
 import { requireKyc } from "../middleware/requireKyc.js";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
@@ -40,6 +44,41 @@ import { serializeOrder } from "../utils/orderSerializer.js";
 import { acknowledgeLabelDownload } from "../services/labelDownloads.js";
 
 const router = Router();
+
+const invoiceUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => callback(null, ["application/pdf", "image/png", "image/jpeg"].includes(file.mimetype)),
+});
+
+router.post("/invoice-upload", requireAnyAuth, invoiceUpload.single("document"), asyncHandler(async (req, res) => {
+  if (!req.file) { res.status(400).json({ error: "Upload a PDF, PNG or JPEG invoice (up to 5 MB)" }); return; }
+  const bytes = req.file.buffer;
+  const validFile = req.file.mimetype === "application/pdf" ? bytes.subarray(0, 5).toString() === "%PDF-"
+    : req.file.mimetype === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!validFile) { res.status(400).json({ error: "The file content does not match PDF, PNG or JPEG" }); return; }
+  const sellerId = req.userRole === "user" ? req.userId! : String(req.body.sellerId ?? "");
+  if (!/^[a-f0-9-]{36}$/i.test(sellerId)) { res.status(400).json({ error: "Select a valid seller" }); return; }
+  if (req.userRole !== "user") {
+    const seller = await db.query.users.findFirst({ where: eq(users.id, sellerId), columns: { role: true, isActive: true } });
+    if (!seller || seller.role !== "user" || !seller.isActive) { res.status(400).json({ error: "Select an active seller" }); return; }
+  }
+  const extension = req.file.mimetype === "application/pdf" ? "pdf" : req.file.mimetype === "image/png" ? "png" : "jpg";
+  const fileUrl = `order-invoices/${sellerId}/${randomUUID()}.${extension}`;
+  await uploadDocument(fileUrl, req.file.buffer, req.file.mimetype);
+  res.status(201).json({ fileUrl });
+}));
+
+router.get("/invoice-file/:sellerId/:fileId", requireAnyAuth, asyncHandler(async (req, res) => {
+  const { sellerId, fileId } = req.params;
+  if (!/^[a-f0-9-]{36}$/i.test(sellerId) || !/^[a-f0-9-]{36}\.(pdf|png|jpg)$/i.test(fileId)) {
+    res.status(400).json({ error: "Invalid invoice file" }); return;
+  }
+  if (req.userRole === "user" && req.userId !== sellerId) { res.status(403).json({ error: "Invoice file is not available" }); return; }
+  const { buffer, contentType } = await downloadDocument(`order-invoices/${sellerId}/${fileId}`);
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Content-Disposition", `attachment; filename="invoice.${fileId.split(".").pop()}"`);
+  res.send(buffer);
+}));
 
 router.post("/", requireAuth, requireKyc(), createOrderValidation, validate, asyncHandler(handleCreateOrder));
 router.get("/", requireAuth, asyncHandler(handleGetOrders));

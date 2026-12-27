@@ -391,7 +391,8 @@ export async function rateDrafts(
     }
 
     const dims = dimsOf(row);
-    const b2bTop = isB2B(row) ? b2bTopDimensions(row) : null;
+    const savedPackages = b2bPackagesOf(row);
+    const b2bTop = savedPackages.length > 1 || isB2B(row) ? b2bTopDimensions(row) : null;
     const params = {
       origin: pickup.pincode,
       destination: String(addressOf(row).pincode ?? "").trim(),
@@ -403,13 +404,14 @@ export async function rateDrafts(
       orderAmount: num(row.declaredValue),
       codAmount: num(row.codAmount),
       orderType: isB2B(row) ? "B2B" as const : "B2C" as const,
+      packages: !isB2B(row) && savedPackages.length > 1 ? savedPackages : undefined,
       plan,
     };
     priceable.push({
       orderId: id,
       key: JSON.stringify({
         ...params,
-        packages: isB2B(row) ? b2bPackagesOf(row) : undefined,
+        packages: savedPackages,
       }),
       pickupSource: source,
       params,
@@ -558,10 +560,10 @@ function toCreateInput(
     state: String(addr.state ?? ""),
     pincode: String(addr.pincode ?? ""),
 
-    weight: isB2B(row) ? b2bTop.weight : num(row.weight),
-    length: isB2B(row) ? b2bTop.length : num(dims.length),
-    breadth: isB2B(row) ? b2bTop.breadth : num(dims.breadth),
-    height: isB2B(row) ? b2bTop.height : num(dims.height),
+    weight: b2bPackagesOf(row).length > 1 || isB2B(row) ? b2bTop.weight : num(row.weight),
+    length: b2bPackagesOf(row).length > 1 || isB2B(row) ? b2bTop.length : num(dims.length),
+    breadth: b2bPackagesOf(row).length > 1 || isB2B(row) ? b2bTop.breadth : num(dims.breadth),
+    height: b2bPackagesOf(row).length > 1 || isB2B(row) ? b2bTop.height : num(dims.height),
     // Recomputed server-side inside createOrder — the quoted figure is only a hint.
     chargeableWeight: item.chargeableWeight ?? num(row.weight),
 
@@ -577,11 +579,11 @@ function toCreateInput(
 
     rate: item.rate,
 
+    ...(Array.isArray(meta.packages) && meta.packages.length > 0 ? { packages: meta.packages as CreateOrderInput["packages"] } : {}),
+    ...(Array.isArray(meta.invoices) && meta.invoices.length > 0 ? { invoices: meta.invoices as CreateOrderInput["invoices"] } : {}),
     ...(isB2B(row) && {
       companyName: typeof meta.companyName === "string" ? meta.companyName : undefined,
       companyGst: typeof meta.companyGst === "string" ? meta.companyGst : undefined,
-      packages: Array.isArray(meta.packages) ? meta.packages as CreateOrderInput["packages"] : undefined,
-      invoices: Array.isArray(meta.invoices) ? meta.invoices as CreateOrderInput["invoices"] : undefined,
       chargesBreakdown: {
         baseFreight: item.rate.freightCharge,
         overheads: [],

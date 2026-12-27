@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useFormContext, useFieldArray, Controller } from "react-hook-form";
 import {
   FileText,
@@ -22,6 +22,7 @@ import {
   formatCurrency,
 } from "@/utils/orderHelpers";
 import type { OrderFormValues } from "@/schemas/orderSchema";
+import { api } from "@/lib/api";
 
 function InvoiceRow({
   index,
@@ -33,6 +34,8 @@ function InvoiceRow({
   canRemove: boolean;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const {
     register,
     watch,
@@ -45,23 +48,52 @@ function InvoiceRow({
   const invoiceValue = Number(watch(`invoices.${index}.invoiceValue`)) || 0;
   const ebnNumber = watch(`invoices.${index}.ebnNumber`) || "";
   const invoiceFile = watch(`invoices.${index}.invoiceFile`);
+  const fileUrl = watch(`invoices.${index}.fileUrl`);
 
   const handleRefreshNumber = () => {
     setValue(`invoices.${index}.invoiceNumber`, generateInvoiceNumber());
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
-    setValue(`invoices.${index}.invoiceFile`, file);
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setUploadError("Maximum file size is 5 MB"); return; }
+    setUploading(true);
+    setUploadError("");
+    try {
+      const body = new FormData();
+      body.append("document", file);
+      const response = await api.post<{ fileUrl: string }>("/orders/invoice-upload", body, { headers: { "Content-Type": "multipart/form-data" } });
+      setValue(`invoices.${index}.fileUrl`, response.data.fileUrl, { shouldDirty: true });
+      setValue(`invoices.${index}.invoiceFile`, file, { shouldDirty: true });
+    } catch (error: any) {
+      setUploadError(error?.response?.data?.error || error?.message || "Could not upload invoice");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } finally { setUploading(false); }
   };
 
   const handleRemoveFile = () => {
     setValue(`invoices.${index}.invoiceFile`, null);
+    setValue(`invoices.${index}.fileUrl`, "", { shouldDirty: true });
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleDownloadFile = async () => {
+    const match = /^order-invoices\/([a-f0-9-]{36})\/([a-f0-9-]{36}\.(?:pdf|png|jpg))$/i.exec(fileUrl || "");
+    if (!match) return;
+    try {
+      const response = await api.get(`/orders/invoice-file/${match[1]}/${match[2]}`, { responseType: "blob" });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `invoice.${match[2].split(".").pop()}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setUploadError("Could not download invoice"); }
+  };
+
   const fileName =
-    invoiceFile instanceof File ? invoiceFile.name : null;
+    invoiceFile instanceof File ? invoiceFile.name : fileUrl ? "Invoice uploaded" : null;
 
   // Show EBN hint when value > 50k
   const showEbnHint = invoiceValue > 50000;
@@ -154,9 +186,8 @@ function InvoiceRow({
         <div className="flex items-start gap-1.5 mt-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200/60">
           <Info className="w-3.5 h-3.5 text-amber-600 mt-0.5 shrink-0" />
           <p className="text-[11px] text-amber-700 leading-relaxed">
-            EBN Number is required when invoice value exceeds{" "}
-            <strong>₹50,000</strong> or total chargeable weight exceeds{" "}
-            <strong>100 kg</strong>.
+            Some courier services require an e-way bill number when the order value exceeds{" "}
+            <strong>₹50,000</strong>.
           </p>
         </div>
       )}
@@ -210,12 +241,15 @@ function InvoiceRow({
           onChange={handleFileChange}
           className="hidden"
         />
+        {uploading && <p role="status" className="mb-2 text-xs text-blue-700">Uploading invoice…</p>}
+        {uploadError && <p role="alert" className="mb-2 text-xs text-red-700">{uploadError}</p>}
         {fileName ? (
           <div className="flex items-center gap-2 p-2.5 rounded-xl border border-border-light bg-background">
             <FileText className="w-4 h-4 text-primary shrink-0" />
             <span className="text-xs font-medium text-foreground truncate flex-1">
               {fileName}
             </span>
+            {fileUrl && <button type="button" onClick={handleDownloadFile} className="rounded-lg border border-primary px-2 py-1 text-xs font-semibold text-primary">Download</button>}
             <button
               type="button"
               onClick={handleRemoveFile}
@@ -228,6 +262,7 @@ function InvoiceRow({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
             className="flex items-center gap-2 w-full p-2.5 rounded-xl border-2 border-dashed border-border-light text-xs font-medium text-muted hover:border-primary/30 hover:text-primary hover:bg-primary/[0.02] transition-colors"
           >
             <Upload className="w-3.5 h-3.5" />
@@ -243,29 +278,29 @@ export function InvoiceDetailsSection() {
   const { control, watch } = useFormContext<OrderFormValues>();
   const orderType = watch("orderType");
   const isB2B = orderType === "B2B";
+  const productValue = (watch("products") ?? []).reduce((sum, product) => sum + Number(product.unitPrice || 0) * Number(product.quantity || 0), 0);
 
   const { fields, append, remove } = useFieldArray({
     control,
     name: "invoices",
   });
 
-  if (!isB2B) return null;
+  if (!isB2B && productValue <= 50000) return null;
 
   return (
     <FormSectionCard
       icon={<FileText className="w-4.5 h-4.5 text-violet-600" />}
       iconColor="bg-violet-50"
       title="Invoice Details"
-      subtitle="B2B invoice and e-way bill information"
+      subtitle="Invoice and e-way bill information"
       index={4}
     >
       {/* General EBN guidance — visible by default so users know the rule */}
       <div className="flex items-start gap-2 mb-3 p-3 rounded-xl bg-violet-50/60 border border-violet-200/60">
         <Info className="w-4 h-4 text-violet-600 mt-0.5 shrink-0" />
         <p className="text-xs text-violet-800 leading-relaxed">
-          <strong>EBN (E-Way Bill Number)</strong> is required when invoice value
-          exceeds <strong>₹50,000</strong> or total chargeable weight exceeds{" "}
-          <strong>100&nbsp;kg</strong>. If provided, an <strong>EBN Expiry</strong>{" "}
+          <strong>E-way bill number</strong> may be required by the selected courier when the order value
+          exceeds <strong>₹50,000</strong>. If provided, an <strong>EBN Expiry</strong>{" "}
           date must also be entered.
         </p>
       </div>
@@ -291,6 +326,7 @@ export function InvoiceDetailsSection() {
             ebnNumber: "",
             ebnExpiry: "",
             invoiceFile: null,
+            fileUrl: "",
           })
         }
         className="flex items-center gap-2 mt-4 px-4 py-2.5 rounded-xl border-2 border-dashed border-violet-300/50 text-sm font-semibold text-violet-600 hover:bg-violet-50/50 hover:border-violet-400/50 transition-colors w-full justify-center"

@@ -36,6 +36,7 @@ export const invoiceSchema = z.object({
   ebnNumber: z.string().optional(),
   ebnExpiry: z.string().optional(),
   invoiceFile: z.any().optional(),
+  fileUrl: z.string().optional(),
 });
 
 export const orderFormSchema = z
@@ -115,6 +116,13 @@ export const orderFormSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.orderType === "B2C") {
+      const boxDetailsEntered = data.packages?.some((box) =>
+        Number(box.weight) > 0 || Number(box.length) > 0 || Number(box.breadth) > 0 || Number(box.height) > 0,
+      );
+      if (boxDetailsEntered && data.packages?.some((box) =>
+        !box.weight || box.weight <= 0 || !box.length || box.length <= 0 ||
+        !box.breadth || box.breadth <= 0 || !box.height || box.height <= 0,
+      )) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Complete every box or clear the optional box list", path: ["packages"] });
       if (!data.weight || data.weight <= 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

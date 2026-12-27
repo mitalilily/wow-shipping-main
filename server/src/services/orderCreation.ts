@@ -265,6 +265,10 @@ async function refreshShopifyDraft(draftId: string, userId: string) {
 export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
   requireLiveCourierBooking();
   validateBookingInput(input);
+  if (input.invoices?.some((invoice) => invoice.fileUrl &&
+    (!invoice.fileUrl.startsWith(`order-invoices/${input.userId}/`) || !/\/[0-9a-f-]{36}\.(pdf|png|jpg)$/i.test(invoice.fileUrl)))) {
+    throw new OrderCreationError(400, "Invoice file does not belong to this seller");
+  }
   const start = Date.now();
   logger.info(`${TAG} Starting order creation — ${input.orderId} (courier: ${input.courierId})`);
 
@@ -374,7 +378,7 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
   // latency and unnecessary external API calls (including to unrelated providers).
 
   const chargeableWeight =
-    input.orderType === "B2B" && input.packages && input.packages.length > 0
+    input.packages && input.packages.length > 0
       ? calculateB2bChargeableWeight(input.packages)
       : calculateChargeableWeight(input.weight, input.length, input.breadth, input.height);
   logger.info(`${TAG} Chargeable weight: ${chargeableWeight}g (actual: ${input.weight}g, client sent: ${input.chargeableWeight}g)`);
@@ -485,18 +489,18 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
     preferredPickupDate: input.preferredPickupDate,
     preferredPickupTime: input.preferredPickupTime,
 
-    // B2B-specific fields
+    ...(input.packages?.length ? { packages: input.packages } : {}),
+    ...(input.invoices?.length ? { invoices: input.invoices?.map((inv) => ({
+      invoiceNumber: inv.invoiceNumber,
+      invoiceDate: inv.invoiceDate,
+      invoiceValue: inv.invoiceValue,
+      ebn: inv.ebn,
+      ebnExpiry: inv.ebnExpiry,
+    })) } : {}),
+    // Business freight identity
     ...(input.orderType === "B2B" && {
-      packages: input.packages,
       companyName: input.companyName,
       companyGst: input.companyGst,
-      invoices: input.invoices?.map((inv) => ({
-        invoiceNumber: inv.invoiceNumber,
-        invoiceDate: inv.invoiceDate,
-        invoiceValue: inv.invoiceValue,
-        ebn: inv.ebn,
-        ebnExpiry: inv.ebnExpiry,
-      })),
     }),
   };
 
@@ -781,11 +785,11 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
         preferredPickupTime: input.preferredPickupTime,
         rtoAddress: rtoAddr,
         // B2B-specific fields parked in metadata
+        ...(input.packages?.length ? { packages: input.packages } : {}),
+        ...(input.invoices?.length ? { invoices: input.invoices } : {}),
         ...(input.orderType === "B2B" && {
           companyName: input.companyName,
           companyGst: input.companyGst,
-          packages: input.packages,
-          invoices: input.invoices,
           chargesBreakdown: input.chargesBreakdown,
         }),
       },

@@ -66,10 +66,13 @@ export function shipmozoDomesticPayload(
   )
     throw new AppError(400, "Enter a ten-digit recipient phone number");
   if (!p.products.length) throw new AppError(400, "Add shipment products");
+  const packageCount = p.packages?.reduce((count, box) => count + Number(box.quantity ?? 1), 0) ?? 0;
+  if (packageCount > 100 || !Number.isInteger(packageCount)) throw new AppError(400, "At most 100 valid boxes are allowed");
+  const expandedPackages = p.packages?.flatMap((box) => Array.from({ length: Math.max(1, Math.floor(box.quantity ?? 1)) }, () => box));
   const type =
     p.orderType === "B2B"
       ? "B2B"
-      : p.packages?.length && p.packages.length > 1
+      : expandedPackages?.length && expandedPackages.length > 1
         ? "MPS"
         : "SPS";
   if (
@@ -81,8 +84,8 @@ export function shipmozoDomesticPayload(
       400,
       "Shipment weight exceeds the courier package limit",
     );
-  for (const box of p.packages?.length
-    ? p.packages
+  for (const box of expandedPackages?.length
+    ? expandedPackages
     : [{ length: p.length, breadth: p.breadth, height: p.height }])
     if (
       [box.length, box.breadth, box.height].some(
@@ -126,9 +129,9 @@ export function shipmozoDomesticPayload(
     height: p.height,
     warehouse_id: warehouse,
     type_of_package: type,
-    ...(p.packages?.length
+    ...(expandedPackages?.length
       ? {
-          dimensions: p.packages.map((b) => ({
+          dimensions: expandedPackages.map((b) => ({
             no_of_box: 1,
             weight: b.weight * 1000,
             length: b.length,

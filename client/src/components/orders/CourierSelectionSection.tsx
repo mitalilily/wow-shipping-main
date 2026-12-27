@@ -20,11 +20,11 @@ import { usePickupAddresses } from "@/pages/settings/pickup-addresses/queries";
 import { type AvailableCourier } from "@/queries/useDelhiveryRate";
 import { ratesApi } from "@/lib/ratesApi";
 import { animationConfig } from "@/config/animations";
-import { calcSubtotal } from "@/utils/orderHelpers";
 import { calculateOrderAmounts } from "@/utils/orderAmounts";
 import {
   expandPackagesByQuantity,
   totalBillableWeightKg,
+  totalDeadWeightKg,
   totalBoxCount,
 } from "@/utils/b2bBoxes";
 import { formatCurrency, formatKeyword } from "@/lib/utils";
@@ -198,6 +198,9 @@ function CourierRow({
           <span className="text-[13px] font-semibold text-foreground truncate">
             {courier.name}
           </span>
+          {courier._orderType === "B2B" && (
+            <span className="shrink-0 rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800">Business freight</span>
+          )}
           {/* Mode inline on mobile, separate on desktop */}
           <span
             className={`sm:hidden inline-flex items-center gap-0.5 px-1.5 py-px text-[9px] font-bold uppercase rounded tracking-wider ${
@@ -300,9 +303,10 @@ interface CourierSelectionSectionProps {
   onCouriersLoaded?: (couriers: AvailableCourier[]) => void;
   /** Lets the page disable "Ship Order" while rates are still being fetched. */
   onRatesLoadingChange?: (loading: boolean) => void;
+  onBusinessSelected?: () => void;
 }
 
-export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange }: CourierSelectionSectionProps) {
+export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange, onBusinessSelected }: CourierSelectionSectionProps) {
   const { watch, setValue, getValues } = useFormContext<OrderFormValues>();
   const { data: addresses = [] } = usePickupAddresses();
 
@@ -318,10 +322,10 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
   const breadth = Number(watch("breadth")) || 0;
   const height = Number(watch("height")) || 0;
   const paymentType = watch("paymentType");
-  const orderType = watch("orderType");
   const products = watch("products") || [];
   const selectedCourierId = watch("selectedCourierId");
   const packagesWatch = watch("packages") || [];
+  const packageSignature = JSON.stringify(packagesWatch);
 
   // Derive pickup pincode from selected address
   const pickupAddress = addresses.find((a) => a.id === pickupAddressId);
@@ -330,13 +334,13 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
   // Match the submitted order value and partial COD amount when requesting a quote.
   const formValues = watch();
   const { totalOrderValue, codAmount } = calculateOrderAmounts(formValues, products);
-  const orderAmount = orderType === "B2B" ? calcSubtotal(products) : totalOrderValue;
+  const orderAmount = totalOrderValue;
 
   // For B2B, weight is the sum of max(dead, volumetric) × qty across all box types
   // — same formula the backend uses, so canFetch / hasWeight stay in sync with the rate.
   const b2bBillableKg = totalBillableWeightKg(packagesWatch);
   const b2bBoxCount = totalBoxCount(packagesWatch);
-  const hasWeight = orderType === "B2B" ? b2bBillableKg > 0 : weightG > 0;
+  const hasWeight = weightG > 0 || b2bBillableKg > 0;
 
   // Check if we have enough data to fetch
   const canFetch =
@@ -351,28 +355,34 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
     setError(null);
     try {
       let data: AvailableCourier[];
-
-      if (orderType === "B2B") {
-        // B2B uses per-kg zone-to-zone pricing with multi-box support.
-        // `expandPackagesByQuantity` flattens 3 identical boxes into 3 entries
-        // since the rate API bills per-package (no `quantity` field server-side).
-        const formPackages = (watch("packages") ?? []) as Array<{
-          quantity?: number; weight: number; length: number; breadth: number; height: number;
-        }>;
-        const pkgs = formPackages.length > 0
-          ? expandPackagesByQuantity(formPackages)
-          : [{ weight: weightG / 1000, length, breadth, height }];
-
-        const b2bData = await ratesApi.getB2bAvailableCouriers({
-          origin: pickupPincode,
-          destination: deliveryPincode,
-          packages: pkgs,
-          paymentType: paymentType as "prepaid" | "cod",
-          orderAmount: orderAmount,
-        });
-
-        // Map B2B response to AvailableCourier shape for unified rendering
-        data = b2bData.map((c) => ({
+      const completeBoxes = packagesWatch.length > 0 && packagesWatch.every((box) =>
+        Number(box.weight) > 0 && Number(box.length) > 0 && Number(box.breadth) > 0 && Number(box.height) > 0,
+      );
+      const formPackages = completeBoxes
+        ? expandPackagesByQuantity(packagesWatch)
+        : [{ weight: weightG / 1000, length, breadth, height }];
+      const [parcelResult, freightResult] = await Promise.allSettled([
+        ratesApi.getAvailableCouriers({
+          origin: pickupPincode, destination: deliveryPincode,
+          weight: completeBoxes ? Math.ceil(totalDeadWeightKg(packagesWatch) * 1000) : weightG,
+          length: length || undefined, breadth: breadth || undefined, height: height || undefined,
+          packages: completeBoxes && formPackages.length > 1 ? formPackages : undefined,
+          paymentType: paymentType as "prepaid" | "cod", orderAmount,
+          codAmount: paymentType === "cod" ? codAmount : undefined, orderType: "B2C",
+        }),
+        ratesApi.getB2bAvailableCouriers({
+          origin: pickupPincode, destination: deliveryPincode, packages: formPackages,
+          paymentType: paymentType as "prepaid" | "cod", orderAmount,
+        }),
+      ]);
+      if (parcelResult.status === "rejected" && freightResult.status === "rejected") {
+        throw parcelResult.reason;
+      }
+      const parcel = parcelResult.status === "fulfilled" ? parcelResult.value : [];
+      const freight = freightResult.status === "fulfilled" ? freightResult.value : [];
+      data = [
+        ...parcel.map((c) => ({ ...c, _orderType: "B2C" as const, _selectionKey: `B2C:${c.courierId}` })),
+        ...freight.map((c) => ({
           courierId: c.courierId,
           name: c.name,
           serviceProvider: c.serviceProvider,
@@ -381,49 +391,27 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
           logo: c.logo,
           mode: "surface" as const,
           zone: { code: `${c.zone.originCode}→${c.zone.destinationCode}`, name: `${c.zone.originName} → ${c.zone.destinationName}` },
-          chargeableWeight: c.billableWeight * 1000, // convert kg to grams for display consistency
+          chargeableWeight: c.billableWeight * 1000,
           minWeight: 1000,
           rate: {
-            forward: c.rate.baseFreight,
-            rto: c.rate.rtoRate,
+            forward: c.rate.baseFreight, rto: c.rate.rtoRate,
             codCharges: c.rate.overheads.find((o) => o.code === "COD")?.amount ?? 0,
             otherCharges: c.rate.overheads.filter((o) => o.code !== "COD").reduce((s, o) => s + o.amount, 0),
-            freightCharge: c.rate.baseFreight,
-            totalCharge: c.rate.total,
+            freightCharge: c.rate.baseFreight, totalCharge: c.rate.total,
           },
-          tag: c.tag,
-          // Stash B2B-specific data for submission
-          _b2bRate: c.rate,
-        })) as AvailableCourier[];
-      } else {
-        data = await ratesApi.getAvailableCouriers({
-          origin: pickupPincode,
-          destination: deliveryPincode,
-          weight: weightG,
-          length: length || undefined,
-          breadth: breadth || undefined,
-          height: height || undefined,
-          paymentType: paymentType as "prepaid" | "cod",
-          orderAmount,
-          codAmount: paymentType === "cod" ? codAmount : undefined,
-          orderType: "B2C",
-        });
-      }
+          tag: c.tag, _b2bRate: c.rate,
+          _orderType: "B2B" as const, _selectionKey: `B2B:${c.courierId}`,
+        })),
+      ];
+      data.sort((a, b) => a.rate.totalCharge - b.rate.totalCharge);
       setCouriers(data);
       onCouriersLoaded?.(data);
 
-      // Keep the form's courier selection in sync with the freshly priced list:
-      // a stale id (courier no longer quoted) would make "Ship Order" silently
-      // do nothing. When nothing valid is selected, preselect the cheapest
-      // option so the seller can ship in one click and still switch freely.
+      // A quote can disappear when package or route details change. Require a fresh selection.
       const current = getValues("selectedCourierId");
-      const stillQuoted = current && data.some((c) => c.courierId === current);
+      const stillQuoted = current && data.some((c) => c._selectionKey === current);
       if (!stillQuoted) {
-        const cheapest = data.reduce<AvailableCourier | undefined>(
-          (best, c) => (!best || c.rate.totalCharge < best.rate.totalCharge ? c : best),
-          undefined,
-        );
-        setValue("selectedCourierId", cheapest?.courierId ?? "", { shouldValidate: true });
+        setValue("selectedCourierId", "", { shouldValidate: true });
       }
     } catch (err: any) {
       setError(err?.message ?? "Failed to fetch couriers");
@@ -432,7 +420,7 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
       onRatesLoadingChange?.(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, length, breadth, height, paymentType, orderAmount, codAmount, orderType]);
+  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, packageSignature, length, breadth, height, paymentType, orderAmount, codAmount]);
 
   // Auto-fetch on mount AND whenever fetch inputs change (debounced via the deps below)
   // so that bumping a box's `quantity` re-prices without needing a manual refresh.
@@ -446,12 +434,15 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
     const timer = setTimeout(() => fetchCouriers(), 300);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, length, breadth, height, paymentType, orderAmount, codAmount, orderType]);
+  }, [canFetch, pickupPincode, deliveryPincode, weightG, b2bBillableKg, b2bBoxCount, packageSignature, length, breadth, height, paymentType, orderAmount, codAmount]);
 
   const handleRefresh = () => fetchCouriers();
 
   const handleSelect = (courierId: string) => {
     setValue("selectedCourierId", courierId, { shouldValidate: true });
+    const selected = couriers.find((c) => c._selectionKey === courierId);
+    if (selected?._orderType) setValue("orderType", selected._orderType, { shouldValidate: false });
+    if (selected?._orderType === "B2B") onBusinessSelected?.();
   };
 
   return (
@@ -589,10 +580,10 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
             <AnimatePresence mode="wait">
               {couriers.map((courier, i) => (
                 <CourierRow
-                  key={courier.courierId}
+                  key={courier._selectionKey ?? courier.courierId}
                   courier={courier}
-                  isSelected={selectedCourierId === courier.courierId}
-                  onSelect={() => handleSelect(courier.courierId)}
+                  isSelected={selectedCourierId === (courier._selectionKey ?? courier.courierId)}
+                  onSelect={() => handleSelect(courier._selectionKey ?? courier.courierId)}
                   index={i}
                 />
               ))}

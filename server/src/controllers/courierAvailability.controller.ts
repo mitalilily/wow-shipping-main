@@ -17,6 +17,7 @@ export async function handleFetchAvailableCouriers(req: Request, res: Response) 
     orderAmount,
     codAmount,
     orderType,
+    packages,
     plan: requestedPlan,
   } = req.body;
 
@@ -48,6 +49,9 @@ export async function handleFetchAvailableCouriers(req: Request, res: Response) 
     orderAmount: orderAmount ? Number(orderAmount) : undefined,
     codAmount: codAmount == null ? undefined : Number(codAmount),
     orderType: orderType || undefined,
+    packages: Array.isArray(packages) ? packages.map((box) => ({
+      weight: Number(box.weight), length: Number(box.length), breadth: Number(box.breadth), height: Number(box.height),
+    })) : undefined,
     plan,
   });
 

@@ -222,6 +222,32 @@ test("rating supports B2B boxes and explicit COD amount", () => {
   assert.equal(result.weight, 20000);
   assert.equal(result.cod_amount, 150);
 });
+test("domestic parcel with multiple boxes is MPS in both quote and booking payloads", () => {
+  const p = params();
+  p.orderType = "B2C";
+  p.packages = [
+    { boxId: "BOX-1", quantity: 2, weight: 0.5, length: 22, breadth: 10, height: 10 },
+  ];
+  p.weight = 1000;
+  const quote = shipmozoRatePayload({
+    origin: "122001", destination: "110001", weight: 1000,
+    paymentType: "prepaid", orderType: "B2C",
+    packages: Array.from({ length: 2 }, () => ({ weight: 0.5, length: 22, breadth: 10, height: 10 })),
+  });
+  const booking = shipmozoDomesticPayload(p, "warehouse-1");
+  assert.equal(quote.type_of_package, "MPS");
+  assert.equal(quote.dimensions.length, 2);
+  assert.equal(booking.type_of_package, "MPS");
+  assert.equal(booking.dimensions?.length, 2);
+  assert.equal(booking.dimensions?.[0].weight, 500);
+});
+test("high-value parcel carries the supplied e-way bill number", () => {
+  const p = params();
+  p.orderAmount = 60000;
+  assert.throws(() => shipmozoDomesticPayload(p, "warehouse-1"), /e-waybill/);
+  p.invoices = [{ invoiceNumber: "INV-1", invoiceDate: "2026-12-15", invoiceValue: 60000, ebn: "123456789012" }];
+  assert.equal(shipmozoDomesticPayload(p, "warehouse-1").gst_ewaybill_number, "123456789012");
+});
 test("assignment requires a confirmed AWB and rejects ambiguous envelopes", () => {
   assert.equal(shipmozoAssignment({ awb_number: "ABC123" }).awb, "ABC123");
   assert.equal(shipmozoAssignment([{ awb_number: 123456 }]).awb, "123456");

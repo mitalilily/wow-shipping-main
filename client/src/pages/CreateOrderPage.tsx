@@ -1,16 +1,15 @@
 import { BookingErrorSummary, type BookingErrorItem } from "@/components/common/BookingErrorSummary";
 import { Guide, Section, ShippingTabs } from "@/pages/international/common";
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useForm, useFormContext, FormProvider, Controller, type FieldErrors } from "react-hook-form";
+import { useForm, useFormContext, FormProvider, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
+  ChevronDown,
   Loader2,
   Save,
-  UserRound,
 } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -27,9 +26,9 @@ import {
   calcSubtotal,
 } from "@/utils/orderHelpers";
 import { calculateOrderAmounts } from "@/utils/orderAmounts";
-import { normalizeQuantity, totalDeadWeightKg } from "@/utils/b2bBoxes";
+import { normalizeQuantity, totalBoxCount, totalDeadWeightKg } from "@/utils/b2bBoxes";
 import { useCreateOrder, useSaveDraft, useShipDraft, useOrder } from "@/queries/useOrders";
-import { FormToggle } from "@/components/forms";
+import { FormInput } from "@/components/forms";
 import type { AvailableCourier } from "@/lib/ratesApi";
 import type { CreateOrderPayload, DraftOrderPayload, Order } from "@/lib/ordersApi";
 import { DRAFT_ORDERS_ROUTE } from "@/lib/ordersConfig";
@@ -157,6 +156,7 @@ function orderToFormValues(order: Order): OrderFormValues {
             ebnNumber: inv.ebn || "",
             ebnExpiry: inv.ebnExpiry || "",
             invoiceFile: null,
+            fileUrl: inv.fileUrl || "",
           }))
         : [
             {
@@ -166,6 +166,7 @@ function orderToFormValues(order: Order): OrderFormValues {
               ebnNumber: "",
               ebnExpiry: "",
               invoiceFile: null,
+              fileUrl: "",
             },
           ],
     packages:
@@ -220,11 +221,12 @@ function buildDraftPayload(data: OrderFormValues): DraftOrderPayload {
   let topLength = data.length ?? 0;
   let topBreadth = data.breadth ?? 0;
   let topHeight = data.height ?? 0;
-  if (data.orderType === "B2B" && data.packages && data.packages.length > 0) {
-    topWeight = Math.ceil(totalDeadWeightKg(data.packages) * 1000);
-    topLength = Math.max(...data.packages.map((p) => p.length ?? 0));
-    topBreadth = Math.max(...data.packages.map((p) => p.breadth ?? 0));
-    topHeight = Math.max(...data.packages.map((p) => p.height ?? 0));
+  const boxes = completedBoxes(data);
+  if (boxes.length > 0 && (data.orderType === "B2B" || totalBoxCount(boxes) > 1)) {
+    topWeight = Math.ceil(totalDeadWeightKg(boxes) * 1000);
+    topLength = Math.max(...boxes.map((p) => p.length ?? 0));
+    topBreadth = Math.max(...boxes.map((p) => p.breadth ?? 0));
+    topHeight = Math.max(...boxes.map((p) => p.height ?? 0));
   }
 
   return {
@@ -251,26 +253,31 @@ function buildDraftPayload(data: OrderFormValues): DraftOrderPayload {
     pickupAddressId: data.pickupAddressId || undefined,
     preferredPickupDate: data.preferredPickupDate || undefined,
     preferredPickupTime: data.preferredPickupTime || undefined,
+    ...(totalBoxCount(boxes) > 1 || data.orderType === "B2B" ? { packages: boxes.map((p, i) => ({
+      boxId: p.boxId || `BOX-${i + 1}`, quantity: normalizeQuantity(p.quantity),
+      weight: p.weight ?? 0, length: p.length ?? 0, breadth: p.breadth ?? 0, height: p.height ?? 0,
+    })) } : {}),
     ...(data.orderType === "B2B" && {
       companyName: data.companyName || undefined,
       companyGst: data.gstin || undefined,
-      packages: data.packages?.map((p, i) => ({
-        boxId: p.boxId || `BOX-${i + 1}`,
-        quantity: normalizeQuantity(p.quantity),
-        weight: p.weight ?? 0,
-        length: p.length ?? 0,
-        breadth: p.breadth ?? 0,
-        height: p.height ?? 0,
-      })),
+    }),
+    ...((data.orderType === "B2B" || data.invoices?.some((inv) => inv.ebnNumber)) && {
       invoices: data.invoices?.map((inv) => ({
         invoiceNumber: inv.invoiceNumber,
         invoiceDate: inv.invoiceDate,
         invoiceValue: inv.invoiceValue,
         ebn: inv.ebnNumber || undefined,
         ebnExpiry: inv.ebnExpiry || undefined,
+        fileUrl: inv.fileUrl || undefined,
       })),
     }),
   };
+}
+
+function completedBoxes(data: OrderFormValues) {
+  return (data.packages ?? []).filter((p) =>
+    Number(p.weight) > 0 && Number(p.length) > 0 && Number(p.breadth) > 0 && Number(p.height) > 0,
+  );
 }
 
 function MobileBottomBar({
@@ -395,6 +402,7 @@ export function CreateOrderPage() {
   const availableCouriersRef = useRef<AvailableCourier[]>([]);
   const isDirtyRef = useRef(false);
   const [isRatesLoading, setIsRatesLoading] = useState(false);
+  const [businessDetailsOpen, setBusinessDetailsOpen] = useState(false);
 
   const handleCouriersLoaded = useCallback((couriers: AvailableCourier[]) => {
     availableCouriersRef.current = couriers;
@@ -425,6 +433,7 @@ export function CreateOrderPage() {
           ebnNumber: "",
           ebnExpiry: "",
           invoiceFile: null,
+          fileUrl: "",
         },
       ],
       packages: [{ boxId: "BOX-1", quantity: 1, weight: 0, length: 0, breadth: 0, height: 0 }],
@@ -451,19 +460,17 @@ export function CreateOrderPage() {
 
   const {
     handleSubmit,
-    control,
     trigger,
-    watch: watchField,
     formState: { isSubmitting },
   } = methods;
 
-  const currentOrderType = watchField("orderType");
 
   // Hydrate the form once from a loaded draft.
   useEffect(() => {
     if (draftOrder && !didHydrateRef.current) {
       didHydrateRef.current = true;
       methods.reset(orderToFormValues(draftOrder));
+      if (draftOrder.orderType?.toUpperCase() === "B2B") setBusinessDetailsOpen(true);
     }
   }, [draftOrder, methods]);
 
@@ -547,7 +554,7 @@ export function CreateOrderPage() {
   const onSubmit = async (data: OrderFormValues) => {
     // Find selected courier from fetched list
     const selectedCourier = availableCouriersRef.current.find(
-      (c) => c.courierId === data.selectedCourierId,
+      (c) => (c._selectionKey ?? c.courierId) === data.selectedCourierId,
     );
 
     if (!selectedCourier) {
@@ -570,6 +577,12 @@ export function CreateOrderPage() {
 
     const products = normalizeOrderProducts(data.products);
     const { totalOrderValue, codAmount } = calculateOrderAmounts(data, products);
+    if (selectedCourier.serviceProvider === "shipmozo" && totalOrderValue > 50000 && !data.invoices?.some((inv) => inv.ebnNumber?.trim())) {
+      setBusinessDetailsOpen(true);
+      setCurrentStep(1);
+      toast.error("Add an e-way bill number for this high-value shipment");
+      return;
+    }
 
     // For B2B, derive aggregate top-level dimensions/weight from packages[].
     // Server still uses these for serviceability checks and order persistence.
@@ -578,12 +591,13 @@ export function CreateOrderPage() {
     let topLength = data.length ?? 0;
     let topBreadth = data.breadth ?? 0;
     let topHeight = data.height ?? 0;
-    if (data.orderType === "B2B" && data.packages && data.packages.length > 0) {
+    const boxes = completedBoxes(data);
+    if (boxes.length > 0 && (data.orderType === "B2B" || totalBoxCount(boxes) > 1)) {
       // Σ (per-box weight × qty), then convert kg → grams for the legacy top-level field.
-      topWeight = Math.ceil(totalDeadWeightKg(data.packages) * 1000);
-      topLength = Math.max(...data.packages.map((p) => p.length ?? 0));
-      topBreadth = Math.max(...data.packages.map((p) => p.breadth ?? 0));
-      topHeight = Math.max(...data.packages.map((p) => p.height ?? 0));
+      topWeight = Math.ceil(totalDeadWeightKg(boxes) * 1000);
+      topLength = Math.max(...boxes.map((p) => p.length ?? 0));
+      topBreadth = Math.max(...boxes.map((p) => p.breadth ?? 0));
+      topHeight = Math.max(...boxes.map((p) => p.height ?? 0));
     }
 
     const payload: CreateOrderPayload = {
@@ -608,7 +622,7 @@ export function CreateOrderPage() {
       orderAmount: totalOrderValue,
       codAmount,
       discount: data.discount > 0 ? data.discount : undefined,
-      courierId: selectedCourier.courierId,
+        courierId: selectedCourier.courierId,
       pickupAddressId: data.pickupAddressId,
       preferredPickupDate: data.preferredPickupDate,
       preferredPickupTime: data.preferredPickupTime || undefined,
@@ -623,24 +637,13 @@ export function CreateOrderPage() {
       },
 
       // B2B-specific fields
+      ...(totalBoxCount(boxes) > 1 || data.orderType === "B2B" ? { packages: boxes.map((p, i) => ({
+        boxId: p.boxId || `BOX-${i + 1}`, quantity: normalizeQuantity(p.quantity),
+        weight: p.weight ?? 0, length: p.length ?? 0, breadth: p.breadth ?? 0, height: p.height ?? 0,
+      })) } : {}),
       ...(data.orderType === "B2B" && {
         companyName: data.companyName,
         companyGst: data.gstin,
-        packages: data.packages?.map((p, i) => ({
-          boxId: p.boxId || `BOX-${i + 1}`,
-          quantity: normalizeQuantity(p.quantity),
-          weight: p.weight ?? 0,
-          length: p.length ?? 0,
-          breadth: p.breadth ?? 0,
-          height: p.height ?? 0,
-        })),
-        invoices: data.invoices?.map((inv) => ({
-          invoiceNumber: inv.invoiceNumber,
-          invoiceDate: inv.invoiceDate,
-          invoiceValue: inv.invoiceValue,
-          ebn: inv.ebnNumber || undefined,
-          ebnExpiry: inv.ebnExpiry || undefined,
-        })),
         chargesBreakdown: (selectedCourier as any)._b2bRate
           ? {
               baseFreight: (selectedCourier as any)._b2bRate.baseFreight,
@@ -648,6 +651,16 @@ export function CreateOrderPage() {
               total: (selectedCourier as any)._b2bRate.total,
             }
           : undefined,
+      }),
+      ...((data.orderType === "B2B" || data.invoices?.some((inv) => inv.ebnNumber)) && {
+        invoices: data.invoices?.map((inv) => ({
+          invoiceNumber: inv.invoiceNumber,
+          invoiceDate: inv.invoiceDate,
+          invoiceValue: inv.invoiceValue,
+          ebn: inv.ebnNumber || undefined,
+          ebnExpiry: inv.ebnExpiry || undefined,
+          fileUrl: inv.fileUrl || undefined,
+        })),
       }),
     };
 
@@ -759,6 +772,7 @@ export function CreateOrderPage() {
   const onError = (errors: FieldErrors<OrderFormValues>) => {
     const errorKeys = Object.keys(errors);
     if (errorKeys.length === 0) return;
+    if (errorKeys.some((key) => ["companyName", "gstin", "invoices", "packages"].includes(key))) setBusinessDetailsOpen(true);
 
     // Determine which step owns the first error and navigate there
     const firstKey = errorKeys.find((k) => STEP1_SET.has(k) || STEP2_SET.has(k)) ?? errorKeys[0];
@@ -868,28 +882,6 @@ export function CreateOrderPage() {
                 <span className="sm:hidden">Draft</span>
               </button>
 
-              <Controller
-                name="orderType"
-                control={control}
-                render={({ field }) => (
-                  <FormToggle
-                    options={[
-                      {
-                        value: "B2C",
-                        label: "B2C",
-                        icon: <UserRound className="w-3.5 h-3.5" />,
-                      },
-                      {
-                        value: "B2B",
-                        label: "B2B",
-                        icon: <Building2 className="w-3.5 h-3.5" />,
-                      },
-                    ]}
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                )}
-              />
             </div>
           </div>
 
@@ -920,8 +912,23 @@ export function CreateOrderPage() {
                     <DeliveryDetailsSection />
                     <DomesticPaymentSection />
                     <ProductsSection />
-                    {currentOrderType === "B2B" ? <B2bPackagesSection /> : <PackageDetailsSection />}
-                    <details className="wow-details"><summary>Other Details (Optional)</summary><OrderDetailsSection hidePayment /><InvoiceDetailsSection /></details>
+                    <PackageDetailsSection />
+                    <section className="rounded-2xl border border-slate-300 bg-white shadow-sm overflow-hidden">
+                      <button type="button" aria-expanded={businessDetailsOpen} onClick={() => setBusinessDetailsOpen((open) => !open)} className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-slate-900 hover:bg-slate-50">
+                        <span>For B2B / heavy load shipments <span className="font-normal text-slate-600">(optional)</span></span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${businessDetailsOpen ? "rotate-180" : ""}`} />
+                      </button>
+                      {businessDetailsOpen && <div className="space-y-4 border-t border-slate-200 p-4 sm:p-5">
+                        <p className="text-sm text-slate-600">Add business details and separate box weights when needed. A business freight service requires these details before booking.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <FormInput label="Company name" registration={methods.register("companyName")} error={methods.formState.errors.companyName?.message} />
+                          <FormInput label="GSTIN" registration={methods.register("gstin")} error={methods.formState.errors.gstin?.message} />
+                        </div>
+                        <B2bPackagesSection />
+                        <InvoiceDetailsSection />
+                      </div>}
+                    </section>
+                    <details className="wow-details"><summary>Other Details (Optional)</summary><OrderDetailsSection hidePayment /></details>
                   </motion.div>
                 )}
 
@@ -937,6 +944,16 @@ export function CreateOrderPage() {
                     <CourierSelectionSection
                       onCouriersLoaded={handleCouriersLoaded}
                       onRatesLoadingChange={setIsRatesLoading}
+                      onBusinessSelected={() => {
+                        setBusinessDetailsOpen(true);
+                        const values = methods.getValues();
+                        if (completedBoxes(values).length === 0 && Number(values.weight) > 0) {
+                          methods.setValue("packages", [{
+                            boxId: "BOX-1", quantity: 1, weight: Number(values.weight) / 1000,
+                            length: Number(values.length), breadth: Number(values.breadth), height: Number(values.height),
+                          }]);
+                        }
+                      }}
                     />
                   </motion.div>
                 )}

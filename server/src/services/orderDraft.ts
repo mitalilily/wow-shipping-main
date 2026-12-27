@@ -127,6 +127,10 @@ export interface DraftOrderInput {
 
 /** Build the `orders` column set for a draft row from a (possibly partial) input. */
 function toDraftRow(input: DraftOrderInput, carryOver?: { source?: unknown }) {
+  if (input.invoices?.some((invoice) => invoice.fileUrl &&
+    (!invoice.fileUrl.startsWith(`order-invoices/${input.userId}/`) || !/\/[0-9a-f-]{36}\.(pdf|png|jpg)$/i.test(invoice.fileUrl)))) {
+    throw new AppError(400, "Invoice file does not belong to this seller");
+  }
   return {
     userId: input.userId,
     orderId: input.orderId,
@@ -175,11 +179,11 @@ function toDraftRow(input: DraftOrderInput, carryOver?: { source?: unknown }) {
       preferredPickupDate: input.preferredPickupDate ?? null,
       preferredPickupTime: input.preferredPickupTime ?? null,
       discount: input.discount ?? 0,
+      ...(input.packages?.length ? { packages: input.packages } : {}),
+      ...(input.invoices?.length ? { invoices: input.invoices } : {}),
       ...(input.orderType === "B2B" && {
         companyName: input.companyName,
         companyGst: input.companyGst,
-        packages: input.packages,
-        invoices: input.invoices,
       }),
     },
     updatedAt: new Date(),

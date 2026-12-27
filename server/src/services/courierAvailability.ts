@@ -30,6 +30,7 @@ export interface AvailableCourierParams {
   codAmount?: number;
   orderType?: "B2B" | "B2C";
   plan?: string;
+  packages?: Array<{ weight: number; length: number; breadth: number; height: number }>;
 }
 
 export interface CourierRate {
@@ -194,6 +195,9 @@ export async function fetchAvailableCouriers(
     orderAmount = 0,
     plan = "basic",
   } = params;
+  const packageWeight = params.packages?.length
+    ? Math.ceil(params.packages.reduce((sum, box) => sum + box.weight * 1000, 0))
+    : weight;
 
   logger.info(
     `${TAG} Fetching couriers — ${origin} → ${destination} (${weight}g, ${paymentType}${orderAmount ? `, ₹${orderAmount}` : ""})`,
@@ -241,13 +245,15 @@ export async function fetchAvailableCouriers(
   const { byAccountId, accounts } = await checkServiceability({
     origin,
     destination,
-    weight,
+    weight: packageWeight,
     length,
     breadth,
     height,
     paymentType,
     orderAmount,
     codAmount: params.codAmount,
+    orderType: params.orderType,
+    packages: params.packages,
   });
 
   // 4. Build per-account lookup maps for the accounts that passed
@@ -276,7 +282,9 @@ export async function fetchAvailableCouriers(
   );
 
   // 5. Calculate chargeable weight
-  const chargeableWeight = calculateChargeableWeight(weight, length, breadth, height);
+  const chargeableWeight = params.packages?.length
+    ? Math.ceil(params.packages.reduce((sum, box) => sum + Math.max(box.weight * 1000, box.length * box.breadth * box.height / 5), 0))
+    : calculateChargeableWeight(weight, length, breadth, height);
   logger.info(`${TAG} Chargeable weight: ${Math.ceil(chargeableWeight)}g (actual: ${weight}g)`);
 
   // Filter by businessType jsonb array when orderType is specified.

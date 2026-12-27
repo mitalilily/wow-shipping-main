@@ -53,7 +53,12 @@ export async function authoritativeBookingRate(input: CreateOrderInput, origin: 
   const location = (r: typeof from) => ({ city: r.city ?? "", state: r.state ?? "", tags: (r.tags ?? []) as any });
   const code = determineB2CZone(location(from), location(to));
   const zone = await db.query.b2cZones.findFirst({ where: and(eq(b2cZones.code, code), eq(b2cZones.isActive, true)) });
-  const weight = Math.ceil(Math.max(input.weight, input.length * input.breadth * input.height / 5));
+  const expandedPackages = input.packages?.flatMap(p => Array.from({ length: p.quantity ?? 1 }, () => ({
+    weight: p.weight, length: p.length, breadth: p.breadth, height: p.height,
+  })));
+  const weight = expandedPackages?.length
+    ? Math.ceil(expandedPackages.reduce((sum, p) => sum + Math.max(p.weight * 1000, p.length * p.breadth * p.height / 5), 0))
+    : Math.ceil(Math.max(input.weight, input.length * input.breadth * input.height / 5));
   const configured = zone && configuredB2cRate(pricing, zone, weight, input.paymentType, input.orderAmount);
   if (!zone) throw new AppError(400, "No configured courier rate for this zone/weight on the assigned plan");
   let rate = configured?.rate;
@@ -69,6 +74,7 @@ export async function authoritativeBookingRate(input: CreateOrderInput, origin: 
       origin, destination: input.pincode, weight: input.weight, length: input.length,
       breadth: input.breadth, height: input.height, paymentType: input.paymentType,
       orderAmount: input.orderAmount, codAmount: input.codAmount, orderType: "B2C",
+      packages: expandedPackages,
     });
     rate = (quote?.serviceable
       ? liveB2cRate(pricing.liveMarginPercent, quote.liveQuotes, meta?.courierId, configured?.rate.rto)

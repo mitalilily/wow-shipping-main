@@ -32,4 +32,5 @@ export interface AvailableCouriersParams {
   paymentType: "prepaid" | "cod";
   orderAmount?: number;
   orderType?: "B2B" | "B2C";
+  packages?: Array<{ weight: number; length: number; breadth: number; height: number }>;
 }

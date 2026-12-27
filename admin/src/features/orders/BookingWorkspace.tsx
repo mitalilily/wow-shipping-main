@@ -1,5 +1,5 @@
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { Globe, Package, Truck } from "lucide-react";
+import { Globe, Package } from "lucide-react";
 import { Button } from "antd";
 import SingleBookingPage from "@/features/operations/SingleBookingPage";
 import InternationalBookingPage from "@/features/international/InternationalBookingPage";
@@ -14,7 +14,7 @@ export function BookingWorkspace() {
   const type = international ? "international" : params.get("type")?.toUpperCase() === "B2B" ? "B2B" : "B2C";
   const shipment = international ? params.get("shipment") : params.get("draft");
   const modes = [
-    ...(canBook ? [{ id: "B2C", label: "Domestic B2C", Icon: Package }, { id: "B2B", label: "Domestic B2B", Icon: Truck }] : []),
+    ...(canBook ? [{ id: "B2C", label: "Domestic", Icon: Package }] : []),
     ...(isSuperadmin ? [{ id: "international", label: "International", Icon: Globe }] : []),
   ];
   if ((international && !isSuperadmin) || (!international && !canBook))
@@ -28,7 +28,7 @@ export function BookingWorkspace() {
         {!shipment && (
           <div className="order-list-actions" role="group" aria-label="Shipment type">
             {modes.map(({ id, label, Icon }) => (
-              <Button key={id} aria-pressed={id === type} type={id === type ? "primary" : "default"}
+              <Button key={id} aria-pressed={id === type || (id === "B2C" && type === "B2B")} type={id === type || (id === "B2C" && type === "B2B") ? "primary" : "default"}
                 icon={<Icon size={16} />} onClick={() => updateParams({ type: id })}>{label}</Button>
             ))}
           </div>
@@ -37,7 +37,7 @@ export function BookingWorkspace() {
       </header>
       {international
         ? <InternationalBookingPage />
-        : <SingleBookingPage key={type} />}
+        : <SingleBookingPage />}
     </div>
   );
 }

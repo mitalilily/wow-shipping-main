@@ -4,6 +4,7 @@ import { FormSectionCard } from "@/components/common";
 import { FormInput } from "@/components/forms";
 import {
   totalBoxCount,
+  totalBillableWeightKg,
   totalDeadWeightKg,
   totalVolumetricWeightKg,
 } from "@/utils/b2bBoxes";
@@ -17,14 +18,14 @@ function PackageWeightSummary({
   const totalBoxes = totalBoxCount(packages);
   const totalDeadWeight = totalDeadWeightKg(packages);
   const totalVolumetricWeight = totalVolumetricWeightKg(packages);
-  const totalBillable = Math.max(totalDeadWeight, totalVolumetricWeight);
+  const totalBillable = totalBillableWeightKg(packages);
 
   return (
     <div className="rounded-xl bg-primary/[0.03] border border-primary/10 p-4">
       <div className="flex items-center gap-1.5 mb-3">
         <Info className="w-3.5 h-3.5 text-muted" />
         <p className="text-[11px] text-muted">
-          B2B billable weight = max(total dead weight, total volumetric weight). Volumetric = L x B x H / 5000 per box.
+          Estimated chargeable weight uses each box’s actual or volumetric weight, whichever is higher. Final courier billing may differ.
         </p>
       </div>
       <div className="grid grid-cols-3 gap-3">
@@ -42,7 +43,7 @@ function PackageWeightSummary({
           <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-1">Billable</p>
           <p className="text-lg font-bold text-accent">{totalBillable.toFixed(2)} kg</p>
           <p className="text-[10px] text-muted mt-0.5">
-            {totalBillable === totalVolumetricWeight ? "VOLUMETRIC" : "DEAD WEIGHT"}
+            Per-box calculation
           </p>
         </div>
       </div>

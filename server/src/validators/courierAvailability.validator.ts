@@ -36,4 +36,9 @@ export const availableCouriersValidation = [
     .optional()
     .isIn(["B2B", "B2C"])
     .withMessage("orderType must be 'B2B' or 'B2C'"),
+  body("packages").optional().isArray({ min: 1, max: 100 }),
+  body("packages.*.weight").optional().isFloat({ min: 0.001 }),
+  body("packages.*.length").optional().isFloat({ min: 0.1 }),
+  body("packages.*.breadth").optional().isFloat({ min: 0.1 }),
+  body("packages.*.height").optional().isFloat({ min: 0.1 }),
 ];

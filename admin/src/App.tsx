@@ -20,8 +20,7 @@ import CourierBrandsPage from "@/features/courier-brands";
 import UsersPage from "@/features/users";
 import UserDetailPage from "@/features/users/components/UserDetailPage";
 import ServiceabilityPage from "@/features/serviceability";
-import B2cPricingPage from "@/features/b2c-pricing";
-import B2bPricingPage from "@/features/b2b-pricing";
+import DomesticPricingPage from "@/features/domestic-pricing";
 import PlansPage from "@/features/plans";
 import WalletsPage from "@/features/wallets";
 import NdrPage from "@/features/ndr";
@@ -233,13 +232,14 @@ export default function App() {
           }
         />
         <Route
-          path="pricing/b2c"
+          path="pricing/domestic"
           element={
             <SuperadminRoute>
-              <B2cPricingPage />
+              <DomesticPricingPage />
             </SuperadminRoute>
           }
         />
+        <Route path="pricing/b2c" element={<Navigate to="/pricing/domestic" replace />} />
         <Route
           path="pricing/international"
           element={
@@ -252,7 +252,7 @@ export default function App() {
           path="pricing/b2b"
           element={
             <SuperadminRoute>
-              <B2bPricingPage />
+              <Navigate to="/pricing/domestic" replace />
             </SuperadminRoute>
           }
         />

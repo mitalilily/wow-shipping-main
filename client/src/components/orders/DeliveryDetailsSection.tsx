@@ -10,10 +10,7 @@ import {
   Phone,
   Mail,
   MapPin,
-  Landmark,
-  FileText,
 } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
 import { FormInput, FormTextarea, AddressFields } from "@/components/forms";
 import { FormSectionCard } from "@/components/common";
 import type { OrderFormValues } from "@/schemas/orderSchema";
@@ -43,38 +40,6 @@ export function DeliveryDetailsSection() {
     >
       <div className="space-y-4">
         {!user?.isDemo&&<Select className="w-full" aria-label="Choose saved recipient" placeholder="Choose a saved recipient (optional)" showSearch filterOption={false} onSearch={setSearch} loading={recipients.isFetching} options={(recipients.data?.rows??[]).filter((r:any)=>r.is_active).flatMap((r:any)=>r.addresses.map((a:any,i:number)=>({value:`${r.id}:${i}`,label:`${r.first_name} ${r.last_name} · ${a.pincode} · ${a.addressLine1}`,recipient:r,address:a})))} onChange={(_,option)=>{const o=option as any,r=o.recipient,a=o.address;setValue('buyerName',`${r.first_name} ${r.last_name}`.trim());setValue('buyerPhone',r.phone);setValue('buyerEmail',r.email);setValue('address',a.addressLine1);setValue('address2',a.addressLine2);setValue('pincode',a.pincode);setValue('city',a.city);setValue('state',a.state);if(r.gst_number)setValue('gstin',r.gst_number);}}/>}
-        {/* B2B: Company Name & GSTIN */}
-        <AnimatePresence>
-          {isB2B && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <FormInput
-                  label="Company Name"
-                  required
-                  placeholder="Enter company name"
-                  icon={<Landmark className="w-4 h-4" />}
-                  registration={register("companyName")}
-                  error={errors.companyName?.message}
-                />
-                <FormInput
-                  label="GSTIN"
-                  placeholder="e.g. 22AAAAA0000A1Z5"
-                  icon={<FileText className="w-4 h-4" />}
-                  maxLength={15}
-                  registration={register("gstin")}
-                  error={errors.gstin?.message}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {/* Row 1: Name & Phone */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <FormInput

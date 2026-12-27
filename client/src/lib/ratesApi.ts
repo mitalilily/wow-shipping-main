@@ -44,6 +44,9 @@ export interface AvailableCourier {
   tag?: "economy" | "fastest";
   /** Present only for B2B couriers — carries the line-by-line freight breakdown. */
   _b2bRate?: B2bCourierRate;
+  /** Internal quote path; the seller sees one domestic courier list. */
+  _orderType?: "B2B" | "B2C";
+  _selectionKey?: string;
 }
 
 export interface AvailableCouriersParams {
@@ -57,6 +60,7 @@ export interface AvailableCouriersParams {
   orderAmount?: number;
   codAmount?: number;
   orderType?: "B2B" | "B2C";
+  packages?: Array<{ weight: number; length: number; breadth: number; height: number }>;
 }
 
 // ── B2B Rate Types ──

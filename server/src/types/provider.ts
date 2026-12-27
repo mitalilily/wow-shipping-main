@@ -153,6 +153,7 @@ export interface OrderCreationParams {
   /** B2B multi-box packages */
   packages?: Array<{
     boxId: string;
+    quantity?: number;
     weight: number; // kg
     length: number; // cm
     breadth: number; // cm

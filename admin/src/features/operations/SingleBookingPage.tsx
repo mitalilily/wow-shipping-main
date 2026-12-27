@@ -24,7 +24,7 @@ import {
   Search,
   Truck,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, publicApi } from "@/lib/api";
 import { useUsers } from "@/features/users/queries";
 import { formatCurrency } from "@/lib/utils";
 type Row = Record<string, any>;
@@ -74,6 +74,7 @@ export default function SingleBookingPage() {
     [deliveryMode, setDeliveryMode] = useState("saved");
   const [pickupSearch, setPickupSearch] = useState(""),
     [customerSearch, setCustomerSearch] = useState("");
+  const [businessOpen, setBusinessOpen] = useState(params.get("type") === "B2B");
   const [busy, setBusy] = useState(false),
     [rates, setRates] = useState<Row[]>([]),
     [rateOpen, setRateOpen] = useState(false),
@@ -139,6 +140,7 @@ export default function SingleBookingPage() {
       invoices: o.invoices,
     });
     setDeliveryMode("new");
+    if (o.orderType === "B2B") setBusinessOpen(true);
     if (o.orderType !== orderType)
       setParams({ ...Object.fromEntries(params), type: o.orderType });
   }, [draft.data, form]);
@@ -151,7 +153,7 @@ export default function SingleBookingPage() {
     0,
   );
   const weightKg =
-    orderType === "B2B"
+    orderType === "B2B" || (values.packages ?? []).reduce((sum: number, box: Row) => sum + Number(box.quantity ?? 1), 0) > 1
       ? (values.packages ?? []).reduce(
           (n: number, p: Row) =>
             n + Number(p?.weight ?? 0) * Number(p?.quantity ?? 1),
@@ -221,11 +223,22 @@ export default function SingleBookingPage() {
       data.orderId = `WOW-${Date.now()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
       form.setFieldValue("orderId", data.orderId);
     }
+    const boxCount = (data.packages ?? []).reduce((sum: number, box: Row) => sum + Number(box.quantity ?? 1), 0);
+    const useBoxes = orderType === "B2B" || boxCount > 1;
+    const invoiceRows = (data.invoices ?? []).filter((invoice: Row) =>
+      invoice.invoiceNumber || invoice.invoiceDate || invoice.invoiceValue || invoice.ebn || invoice.fileUrl,
+    );
+    const { packages: _unusedPackages, invoices: _unusedInvoices, ...baseData } = data;
     const payload = {
-      ...data,
+      ...baseData,
       orderType,
       pickupAddressId: warehouseId,
+      ...(useBoxes ? { packages: data.packages } : {}),
+      ...(invoiceRows.length ? { invoices: invoiceRows } : {}),
       weight: Math.round(weightKg * 1000),
+      length: useBoxes ? Math.max(...data.packages.map((box: Row) => Number(box.length) || 0)) : data.length,
+      breadth: useBoxes ? Math.max(...data.packages.map((box: Row) => Number(box.breadth) || 0)) : data.breadth,
+      height: useBoxes ? Math.max(...data.packages.map((box: Row) => Number(box.height) || 0)) : data.height,
       orderAmount: data.orderAmount ?? productTotal,
       products: data.products ?? [],
       ...(data.paymentType === "prepaid" ? { codAmount: 0 } : {}),
@@ -323,6 +336,7 @@ export default function SingleBookingPage() {
         height: 10,
         paymentType: "prepaid",
         products: [{ name: "", quantity: 1, unitPrice: 0 }],
+        invoices: [{ invoiceNumber: "", invoiceDate: "", invoiceValue: 0, ebn: "", ebnExpiry: "" }],
         packages: [
           {
             boxId: "BOX-1",
@@ -565,9 +579,7 @@ export default function SingleBookingPage() {
             </div>
           </Section>
           <Section title="Package Details" number="03" icon={Package}>
-            {orderType === "B2C" ? (
-              <>
-                <Form.Item
+                            <Form.Item
                   name="weightKg"
                   label="Total Weight · KG"
                   rules={required}
@@ -610,7 +622,7 @@ export default function SingleBookingPage() {
                     ),
                   )}
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {["length", "breadth", "height"].map((n) => (
                     <Form.Item
                       key={n}
@@ -632,12 +644,15 @@ export default function SingleBookingPage() {
                   ).toFixed(2)}{" "}
                   kg
                 </p>
-              </>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  {text("companyName", "Company Name")}
-                  {text("companyGst", "Company GST")}
+
+            <details className="rounded-xl border border-slate-300 bg-white mb-5" open={businessOpen} onToggle={(event) => setBusinessOpen(event.currentTarget.open)}>
+              <summary className="cursor-pointer px-4 py-3 font-semibold text-slate-900">For B2B / heavy load shipments <span className="font-normal text-slate-600">(optional)</span></summary>
+              <div className="border-t border-slate-200 p-4 space-y-3">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-900"><input type="checkbox" checked={orderType === "B2B"} onChange={(event) => { setBusinessOpen(true); setParams({ ...Object.fromEntries(params), type: event.target.checked ? "B2B" : "B2C" }); setRates([]); setChosen(undefined); }} />Book as business freight</label>
+                <p className="text-sm text-slate-600">Enter company, invoice and box details when booking a business freight service. For a parcel with multiple boxes, add each box here.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                   {text("companyName", "Company Name", orderType !== "B2B")}
+                  {text("companyGst", "GSTIN", true)}
                 </div>
                 <Form.List name="packages">
                   {(fields, { add, remove }) => (
@@ -647,11 +662,11 @@ export default function SingleBookingPage() {
                           className="border border-border-light rounded-xl p-4 mb-4"
                           key={key}
                         >
-                          <div className="grid grid-cols-3 gap-3">
+                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <Form.Item
                               name={[name, "boxId"]}
                               label="Box ID"
-                              rules={required}
+                              rules={orderType === "B2B" ? required : []}
                             >
                               <Input />
                             </Form.Item>
@@ -666,7 +681,7 @@ export default function SingleBookingPage() {
                                 key={n}
                                 name={[name, n]}
                                 label={n === "weight" ? "Weight · KG" : n}
-                                rules={required}
+                                rules={orderType === "B2B" ? required : []}
                               >
                                 <InputNumber
                                   min={n === "quantity" ? 1 : 0.01}
@@ -703,8 +718,44 @@ export default function SingleBookingPage() {
                     </>
                   )}
                 </Form.List>
-              </>
-            )}
+
+                <Form.List name="invoices">{(fields, { add, remove }) => <div className="space-y-3">
+                  <h3 className="font-semibold text-slate-900">Invoices and e-way bills</h3>
+                  {fields.map(({ key, name }) => <div key={key} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-3">
+                    <Form.Item name={[name, "invoiceNumber"]} label="Invoice number" rules={orderType === "B2B" ? required : []}><Input /></Form.Item>
+                    <Form.Item name={[name, "invoiceDate"]} label="Invoice date" rules={orderType === "B2B" ? required : []}><Input type="date" /></Form.Item>
+                    <Form.Item name={[name, "invoiceValue"]} label="Invoice value (₹)" rules={orderType === "B2B" ? required : []}><InputNumber min={0} className="!w-full" /></Form.Item>
+                    <Form.Item name={[name, "ebn"]} label="E-way bill number"><Input /></Form.Item>
+                    <Form.Item name={[name, "ebnExpiry"]} label="E-way bill expiry"><Input type="date" /></Form.Item>
+                    <Form.Item name={[name, "fileUrl"]} hidden><Input /></Form.Item>
+                    <label className="text-sm font-medium text-slate-800">Invoice PDF (optional)
+                      <input type="file" accept=".pdf,.png,.jpg,.jpeg" className="mt-1 block w-full text-sm" onChange={async (event) => {
+                        const file = event.target.files?.[0];
+                        if (!file) return;
+                        if (!seller) { message.error("Select a seller first"); return; }
+                        const body = new FormData(); body.append("document", file); body.append("sellerId", seller);
+                        try { const response = await publicApi.post<{fileUrl: string}>("/orders/invoice-upload", body, { headers: { "Content-Type": "multipart/form-data" } });
+                          form.setFieldValue(["invoices", name, "fileUrl"], response.data.fileUrl);
+                          message.success("Invoice uploaded");
+                        } catch (error: any) { message.error(error?.response?.data?.error || "Invoice upload failed"); }
+                      }} />
+                      {values.invoices?.[name]?.fileUrl && <button type="button" className="mt-1 rounded-md border border-blue-400 px-2 py-1 text-xs font-semibold text-blue-800" onClick={async () => {
+                        const match = /^order-invoices\/([a-f0-9-]{36})\/([a-f0-9-]{36}\.(?:pdf|png|jpg))$/i.exec(values.invoices[name].fileUrl);
+                        if (!match) return;
+                        try {
+                          const response = await publicApi.get(`/orders/invoice-file/${match[1]}/${match[2]}`, { responseType: "blob" });
+                          const url = URL.createObjectURL(response.data);
+                          const link = document.createElement("a"); link.href = url; link.download = `invoice.${match[2].split(".").pop()}`; link.click();
+                          setTimeout(() => URL.revokeObjectURL(url), 1000);
+                        } catch { message.error("Could not download invoice"); }
+                      }}>Download uploaded invoice</button>}
+                    </label>
+                    {fields.length > 1 && <Button onClick={() => remove(name)}>Remove invoice</Button>}
+                  </div>)}
+                  <Button type="dashed" onClick={() => add({ invoiceNumber: "", invoiceDate: "", invoiceValue: 0 })}>Add invoice</Button>
+                </div>}</Form.List>
+              </div>
+            </details>
             <Form.List name="products">
               {(fields, { add, remove }) => (
                 <div className="mt-5">
