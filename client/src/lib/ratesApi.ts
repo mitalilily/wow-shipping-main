@@ -30,6 +30,7 @@ export interface CourierRate {
 
 export interface AvailableCourier {
   courierId: string;
+  requiresInvoicePdf?: boolean;
   name: string;
   serviceProvider: string;
   serviceProviderDisplayName: string;
@@ -87,6 +88,7 @@ export interface B2bCourierRate {
 
 export interface B2bAvailableCourier {
   courierId: string;
+  requiresInvoicePdf: boolean;
   name: string;
   serviceProvider: string;
   serviceProviderDisplayName: string;

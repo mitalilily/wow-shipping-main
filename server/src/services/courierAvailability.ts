@@ -44,6 +44,7 @@ export interface CourierRate {
 
 export interface AvailableCourier {
   courierId: string;
+  requiresInvoicePdf?: boolean;
   name: string;
   /** `service_providers.id` of the account that will fulfil this rate. */
   serviceProviderId: string;

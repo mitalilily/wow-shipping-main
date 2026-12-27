@@ -26,6 +26,12 @@ const TAG = "[Documents]";
 
 type OrderRow = typeof orders.$inferSelect;
 
+async function courierIdentityVersion(courierId: string | null): Promise<string | null> {
+  if (!courierId) return null;
+  const courier = await db.query.couriers.findFirst({ where: eq(couriers.id, courierId), columns: { updatedAt: true } });
+  return courier?.updatedAt?.toISOString() ?? null;
+}
+
 /**
  * Generate (or return cached) shipping label for an order.
  *
@@ -39,6 +45,7 @@ export async function getOrderLabel(
 ): Promise<{ buffer: Buffer; contentType: string }> {
   if (!order.awb) throw new AppError(400, "Book the order before generating its shipping label.");
   const needsCourierLabel = await requiresCourierLabel(order);
+  const identityVersion = needsCourierLabel ? null : await courierIdentityVersion(order.courierId);
 
   // A cached label is only reusable if it was produced the way this order needs
   // one. Orders booked before this rule existed have a HOUSE label sitting in
@@ -49,7 +56,8 @@ export async function getOrderLabel(
   // A label is tied to the AWB printed into its barcode. Older rows may have a
   // labelUrl without this stamp, so treat those caches as stale and regenerate.
   const cacheMatchesAwb = typeof metadata.labelAwb === "string" && metadata.labelAwb === order.awb;
-  const cacheUsable = !!order.labelUrl && cacheMatchesAwb && (!needsCourierLabel || cacheIsCourierIssued);
+  const cacheUsable = !!order.labelUrl && cacheMatchesAwb && (!needsCourierLabel || cacheIsCourierIssued) &&
+    (needsCourierLabel || metadata.labelCourierIdentityVersion === identityVersion);
 
   if (cacheUsable) {
     try {
@@ -97,7 +105,7 @@ export async function getOrderLabel(
     .update(orders)
     .set({
       labelUrl: key,
-      metadata: sql`COALESCE(${orders.metadata}, '{}'::jsonb) || ${JSON.stringify({ labelSource: "house", labelAwb: order.awb, labelGenerated: true })}::jsonb || jsonb_build_object('labelGeneratedAt', coalesce(${orders.metadata}->>'labelGeneratedAt', ${new Date().toISOString()}::text))`,
+      metadata: sql`COALESCE(${orders.metadata}, '{}'::jsonb) || ${JSON.stringify({ labelSource: "house", labelAwb: order.awb, labelGenerated: true, labelCourierIdentityVersion: identityVersion })}::jsonb || jsonb_build_object('labelGeneratedAt', coalesce(${orders.metadata}->>'labelGeneratedAt', ${new Date().toISOString()}::text))`,
       updatedAt: new Date(),
     })
     .where(and(eq(orders.id, order.id), eq(orders.awb, order.awb!)));
@@ -117,9 +125,10 @@ export async function getOrderInvoice(
   order: OrderRow,
 ): Promise<{ buffer: Buffer; contentType: string }> {
   const metadata = (order.metadata as Record<string, unknown> | null) ?? null;
+  const identityVersion = await courierIdentityVersion(order.courierId);
   const cachedKey = typeof metadata?.invoiceUrl === "string" ? (metadata.invoiceUrl as string) : null;
 
-  if (cachedKey) {
+  if (cachedKey && metadata?.invoiceCourierIdentityVersion === identityVersion) {
     try {
       return await downloadDocument(cachedKey);
     } catch {
@@ -137,7 +146,7 @@ export async function getOrderInvoice(
   await db
     .update(orders)
     .set({
-      metadata: sql`COALESCE(${orders.metadata}, '{}'::jsonb) || ${JSON.stringify({ invoiceUrl: key })}::jsonb`,
+      metadata: sql`COALESCE(${orders.metadata}, '{}'::jsonb) || ${JSON.stringify({ invoiceUrl: key, invoiceCourierIdentityVersion: identityVersion })}::jsonb`,
       updatedAt: new Date(),
     })
     .where(eq(orders.id, order.id));

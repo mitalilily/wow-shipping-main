@@ -570,6 +570,14 @@ export function CreateOrderPage() {
       return;
     }
 
+    if (selectedCourier._orderType === "B2B" && selectedCourier.requiresInvoicePdf &&
+        data.invoices?.some((invoice) => !invoice.fileUrl)) {
+      setBusinessDetailsOpen(true);
+      setCurrentStep(1);
+      toast.error("This courier needs a PDF for each B2B invoice. Upload it under B2B / heavy shipment details.");
+      return;
+    }
+
     if (!data.pickupAddressId) {
       toast.error("Please select a pickup address");
       return;

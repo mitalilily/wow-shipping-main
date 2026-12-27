@@ -230,11 +230,6 @@ export const orderFormSchema = z
             path: ["invoices", i, "invoiceNumber"],
           });
         }
-        if (!inv.fileUrl) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom,
-            message: "Upload the B2B invoice PDF before booking",
-            path: ["invoices", i, "fileUrl"] });
-        }
         if (!inv.invoiceDate) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

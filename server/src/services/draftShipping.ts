@@ -273,6 +273,7 @@ async function fetchDraftCouriers(params: Parameters<typeof fetchAvailableCourie
 
   return b2bCouriers.map((c) => ({
     courierId: c.courierId,
+    requiresInvoicePdf: c.requiresInvoicePdf,
     name: c.name,
     serviceProviderId: c.serviceProviderId,
     serviceProvider: c.serviceProvider,

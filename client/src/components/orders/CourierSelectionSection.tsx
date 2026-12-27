@@ -384,6 +384,7 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
         ...parcel.map((c) => ({ ...c, _orderType: "B2C" as const, _selectionKey: `B2C:${c.courierId}` })),
         ...freight.map((c) => ({
           courierId: c.courierId,
+          requiresInvoicePdf: c.requiresInvoicePdf,
           name: c.name,
           serviceProvider: c.serviceProvider,
           serviceProviderDisplayName: c.serviceProviderDisplayName,

@@ -1,13 +1,14 @@
 import PDFDocument from "pdfkit";
 import { eq } from "drizzle-orm";
 import { db } from "../../config/db.js";
-import { orders, pickupAddresses, labelSettings, users } from "../../db/schema.js";
+import { orders, pickupAddresses, labelSettings, users, couriers } from "../../db/schema.js";
 import { generateBarcodePng } from "./barcode.js";
 import { fetchLogoBuffer } from "./labelGenerator.js";
 import { drawBlock, cityStateLine } from "./pdfText.js";
 import { formatIstDate } from "../../utils/istDate.js";
 import { sellerCourierName } from "../../utils/sellerFacing.js";
 import { brand } from "../../config/brand.js";
+import { courierPdfIcon } from "./courierIcon.js";
 
 type OrderRow = typeof orders.$inferSelect;
 
@@ -116,6 +117,7 @@ export interface InvoiceRenderData {
   deliveryAddress: OrderAddress;
   sellerName: string;
   logoBuffer: Buffer | null;
+  courierIconBuffer?: Buffer | null;
   pickupAddr: {
     contactName?: string | null;
     phone?: string | null;
@@ -155,6 +157,7 @@ export function renderInvoicePdf(data: InvoiceRenderData): Promise<Buffer> {
     deliveryAddress: d,
     sellerName,
     logoBuffer,
+    courierIconBuffer,
     pickupAddr,
     products,
     freightCharge,
@@ -243,7 +246,12 @@ export function renderInvoicePdf(data: InvoiceRenderData): Promise<Buffer> {
       const x = M + col * metaColW;
       const ry = metaTop + row * 30;
       doc.font("Helvetica").fontSize(7.5).fillColor(MUTED).text(label.toUpperCase(), x, ry, { width: metaColW - 8 });
-      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK).text(value, x, ry + 10, { width: metaColW - 8 });
+      if (label === "Courier" && courierIconBuffer) {
+        try { doc.image(courierIconBuffer, x, ry + 9, { fit: [15, 15] }); } catch { /* keep courier name */ }
+      }
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK)
+        .text(value, x + (label === "Courier" && courierIconBuffer ? 20 : 0), ry + 10,
+          { width: metaColW - 8 - (label === "Courier" && courierIconBuffer ? 20 : 0) });
     });
     y = metaTop + 30 * Math.ceil(metaPairs.length / 3) + 8;
 
@@ -496,6 +504,10 @@ export async function generateInvoice(order: OrderRow): Promise<Buffer> {
   // customer-facing document. Legacy/manual rows without a mapped courier get
   // the white-label platform name rather than leaking that internal route.
   const courierName = (await sellerCourierName(order.courierId)) ?? brand.name;
+  const courier = order.courierId
+    ? await db.query.couriers.findFirst({ where: eq(couriers.id, order.courierId) })
+    : null;
+  const courierIconBuffer = await courierPdfIcon(courier);
 
   return renderInvoicePdf({
     invoiceNumber: typeof (order.metadata as Record<string,unknown> | null)?.invoiceNumber === 'string' ? String((order.metadata as Record<string,unknown>).invoiceNumber) : undefined,
@@ -510,6 +522,7 @@ export async function generateInvoice(order: OrderRow): Promise<Buffer> {
     deliveryAddress,
     sellerName,
     logoBuffer,
+    courierIconBuffer,
     pickupAddr: pickupAddr ?? null,
     products,
     freightCharge,

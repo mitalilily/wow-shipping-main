@@ -46,6 +46,7 @@ function matchesLabelOnlyName(name: string): boolean {
  */
 export async function requiresCourierLabel(order: OrderRow): Promise<boolean> {
   if (order.serviceProvider === "shipmozo") return true;
+  if (order.orderType?.toUpperCase() === "B2B" && order.serviceProvider === "shiprocket") return true;
   if (order.courierId) {
     const [courier] = await db
       .select({ name: couriers.name, brandSlug: courierBrands.slug })

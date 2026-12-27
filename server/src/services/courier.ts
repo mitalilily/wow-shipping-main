@@ -44,6 +44,9 @@ export function courierDisplayName(courier: { name: string; metaData?: unknown }
   const value = (courier.metaData as Record<string, unknown> | null)?.displayName;
   return typeof value === "string" && value.trim() ? value.trim() : courier.name;
 }
+export function courierRequiresInvoicePdf(courier: { metaData?: unknown }): boolean {
+  return (courier.metaData as Record<string, unknown> | null)?.requiresInvoicePdf === true;
+}
 
 export const courierDisplayNameSql = sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})`;
 
@@ -51,6 +54,7 @@ export interface CourierListItem extends CourierBrandRef {
   id: string;
   name: string;
   originalName?: string;
+  requiresInvoicePdf?: boolean;
   serviceProvider: string;
   serviceProviderDisplayName: string;
   serviceProviderId?: string;
@@ -71,6 +75,7 @@ function toListItem(
     id: doc.id,
     name: courierDisplayName(doc),
     originalName: doc.name,
+    requiresInvoicePdf: courierRequiresInvoicePdf(doc),
     serviceProvider: doc.serviceProvider,
     serviceProviderDisplayName: accountName || provider.name,
     serviceProviderId:
@@ -378,18 +383,19 @@ async function assertBrandExists(brandId: string): Promise<void> {
 /** Partial update — currently the brand mapping, name and per-courier logo override. */
 export async function updateCourier(
   id: string,
-  data: { displayName?: string | null; brandId?: string | null; logo?: string | null },
+  data: { displayName?: string | null; requiresInvoicePdf?: boolean; brandId?: string | null; logo?: string | null },
 ): Promise<CourierRow> {
   if (data.brandId) await assertBrandExists(data.brandId);
 
   const patch: Partial<typeof couriers.$inferInsert> = {
     updatedAt: new Date(),
   };
-  if (data.displayName !== undefined) {
+  if (data.displayName !== undefined || data.requiresInvoicePdf !== undefined) {
     const existing = await db.query.couriers.findFirst({ where: eq(couriers.id, id) });
     if (!existing) throw new CourierError(404, "Courier not found");
     patch.metaData = { ...(existing.metaData as Record<string, unknown> || {}),
-      displayName: data.displayName?.trim() || null };
+      ...(data.displayName !== undefined ? { displayName: data.displayName?.trim() || null } : {}),
+      ...(data.requiresInvoicePdf !== undefined ? { requiresInvoicePdf: data.requiresInvoicePdf } : {}) };
   }
   if (data.brandId !== undefined) patch.brandId = data.brandId;
   if (data.logo !== undefined) patch.logo = data.logo;

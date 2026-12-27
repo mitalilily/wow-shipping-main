@@ -75,6 +75,7 @@ export default function CouriersPage() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editing, setEditing] = useState<CourierListItem | null>(null);
   const [displayName, setDisplayName] = useState("");
+  const [requiresInvoicePdf, setRequiresInvoicePdf] = useState(false);
   const [iconFile, setIconFile] = useState<File | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -82,7 +83,7 @@ export default function CouriersPage() {
     if (!editing) return;
     setSavingEdit(true);
     try {
-      await updateCourier.mutateAsync({ id: editing.id, payload: { displayName: displayName.trim() || null } });
+      await updateCourier.mutateAsync({ id: editing.id, payload: { displayName: displayName.trim() || null, requiresInvoicePdf } });
       if (iconFile) await couriersApi.uploadIcon(editing.id, iconFile);
       await queryClient.invalidateQueries({ queryKey: COURIERS_KEY });
       message.success("Courier display updated");
@@ -207,6 +208,7 @@ export default function CouriersPage() {
         <Button size="small" aria-label={`Edit ${record.name}`} icon={<Pencil size={14} />} onClick={() => {
           setEditing(record);
           setDisplayName(record.name === record.originalName ? "" : record.name);
+          setRequiresInvoicePdf(record.requiresInvoicePdf);
           setIconFile(null);
         }} />
         <Popconfirm
@@ -435,6 +437,10 @@ export default function CouriersPage() {
           <label className="block text-sm font-medium text-slate-800">Courier icon (PNG, JPEG or WebP; max 2 MB)
             <input type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block w-full text-sm"
               onChange={(event) => setIconFile(event.target.files?.[0] || null)} />
+          </label>
+          <label className="flex items-start gap-2 text-sm text-slate-800"><input type="checkbox" className="mt-1" checked={requiresInvoicePdf}
+            onChange={(event) => setRequiresInvoicePdf(event.target.checked)} />
+            Require an invoice PDF when booking B2B with this courier
           </label>
           {editing.logo && <img src={editing.logo} alt="Current courier icon" className="h-12 w-12 rounded-lg object-contain" />}
         </div>}

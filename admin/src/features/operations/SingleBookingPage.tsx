@@ -727,8 +727,8 @@ export default function SingleBookingPage() {
                     <Form.Item name={[name, "invoiceValue"]} label="Invoice value (₹)" rules={orderType === "B2B" ? required : []}><InputNumber min={0} className="!w-full" /></Form.Item>
                     <Form.Item name={[name, "ebn"]} label="E-way bill number"><Input /></Form.Item>
                     <Form.Item name={[name, "ebnExpiry"]} label="E-way bill expiry"><Input type="date" /></Form.Item>
-                    <Form.Item name={[name, "fileUrl"]} hidden rules={orderType === "B2B" ? required : []}><Input /></Form.Item>
-                    <label className="text-sm font-medium text-slate-800">Invoice PDF {orderType === "B2B" ? "(required)" : "(optional)"}
+                    <Form.Item name={[name, "fileUrl"]} hidden rules={orderType === "B2B" && selectedRate?.requiresInvoicePdf ? required : []}><Input /></Form.Item>
+                    <label className="text-sm font-medium text-slate-800">Invoice PDF {orderType === "B2B" && selectedRate?.requiresInvoicePdf ? "(required by selected courier)" : "(optional)"}
                       <input type="file" accept={orderType === "B2B" ? ".pdf,application/pdf" : ".pdf,.png,.jpg,.jpeg"} className="mt-1 block w-full text-sm" onChange={async (event) => {
                         const file = event.target.files?.[0];
                         if (!file) return;

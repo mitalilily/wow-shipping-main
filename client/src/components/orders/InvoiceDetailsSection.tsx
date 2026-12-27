@@ -233,7 +233,7 @@ function InvoiceRow({
       <div className="mt-3">
         <label className="block text-xs font-semibold text-foreground mb-1.5">
           Invoice PDF
-          <span className="text-muted font-normal ml-1">{isB2B ? "(required for B2B)" : "(optional)"}</span>
+          <span className="text-muted font-normal ml-1">{isB2B ? "(required when the selected courier asks for it)" : "(optional)"}</span>
         </label>
         <input
           ref={fileInputRef}

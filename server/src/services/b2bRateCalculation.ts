@@ -11,7 +11,7 @@ import {
 import { checkServiceability } from "./serviceability.js";
 import logger from "../config/logger.js";
 import { brandFor } from "../config/courierBrands.js";
-import { courierDisplayName, resolveCourierLogo } from "./courier.js";
+import { courierDisplayName, courierRequiresInvoicePdf, resolveCourierLogo } from "./courier.js";
 import { AppError } from "../utils/AppError.js";
 
 const TAG = "[B2bRateCalculation]";
@@ -83,6 +83,7 @@ export interface B2bRateResult {
 
 export interface B2bAvailableCourier {
   courierId: string;
+  requiresInvoicePdf: boolean;
   name: string;
   serviceProvider: string;
   /** `service_providers.id` — the account this rate is bound to. */
@@ -410,6 +411,7 @@ export async function fetchB2bAvailableCouriers(
       const provider = brandFor(account?.slug ?? courier.serviceProvider);
       results.push({
         courierId: courier.id,
+        requiresInvoicePdf: courierRequiresInvoicePdf(courier),
         name: courierDisplayName(courier),
         serviceProvider: courier.serviceProvider,
         serviceProviderId: account?.id ?? courier.accountId,

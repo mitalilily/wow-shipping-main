@@ -8,6 +8,7 @@ import { labelDefaults } from "../operationalSettings.js";
 import { generateBarcodePng } from "./barcode.js";
 import { downloadDocument } from "../storage.js";
 import { courierDisplayName } from "../courier.js";
+import { courierPdfIcon } from "./courierIcon.js";
 import { drawBlock, drawStack, measureBlock, cityStateLine } from "./pdfText.js";
 import logger from "../../config/logger.js";
 import { formatIstDate } from "../../utils/istDate.js";
@@ -159,6 +160,7 @@ export interface LabelRenderData {
   awbBarcodePng: Buffer | null;
   orderBarcodePng: Buffer | null;
   logoBuffer: Buffer | null;
+  courierIconBuffer?: Buffer | null;
 }
 
 const INK = "#0f172a"; // near-black, slightly warm
@@ -193,6 +195,7 @@ export function renderLabelPdf(data: LabelRenderData): Promise<Buffer> {
     awbBarcodePng,
     orderBarcodePng,
     logoBuffer,
+    courierIconBuffer,
   } = data;
 
   return new Promise((resolve, reject) => {
@@ -266,10 +269,16 @@ export function renderLabelPdf(data: LabelRenderData): Promise<Buffer> {
     const courier = (serviceProvider || "").toUpperCase();
     if (courier) {
       y += 3;
+      const iconTop = y;
       doc.fontSize(8.5).font("Helvetica-Bold").fillColor(MUTED);
+      if (courierIconBuffer) {
+        try { doc.image(courierIconBuffer, L, y, { fit: [14, 14] }); } catch { /* invalid image: keep courier name */ }
+      }
       // Two lines max: some courier service names ("… 500 G SURFACE PREMIUM
       // EXPRESS") wrap, and a fixed advance printed them through the divider.
-      y = drawStack(doc, [courier], L, y, { width: CW, maxBottom: y + doc.currentLineHeight() * 2 });
+      y = drawStack(doc, [courier], L + (courierIconBuffer ? 19 : 0), y,
+        { width: CW - (courierIconBuffer ? 19 : 0), maxBottom: y + doc.currentLineHeight() * 2 });
+      if (courierIconBuffer) y = Math.max(y, iconTop + 14);
     }
     divider(4, 7);
 
@@ -595,7 +604,7 @@ export async function generateLabel(order: OrderRow): Promise<Buffer> {
 
   // Pre-generate barcode images and fetch logo in parallel.
   // Bars only (includetext: false); the human-readable number is drawn in PDFKit.
-  const [orderBarcodePng, awbBarcodePng, logoBuffer] = await Promise.all([
+  const [orderBarcodePng, awbBarcodePng, logoBuffer, courierIconBuffer] = await Promise.all([
     !s.hideCustomerOrderBar && order.orderId
       ? generateBarcodePng(order.orderId, { height: 7, scale: 3, includetext: false }).catch((err) => {
           logger.warn(`[LabelGen] Order barcode failed: ${err}`);
@@ -609,6 +618,7 @@ export async function generateLabel(order: OrderRow): Promise<Buffer> {
         })
       : null,
     s.showLogo ? fetchLogoBuffer(s.logoUrl) : null,
+    courierPdfIcon(courier),
   ]);
 
   const rto: OrderAddress | null =
@@ -646,6 +656,7 @@ export async function generateLabel(order: OrderRow): Promise<Buffer> {
     awbBarcodePng,
     orderBarcodePng,
     logoBuffer,
+    courierIconBuffer,
   });
 }
 

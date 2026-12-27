@@ -11,6 +11,7 @@ import { createWalletTransaction } from "./wallet.js";
 import { dispatchWebhookEvent } from "./webhook.js";
 import { notifyAsync, notifyAdmins } from "./notificationService.js";
 import { getOrderLabel } from "./documents/index.js";
+import { courierRequiresInvoicePdf } from "./courier.js";
 import logger from "../config/logger.js";
 import { AppError } from "../utils/AppError.js";
 import { courierRejectionMessage } from "../utils/sellerFacing.js";
@@ -281,6 +282,9 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderRow> {
     throw new OrderCreationError(400, `Courier ${courier.name} is currently disabled`);
   }
   if (!courier.businessType?.includes(input.orderType.toLowerCase())) throw new OrderCreationError(400, "Courier is not enabled for this shipment type");
+  if (input.orderType === "B2B" && courierRequiresInvoicePdf(courier) &&
+      input.invoices?.some((invoice) => !/^order-invoices\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.pdf$/i.test(invoice.fileUrl || "")))
+    throw new OrderCreationError(400, "This courier requires a PDF for every B2B invoice. Open the draft and upload each invoice before booking.");
 
   // ── 2. Duplicate order ID check (per-seller uniqueness) ──
   // When shipping a draft, the draft row itself carries this orderId — it must

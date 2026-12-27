@@ -5,6 +5,7 @@ export interface CourierListItem {
   id: string;
   name: string;
   originalName: string;
+  requiresInvoicePdf: boolean;
   serviceProvider: string;
   serviceProviderDisplayName: string;
   /** courier_brands row this courier is mapped to, null when unmapped. */
@@ -40,6 +41,7 @@ export interface CreateCourierPayload {
 export interface UpdateCourierPayload {
   name?: string;
   displayName?: string | null;
+  requiresInvoicePdf?: boolean;
   brandId?: string | null;
   logo?: string | null;
 }

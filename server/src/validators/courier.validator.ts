@@ -32,6 +32,7 @@ export const createCourierValidation = [
 export const updateCourierValidation = [
   param("id").isUUID().withMessage("Invalid courier ID"),
   body("displayName").optional({ values: "null" }).isString().trim().isLength({ max: 100 }).withMessage("Display name must be at most 100 characters"),
+  body("requiresInvoicePdf").optional().isBoolean().withMessage("Invoice PDF setting must be true or false"),
   body("brandId").optional({ values: "null" }).isUUID().withMessage("Invalid brand ID"),
   body("logo").optional({ values: "null" }).isString(),
 ];

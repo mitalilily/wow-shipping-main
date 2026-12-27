@@ -33,6 +33,11 @@ export function validateBookingInput(input: CreateOrderInput): void {
   }
   if (input.orderType === "B2B") {
     if (!input.companyName?.trim() || !input.packages?.length || !input.invoices?.length) fail("B2B company, boxes and invoices are required");
+    for (const invoice of input.invoices ?? []) {
+      if (!invoice.invoiceNumber?.trim()) fail("Enter every B2B invoice number before booking");
+      if (!normalizeDate(invoice.invoiceDate)) fail("Enter every B2B invoice date before booking");
+      if (!Number.isFinite(invoice.invoiceValue) || invoice.invoiceValue < 0) fail("Enter every B2B invoice value before booking");
+    }
     for (const p of input.packages!) if (![p.weight, p.length, p.breadth, p.height].every(n => Number.isFinite(n) && n > 0) ||
       (p.quantity != null && (!Number.isInteger(p.quantity) || p.quantity <= 0))) fail("Invalid B2B package details");
   }
