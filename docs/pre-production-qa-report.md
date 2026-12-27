@@ -4,6 +4,8 @@
 
 **No-go for release sign-off.** These are targeted fixes, not proof of a complete booking or payment lifecycle. No real shipment, import, payment or access change was made during this pass. The live database was inspected read-only for the pending order and AU 2000 rate mapping.
 
+The targeted fixes were deployed to VPS release `20261227T103805Z` after a database backup. The public API health endpoint, seller sign-in page and admin page returned HTTP 200. This is a deployment smoke check, not full workflow verification.
+
 ## Fixed in this change set
 
 | Finding | Change | Evidence |
@@ -25,7 +27,7 @@ All server unit tests passed: **262 passed, 1 skipped, 0 failed**. Seller and ad
 
 ## Still blocking sign-off
 
-1. **Booking pending:** Live order `d89a41b3-c327-4da9-88b5-19f7eea3013b` is still `booking_pending`, with provider order ID `46966AP710666917447` and no AWB. The stored journal state is `pushed`. Only one saved `detail` response was found, with no saved `assign` response. Obtain courier confirmation safely; do not retry booking or mark it booked from HTTP 200 alone.
+1. **Booking pending:** Live order `d89a41b3-c327-4da9-88b5-19f7eea3013b` is still `booking_pending`, with provider order ID `46966AP710666917447` and no AWB. The stored journal state is `pushed`. Only one saved `detail` response was found, with no saved `assign` response. A fresh read-only courier detail request on 27 December returned `NEW_ORDER` with no AWB. Obtain courier confirmation safely; do not retry booking or mark it booked from HTTP 200 alone.
 2. **Real booking proof:** No permitted end-to-end test has confirmed provider acceptance, AWB, wallet reservation/confirmation, failure recovery and duplicate prevention for Shipmozo, SkyNet and M5C.
 3. **Rate configuration:** Basic B2C and B2B pricing are empty in the observed admin state. The UI now explains this, but seller booking cannot be declared ready until the admin enters prices.
 4. **Courier Selection:** Seller activation and per-courier RTO/ODA controls have no production backend. The misleading setting was replaced by read-only availability; this requested control still needs a designed implementation and isolated test.
