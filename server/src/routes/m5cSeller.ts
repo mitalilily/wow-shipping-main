@@ -23,6 +23,7 @@ import { asyncHandler } from "../middleware/asyncHandler.js";
 import { AppError } from "../utils/AppError.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
 import { m5cPdf } from "../services/m5c.js";
+import { m5cWhiteLabel } from "../services/m5cWhiteLabel.js";
 import {
   rows,
   openInternational,
@@ -121,9 +122,9 @@ export async function m5cOrderLabel(user: string, id: string) {
   return cachedInternationalPdf(
     user,
     id,
-    "m5c-label",
+    "m5c-white-label-v1",
     JSON.stringify(booking.result),
-    async () => m5cPdf(booking.result.shipmentDetails[0].PDF),
+    async () => m5cWhiteLabel(m5cPdf(booking.result.shipmentDetails[0].PDF)),
   );
 }
 m5cSellerRouter.get(

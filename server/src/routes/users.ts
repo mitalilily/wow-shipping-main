@@ -10,7 +10,9 @@ import {
   handleAdminResetUserPassword,
 } from "../controllers/teamMember.controller.js";
 import { handleAdminListUserIntegrations } from "../controllers/storeIntegration.controller.js";
-import { requireAdminAuth } from "../middleware/auth.js";
+import { requireAdminAuth, requireSuperadminAuth } from "../middleware/auth.js";
+import { createSellerViewTicket } from "../services/sellerView.js";
+import { recordAudit } from "../utils/auditLog.js";
 import { requireAdminPermission } from "../middleware/requireAdminPermission.js";
 import { attachAdminScope } from "../middleware/adminScope.js";
 import { listUsersValidation, updateCodRemittanceCycleValidation, updateGlobalCodRemittanceCycleValidation, userIdValidation } from "../validators/user.validator.js";
@@ -25,6 +27,15 @@ const router = Router();
 router.use(requireAdminAuth);
 // Seller scoping for staff admins (superadmin is unrestricted).
 router.use(attachAdminScope);
+
+router.post("/:id/seller-view", requireSuperadminAuth, userIdValidation, validate, asyncHandler(async (req, res) => {
+  const ticket = await createSellerViewTicket(req.actorId!, req.params.id);
+  const url = new URL("/admin-view", process.env.CLIENT_URL || "https://app.wowshippings.com");
+  url.hash = ticket;
+  recordAudit(req, { action: "seller.enter_view", targetType: "User", targetId: req.params.id, sellerId: req.params.id });
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ url: url.toString() });
+}));
 
 router.get("/", listUsersValidation, validate, asyncHandler(handleListUsers));
 router.patch(

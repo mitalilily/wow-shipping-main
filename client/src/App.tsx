@@ -19,6 +19,7 @@ import { ContactPage } from "./pages/landing/ContactPage";
 import { PartnersPage } from "./pages/landing/PartnersPage";
 import { PrivacyPage } from "./pages/landing/PrivacyPage";
 import { SignUpPage } from "./pages/SignUpPage";
+import { AdminViewPage } from "./pages/AdminViewPage";
 import { SellerHomePage } from "./pages/SellerHomePage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
@@ -70,6 +71,7 @@ function App() {
       {/* Auth */}
       <Route path="/demo" element={<Navigate to="/signup" replace />} />
       <Route path="/signup" element={<SignUpPage />} />
+      <Route path="/admin-view" element={<AdminViewPage />} />
       <Route path="/developers/api" element={<ApiDocsPage />} />
       <Route path="/api/docs" element={<Navigate to="/developers/api" replace />} />
       <Route

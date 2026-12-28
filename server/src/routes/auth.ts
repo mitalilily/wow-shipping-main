@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { endSellerViewSession, redeemSellerViewTicket } from "../services/sellerView.js";
+import { AppError } from "../utils/AppError.js";
 import { requireAuth } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
@@ -26,6 +28,17 @@ import {
 } from "../controllers/auth.controller.js";
 
 const router = Router();
+
+router.post("/admin-view/redeem", loginLimiter, asyncHandler(async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await redeemSellerViewTicket(req.body?.ticket));
+}));
+router.post("/admin-view/exit", requireAuth, asyncHandler(async (_req, res) => {
+  if (!res.locals.sellerViewSessionId) throw new AppError(403, "No admin seller view is active");
+  await endSellerViewSession(res.locals.sellerViewSessionId);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ exited: true });
+}));
 
 // OTP flow
 router.post("/send-otp", otpSendLimiter, sendOtpValidation, validate, asyncHandler(handleSendOtp));

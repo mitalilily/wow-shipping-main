@@ -1,8 +1,9 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
+import { adminViewToken, clearAdminViewToken } from "./adminView";
 
 // ── In-memory access token ──
-// Stored in a module-level variable so it's never written to localStorage/sessionStorage.
-// It is cleared on page refresh, which triggers a silent re-auth via the httpOnly refresh cookie.
+// Normal seller tokens stay in memory. A delegated admin view uses tab-scoped
+// session storage so a page reload cannot silently become a different seller.
 
 let accessToken: string | null = null;
 
@@ -117,6 +118,13 @@ api.interceptors.response.use(
      * had open. Anything carrying a domain `code` is that kind of failure.
      */
     const isOurAuthFailure = !err.response?.data?.code;
+
+    if (is401 && hadToken && isOurAuthFailure && adminViewToken()) {
+      clearAdminViewToken();
+      setAccessToken(null);
+      onSessionExpired?.();
+      return Promise.reject(err);
+    }
 
     // Only refresh if the request had a token (expired token scenario).
     // Skip for login/public endpoints where 401 means bad credentials.

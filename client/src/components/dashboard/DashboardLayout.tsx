@@ -4,8 +4,11 @@ import { ConfigProvider } from "antd";
 import { Sidebar } from "./Sidebar";
 import { DashboardHeader } from "./DashboardHeader";
 import { getThemeVarsStyle, getAntdTheme, lightColors } from "@/theme";
+import { useAuth } from "@/contexts/AuthContext";
+import { authApi } from "@/lib/authApi";
 
 export function DashboardLayout() {
+  const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const mode = "light" as const;
@@ -66,6 +69,15 @@ export function DashboardLayout() {
         />
 
         <div className="flex-1 flex flex-col min-w-0">
+          {user?.adminView && <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-100 px-5 py-2 text-sm font-semibold text-amber-950">
+            <span>Admin view · {user.name || user.sellerCode || "Seller"}</span>
+            <button type="button" className="rounded-lg border border-amber-600 bg-white px-3 py-1 text-amber-950 hover:bg-amber-50" onClick={async () => {
+              try { await authApi.exitAdminView(); } finally {
+                window.close();
+                if (!window.closed) window.location.replace(window.location.hostname.startsWith("app.") ? window.location.origin.replace("app.", "admin.") : "/signup");
+              }
+            }}>Exit seller view</button>
+          </div>}
           <DashboardHeader
             onMobileMenuOpen={() => setMobileOpen(true)}
             sidebarCollapsed={sidebarCollapsed}

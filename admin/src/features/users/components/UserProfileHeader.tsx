@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Tag, Switch, Popconfirm, Select, Tooltip, message } from "antd";
-import { Crown, Wallet, ArrowUpCircle, ArrowDownCircle, History, KeyRound } from "lucide-react";
+import { Crown, Wallet, ArrowUpCircle, ArrowDownCircle, History, KeyRound, ExternalLink } from "lucide-react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { PLAN_COLORS } from "@/lib/config";
 import { formatCurrency } from "@/lib/utils";
@@ -22,12 +24,28 @@ interface UserProfileHeaderProps {
 }
 
 export function UserProfileHeader({ user, kycStatus }: UserProfileHeaderProps) {
+  const { isSuperadmin } = useAuth();
   const toggleActive = useToggleUserActive();
   const updatePlan = useUpdateUserPlan();
   const resetPassword = useResetUserPassword();
   const { data: plansData } = usePlans({ isActive: true });
   const activePlans = plansData?.plans ?? [];
   const [tempPwd, setTempPwd] = useState<string | null>(null);
+  const [enteringSeller, setEnteringSeller] = useState(false);
+
+  async function handleEnterSeller() {
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) { message.error("Allow pop-ups to open the seller panel in a new tab."); return; }
+    tab.opener = null;
+    setEnteringSeller(true);
+    try {
+      const { data } = await api.post<{ url: string }>(`/users/${user.id}/seller-view`);
+      tab.location.replace(data.url);
+    } catch (err) {
+      tab.close();
+      message.error((err as { response?: { data?: { error?: string } } })?.response?.data?.error || "Could not open the seller panel");
+    } finally { setEnteringSeller(false); }
+  }
 
   async function handleResetPassword() {
     try {
@@ -180,7 +198,7 @@ export function UserProfileHeader({ user, kycStatus }: UserProfileHeaderProps) {
             {formatCurrency(walletBalance)}
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
           <Tooltip title="Transaction History">
             <button
               type="button"
@@ -191,6 +209,15 @@ export function UserProfileHeader({ user, kycStatus }: UserProfileHeaderProps) {
               History
             </button>
           </Tooltip>
+          {isSuperadmin && <button
+            type="button"
+            disabled={!user.isActive || enteringSeller}
+            onClick={handleEnterSeller}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-primary/50 bg-primary-bg text-xs font-semibold text-primary hover:border-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
+          >
+            <ExternalLink size={13} />
+            {enteringSeller ? "Opening…" : "Enter seller panel"}
+          </button>}
           <button
             type="button"
             onClick={() => setAdjustType("credit")}

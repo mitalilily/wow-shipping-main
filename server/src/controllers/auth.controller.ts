@@ -452,7 +452,7 @@ export async function handleRefresh(req: Request, res: Response) {
 export async function handleGetMe(req: Request, res: Response) {
   // For team members, `req.actorId` is the member's own id; for owners it
   // equals `req.userId`. /me always returns the *actual* logged-in user.
-  const actorId = req.actorId ?? req.userId;
+  const actorId = res.locals.adminSellerView ? req.userId : req.actorId ?? req.userId;
   logger.info(`[Auth] GET /me from ip=${req.ip} actorId=${actorId ?? "none"}`);
   if (!actorId) {
     logger.warn("[Auth] get-me failed: no actor on request");
@@ -472,7 +472,7 @@ export async function handleGetMe(req: Request, res: Response) {
     throw new AppError(404, "User not found");
   }
   logger.info(`[Auth] get-me success for actorId=${actorId}`);
-  res.json({ user: { ...formatUser(user), sellerCode, hasPassword } });
+  res.json({ user: { ...formatUser(user), sellerCode, hasPassword, adminView: !!res.locals.adminSellerView } });
 }
 
 // ── Change own password handler ──

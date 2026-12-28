@@ -1,4 +1,5 @@
 import { api, setAccessToken, getAccessToken } from "./api";
+import { adminViewMode, adminViewToken, clearAdminViewToken, resetAdminViewMode } from "./adminView";
 import type { User } from "@/contexts/AuthContext";
 
 export const authApi = {
@@ -6,7 +7,11 @@ export const authApi = {
 
   getSession: async (): Promise<User | null> => {
     try {
+      if (window.location.pathname === "/admin-view") return null;
       sessionStorage.removeItem("wowshipping:demo-mode");
+      const delegated = adminViewToken();
+      if (adminViewMode() && !delegated) return null;
+      if (delegated && !getAccessToken()) setAccessToken(delegated);
       // After page refresh the in-memory token is gone.
       // Proactively call /refresh to restore it before hitting /me,
       // avoiding a wasted 401 → refresh → retry cycle.
@@ -22,7 +27,7 @@ export const authApi = {
     } catch (err) {
       // 401 = genuinely unauthenticated (expired/invalid token) → return null (no retry needed)
       // 5xx / network errors = transient → re-throw so TanStack Query retries
-      const status = (err as any)?.status;
+      const status = (err as any)?.response?.status ?? (err as any)?.status;
       if (status && status >= 400 && status < 500) return null;
       throw err;
     }
@@ -44,6 +49,7 @@ export const authApi = {
       code: params.code,
     });
     sessionStorage.removeItem("wowshipping:demo-mode");
+    resetAdminViewMode();
     setAccessToken(data.accessToken);
     return { user: data.user as User, isNewUser: data.isNewUser };
   },
@@ -59,6 +65,7 @@ export const authApi = {
       password: params.password,
     });
     sessionStorage.removeItem("wowshipping:demo-mode");
+    resetAdminViewMode();
     setAccessToken(data.accessToken);
     return { user: data.user as User };
   },
@@ -70,6 +77,7 @@ export const authApi = {
   }): Promise<{ user: User; isNewUser: boolean }> => {
     const { data } = await api.post("/auth/google", params);
     sessionStorage.removeItem("wowshipping:demo-mode");
+    resetAdminViewMode();
     setAccessToken(data.accessToken);
     return { user: data.user as User, isNewUser: data.isNewUser };
   },
@@ -87,12 +95,15 @@ export const authApi = {
 
   logout: async (): Promise<void> => {
     try {
-      await api.post(
-        "/auth/logout",
-      );
+      await api.post(adminViewToken() ? "/auth/admin-view/exit" : "/auth/logout");
     } finally {
+      clearAdminViewToken();
       setAccessToken(null);
       sessionStorage.removeItem("wowshipping:demo-mode");
     }
+  },
+  exitAdminView: async (): Promise<void> => {
+    try { await api.post("/auth/admin-view/exit"); }
+    finally { clearAdminViewToken(); setAccessToken(null); }
   },
 };

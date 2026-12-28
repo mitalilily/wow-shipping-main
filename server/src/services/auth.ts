@@ -58,6 +58,7 @@ export interface AccessTokenPayload {
   userId: string;
   role: UserRole;
   actorId?: string;
+  sellerViewSessionId?: string;
   demo?: boolean;
 }
 

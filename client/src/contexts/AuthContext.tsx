@@ -29,6 +29,7 @@ export interface User {
   onboardingComplete: boolean;
   hasPassword: boolean;
   isDemo?: boolean;
+  adminView?: boolean;
 }
 
 interface AuthContextType {

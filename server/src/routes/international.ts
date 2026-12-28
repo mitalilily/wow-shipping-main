@@ -588,12 +588,12 @@ internationalRouter.get(
       if (kind !== "label")
         throw new AppError(
           409,
-          "M5C supplies the carrier label. Obtain customs invoice and packing list from your export documents.",
+          "The courier supplies the carrier label. Obtain customs invoice and packing list from your export documents.",
         );
       const pdf = await m5cOrderLabel(req.userId!, row.id);
       res.set({
         "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="M5C-label.pdf"',
+        "Content-Disposition": 'attachment; filename="shipping-label.pdf"',
         "Cache-Control": "no-store",
       });
       res.send(pdf);

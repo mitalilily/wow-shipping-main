@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, AuthError } from "../services/auth.js";
 import { UserRole } from "../models/User.js";
 import logger from "../config/logger.js";
+import { auditSellerViewRequest, validateSellerViewSession } from "../services/sellerView.js";
 
 function extractBearerToken(req: Request): string | undefined {
   const header = req.headers.authorization;
@@ -64,10 +65,32 @@ function requireRoles(...allowed: UserRole[]) {
         res.locals.isDemo = true;
       }
 
-      req.userId = decoded.userId;
-      req.actorId = decoded.actorId ?? decoded.userId;
-      req.userRole = decoded.role;
-      next();
+      const proceed = () => {
+        req.userId = decoded.userId;
+        req.actorId = decoded.actorId ?? decoded.userId;
+        req.userRole = decoded.role;
+        next();
+      };
+      if (decoded.sellerViewSessionId) {
+        if (decoded.role !== UserRole.USER || !decoded.actorId) {
+          res.status(401).json({ error: "Invalid seller view" });
+          return;
+        }
+        if (/^\/api\/auth\/(change-password|onboarding)(?:\/|$)/.test(req.originalUrl.split("?")[0])) {
+          res.status(403).json({ error: "Account security settings are unavailable in seller view" });
+          return;
+        }
+        void validateSellerViewSession(decoded).then(({ admin }) => {
+          res.locals.adminSellerView = true;
+          res.locals.sellerViewSessionId = decoded.sellerViewSessionId;
+          auditSellerViewRequest(req, res, admin, decoded.userId);
+          proceed();
+        }).catch(err => {
+          res.status(err?.status || 401).json({ error: err?.message || "Seller view has expired" });
+        });
+        return;
+      }
+      proceed();
     } catch (err) {
       if (err instanceof AuthError) {
         logger.warn(
