@@ -90,6 +90,7 @@ export interface HandlingTier {
 export interface B2bAdditionalCharge {
   id: string;
   plan: string;
+  courierId: string;
   courier: { id: string; name: string; serviceProvider: string };
   serviceProvider: string;
   awbCharges: number;
