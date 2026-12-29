@@ -27,6 +27,7 @@ import {
 import { api, publicApi } from "@/lib/api";
 import { useUsers } from "@/features/users/queries";
 import { formatCurrency } from "@/lib/utils";
+import CourierBrandLogo from "@/components/common/CourierBrandLogo";
 type Row = Record<string, any>;
 const required = [{ required: true, message: "This field is required" }];
 const errorText = (e: any) =>
@@ -918,9 +919,9 @@ export default function SingleBookingPage() {
         </aside>
       </div>
       <Modal
-        title="Select a Courier"
+        title="Select Courier Partner"
         open={rateOpen}
-        width={760}
+        width={1000}
         onCancel={() => setRateOpen(false)}
         footer={
           <Button
@@ -939,25 +940,31 @@ export default function SingleBookingPage() {
           </Button>
         }
       >
-        <div className="portal-rate-cards">
-          {rates.map((r) => (
-            <button
-              type="button"
-              className={chosen === r.courierId ? "is-selected" : ""}
-              key={r.courierId}
-              onClick={() => setChosen(r.courierId)}
-            >
-              <Truck size={23} />
-              <div>
-                <b>{r.name}</b>
-                <small>
-                  Chargeable weight: {Number(r.chargeableWeight) / 1000} kg ·
-                  Zone {r.zone.code}
-                </small>
-              </div>
-              <strong>{formatCurrency(r.rate.totalCharge)}</strong>
-            </button>
-          ))}
+        <div className="admin-courier-picker">
+          <div className="wow-courier-summary">
+            <span><Truck size={15} /> <strong>{rates.length} options</strong></span>
+            {rates[0]?.chargeableWeight && <span><Package size={15} /> {Number(rates[0].chargeableWeight).toLocaleString("en-IN")} g · {rates[0].zone?.name || rates[0].zone?.code}</span>}
+          </div>
+          <div className="wow-courier-list" role="radiogroup" aria-label="Available courier services">
+            {rates.map((r) => {
+              const active = chosen === r.courierId;
+              return <div className={`wow-courier-option${active ? " is-selected" : ""}`} key={r.courierId}>
+                <button type="button" role="radio" aria-checked={active} onClick={() => setChosen(r.courierId)}>
+                  <span className="wow-courier-radio" aria-hidden="true" />
+                  <CourierBrandLogo name={r.name} logoUrl={r.logo} />
+                  <strong className="wow-courier-name" title={r.name}>{r.name}</strong>
+                  <span className="wow-courier-price"><strong>{formatCurrency(r.rate.totalCharge)}</strong><small>Shipping</small></span>
+                </button>
+                {active && <div className="wow-courier-breakdown">
+                  <div className="wow-courier-breakdown-heading"><strong>Rate breakdown</strong><span>Chargeable: {Number(r.chargeableWeight).toLocaleString("en-IN")} g</span></div>
+                  <div><span>Freight charge</span><span>{formatCurrency(r.rate.freightCharge ?? r.rate.forward ?? r.rate.totalCharge)}</span></div>
+                  {Number(r.rate.codCharges) > 0 && <div><span>COD charge</span><span>{formatCurrency(r.rate.codCharges)}</span></div>}
+                  {Number(r.rate.otherCharges) > 0 && <div><span>Other charges</span><span>{formatCurrency(r.rate.otherCharges)}</span></div>}
+                  <div className="wow-courier-total"><strong>Total</strong><strong>{formatCurrency(r.rate.totalCharge)}</strong></div>
+                </div>}
+              </div>;
+            })}
+          </div>
         </div>
       </Modal>
     </Form>

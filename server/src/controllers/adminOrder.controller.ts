@@ -8,6 +8,7 @@ import { effectiveOrderCreatedAt } from "../utils/orderSort.js";
 import { addDateRangeFilters } from "../utils/dateFilters.js";
 import { portalStageExpression } from '../services/portalDashboard.js';
 import { AppError } from '../utils/AppError.js';
+import { getCourierDisplayMap } from '../services/courier.js';
 
 const ORDER_SORT_FIELDS = ["createdAt", "orderAmount", "rate.totalCharge", "status"];
 
@@ -125,8 +126,9 @@ export async function handleAdminListOrders(req: Request, res: Response) {
   ]);
 
   // Reshape rows so the user is nested on the order (mirror old populate behaviour).
+  const courierDisplay = await getCourierDisplayMap(rows.map((r) => r.order.courierId));
   const shapedOrders = rows.map((r) => ({
-    ...serializeOrder(r.order, null, null, "admin"),
+    ...serializeOrder(r.order, courierDisplay.get(r.order.courierId ?? "")?.name, courierDisplay.get(r.order.courierId ?? "")?.logo, "admin"),
     createdAt: r.displayCreatedAt ?? r.order.createdAt,
     user: r.user,
     pickupAddress: r.pickupAddress,
@@ -191,7 +193,9 @@ export async function handleAdminGetOrderById(req: Request, res: Response) {
   // assignment, even with a direct link.
   req.adminScope?.assertCanAccessSeller(rows[0].order.userId);
 
-  const order = { ...serializeOrder(rows[0].order, null, null, "admin"), user: rows[0].user };
+  const courierDisplay = await getCourierDisplayMap([rows[0].order.courierId]);
+  const courier = courierDisplay.get(rows[0].order.courierId ?? "");
+  const order = { ...serializeOrder(rows[0].order, courier?.name, courier?.logo, "admin"), user: rows[0].user };
 
   // Fetch pickup address
   const pickupAddress = order.pickupAddressId

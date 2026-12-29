@@ -1,5 +1,5 @@
 import { useParams, Link } from "react-router-dom";
-import { Tag, Spin, Table } from "antd";
+import { Tag, Spin, Table, message } from "antd";
 import {
   ArrowLeft,
   Package,
@@ -16,11 +16,15 @@ import {
   Hash,
   Activity,
   ChevronDown,
+  FileText,
+  ClipboardList,
+  Download,
 } from "lucide-react";
 import { useState } from "react";
 import { useAdminOrderDetail, useOrderTracking } from "../queries";
 import { STATUS_CONFIG } from "../config";
-import { formatCurrency, formatDateTime, formatKeyword } from "@/lib/utils";
+import { downloadBlob, formatCurrency, formatDateTime, formatKeyword } from "@/lib/utils";
+import { api, publicApi } from "@/lib/api";
 import type { OrderStatus, OrderProduct } from "../types";
 import { OrderSourceRow } from "@/components/common/OrderSource";
 
@@ -73,9 +77,26 @@ export default function OrderDetailPage() {
     : STATUS_CONFIG[order.status as OrderStatus];
   const user = order.user;
   const addr = order.deliveryAddress;
+  const journey = ["Booked", "Picked up", "In transit", "Out for delivery", "Delivered"];
+  const journeyStep = ({ booked: 0, picked_up: 1, shipped: 2, in_transit: 2, out_for_delivery: 3, delivered: 4 } as Record<string, number>)[order.status] ?? -1;
+
+  async function downloadGenerated(kind: "labels" | "invoices" | "manifest") {
+    try {
+      const response = await api.post("/orders/documents", { kind, orderIds: [order.id] }, { responseType: "blob" });
+      downloadBlob(response.data, `WOW-${kind}.pdf`);
+    } catch { message.error(`Unable to download ${kind}`); }
+  }
+  async function downloadUploadedInvoice(fileUrl: string) {
+    const match = /^order-invoices\/([a-f0-9-]{36})\/([a-f0-9-]{36}\.(?:pdf|png|jpg))$/i.exec(fileUrl);
+    if (!match || match[1] !== order.userId) { message.error("Invoice file is unavailable"); return; }
+    try {
+      const response = await publicApi.get(`/orders/invoice-file/${match[1]}/${match[2]}`, { responseType: "blob" });
+      downloadBlob(response.data, `invoice-${match[2]}`);
+    } catch { message.error("Unable to download invoice file"); }
+  }
 
   return (
-    <div className="space-y-4">
+    <div className="admin-order-detail space-y-4">
       {/* Header */}
       <div className="bg-background-elevated border border-border-light rounded-xl px-5 py-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
@@ -146,6 +167,18 @@ export default function OrderDetailPage() {
           </div>
         </div>
       </div>
+
+      {order.awb && <div className="admin-order-documents">
+        <div><small>AWB NUMBER</small><strong>{order.awb}</strong><CopyBtn text={order.awb} /></div>
+        <div><small>COURIER PARTNER</small><strong>{order.courierName || order.courier?.name || "Courier service"}</strong></div>
+        <div className="admin-order-document-actions">
+          <button type="button" onClick={() => void downloadGenerated("labels")}><FileText size={16} /> Shipping label <Download size={14} /></button>
+          <button type="button" onClick={() => void downloadGenerated("invoices")}><FileText size={16} /> Invoice <Download size={14} /></button>
+          <button type="button" onClick={() => void downloadGenerated("manifest")}><ClipboardList size={16} /> Manifest <Download size={14} /></button>
+        </div>
+      </div>}
+
+      {order.awb && <section className="admin-order-journey"><h2>Shipment Journey</h2><div>{journey.map((label, index) => <span className={index <= journeyStep ? "is-complete" : ""} key={label}><b>{index <= journeyStep ? <Check size={17} /> : index + 1}</b>{label}</span>)}</div></section>}
 
       {/* Main grid — 2/3 left, 1/3 right */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -296,6 +329,15 @@ export default function OrderDetailPage() {
               />
             </div>
           </Section>
+
+          {order.orderType === "B2B" && !!order.invoices?.length && <Section icon={FileText} title="Business shipment documents">
+            <div className="grid gap-2">
+              {order.invoices.map((invoice, index) => <div key={`${invoice.invoiceNumber}-${index}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-light p-3 text-sm">
+                <div><strong>Invoice {invoice.invoiceNumber || index + 1}</strong><p className="portal-row-secondary">{invoice.invoiceDate || ""}{invoice.ebn ? ` · E-way bill ${invoice.ebn}` : ""}</p></div>
+                {invoice.fileUrl && <button className="admin-order-invoice-file" type="button" onClick={() => void downloadUploadedInvoice(invoice.fileUrl!)}>Download uploaded invoice</button>}
+              </div>)}
+            </div>
+          </Section>}
 
           {/* Tracking History — capped height */}
           <Section icon={Activity} title="Tracking History">

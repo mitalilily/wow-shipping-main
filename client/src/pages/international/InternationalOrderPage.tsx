@@ -1,4 +1,5 @@
 import { CourierOptions } from "./CourierOptions";
+import { InternationalShipmentDetail } from "./InternationalShipmentDetail";
 import { ShipmozoStateField } from "./ShipmozoStateField";
 import { BookingErrorSummary } from "@/components/common/BookingErrorSummary";
 import { internationalFormIssues, type BookingIssue } from "./bookingValidation";
@@ -270,6 +271,8 @@ export function InternationalOrderPage() {
     (Number(form.discount) || 0);
   const readOnly =
     !!saved.data && !["draft", "ready"].includes(saved.data.status);
+  if (readOnly && saved.data?.awb && search.get("manage") !== "1")
+    return <InternationalShipmentDetail order={saved.data} backTo="/international/orders" manageTo={`${window.location.pathname}?manage=1`} />;
   return (
     <div className="wow-international wow-order-page">
       <h1>{id ? "International shipment" : "Create international shipment"}</h1>

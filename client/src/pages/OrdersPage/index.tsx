@@ -158,19 +158,19 @@ function itemAmountBreakdown(order: Order) {
  * useActionsColumnWidth.
  */
 const COL_W = {
-  selection: 40,
+  selection: 44,
   // Two ids stacked, each with a copy button.
-  order: 166,
-  source: 96,
-  buyerPhone: 122,
-  label: 98,
-  status: 110,
-  destination: 130,
-  courier: 130,
-  awb: 148,
+  order: 190,
+  source: 112,
+  buyerPhone: 155,
+  label: 105,
+  status: 115,
+  destination: 150,
+  courier: 145,
+  awb: 140,
   // Amount with the COD/Prepaid tag stacked under it — there is no Payment
   // column any more, so this carries both.
-  amount: 112,
+  amount: 148,
 } as const;
 
 /** Narrowest the Actions column may get — keeps the header readable when a page has no actions at all. */
@@ -1666,7 +1666,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
       />
 
       {/* Table. The wrapper is what useActionsColumnWidth measures inside. */}
-      <div ref={tableContainerRef}>
+      <div ref={tableContainerRef} className="reference-orders-table">
       <ResponsiveTable
         columns={columns}
         dataSource={filteredOrders}

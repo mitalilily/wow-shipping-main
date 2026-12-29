@@ -314,7 +314,7 @@ export async function internationalPlanOfferRules(
   account: { accountId?: string; customerCode?: string },
 ) {
   const rows = (
-    await db.execute(sql`SELECT r.*,c.meta_data,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS display_name FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id
+    await db.execute(sql`SELECT r.*,c.meta_data,coalesce(c.logo,b.logo_url) AS logo,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS display_name FROM wowshipping_international_plan_couriers r JOIN couriers c ON c.id=r.courier_id LEFT JOIN courier_brands b ON b.id=c.brand_id
     JOIN plans p ON p.slug=r.plan_slug
     WHERE r.plan_slug=${plan} AND p.is_active AND c.service_provider=${carrier} AND c.is_enabled=true AND r.markup_percent IS NOT NULL`)
   ).rows;
@@ -326,6 +326,7 @@ export async function internationalPlanOfferRules(
     )
     .map((r: any) => ({
       displayName: String(r.display_name),
+      logo: r.logo || null,
       remoteId: String(
         carrier === "shipmozo"
           ? r.meta_data?.courierId

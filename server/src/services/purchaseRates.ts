@@ -127,8 +127,8 @@ export async function writeAreas(
 }
 async function active(plan: string) {
   return (
-    await db.execute<{id:string;name:string;m:{accountCode:string;serviceCode:string};binding:string;from:string|null;until:string|null}>(sql`SELECT c.id,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
- FROM couriers c JOIN wow_purchase_cards p ON p.courier_id=c.id JOIN wowshipping_international_plan_couriers r ON r.courier_id=c.id
+    await db.execute<{id:string;name:string;logo:string|null;m:{accountCode:string;serviceCode:string};binding:string;from:string|null;until:string|null}>(sql`SELECT c.id,coalesce(c.logo,b.logo_url) AS logo,coalesce(nullif(c.meta_data->>'displayName',''),c.name) AS name,c.meta_data AS m,p.binding,p.config->>'from' AS "from",p.config->>'until' AS until
+ FROM couriers c LEFT JOIN courier_brands b ON b.id=c.brand_id JOIN wow_purchase_cards p ON p.courier_id=c.id JOIN wowshipping_international_plan_couriers r ON r.courier_id=c.id
  WHERE c.is_enabled AND c.service_provider='m5c' AND r.plan_slug=${plan} AND r.markup_percent IS NOT NULL`)
   ).rows.filter(
     (r: any) =>
@@ -233,6 +233,7 @@ export async function purchaseOffersForPlan(plan: string, data: any, allowCountr
           : {}),
         id: row.id,
         name: row.name,
+        logo: row.logo,
         serviceCode,
         total: result.price.sellingTotalMinor / 100,
         currency: "INR",

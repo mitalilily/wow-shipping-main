@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { message } from "antd";
 import { useParams, Link, useSearchParams } from "react-router-dom";
 import { ordersReturnTo } from "@/lib/ordersView";
 import {
@@ -27,9 +28,10 @@ import {
 } from "lucide-react";
 import { useOrder } from "@/queries/useOrders";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatCurrency, formatDate, formatWeightFromGrams } from "@/lib/utils";
+import { downloadBlob, formatCurrency, formatDate, formatWeightFromGrams } from "@/lib/utils";
 import { ORDER_STATUS_CONFIG } from "@/lib/ordersConfig";
 import { ordersApi } from "@/lib/ordersApi";
+import { api } from "@/lib/api";
 import type { OrderStatus } from "@/lib/ordersApi";
 import { EMPTY_ORDER_RATE } from "@/lib/ordersTypes";
 import { OrderSourceRow } from "@/components/orders/OrderSource";
@@ -146,6 +148,16 @@ export function OrderDetailPage() {
       : journeySteps[journeyActiveIdx]?.label ?? status.label;
   const journeyStepNum = order.status === "cancelled" ? null : journeyActiveIdx + 1;
   const journeyTotalSteps = order.status === "cancelled" ? null : journeySteps.length;
+  const sellerId = order.userId;
+
+  async function downloadUploadedInvoice(fileUrl: string) {
+    const match = /^order-invoices\/([a-f0-9-]{36})\/([a-f0-9-]{36}\.(?:pdf|png|jpg))$/i.exec(fileUrl);
+    if (!match || match[1] !== sellerId) { message.error("Invoice file is unavailable"); return; }
+    try {
+      const response = await api.get(`/orders/invoice-file/${match[1]}/${match[2]}`, { responseType: "blob" });
+      downloadBlob(response.data, `invoice-${match[2]}`);
+    } catch { message.error("Unable to download invoice file"); }
+  }
 
   return (
     <motion.div
@@ -704,6 +716,17 @@ export function OrderDetailPage() {
           </table>
         </div>
       </Section>
+
+      {order.orderType === "B2B" && !!order.invoices?.length && (
+        <Section title="Business shipment documents" icon={<FileText className="w-3.5 h-3.5" />} iconBg="bg-primary/10 text-primary" delay={0.26}>
+          <div className="grid gap-2">
+            {order.invoices.map((invoice, index) => <div key={`${invoice.invoiceNumber}-${index}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-light p-3 text-sm">
+              <div><strong className="text-foreground">Invoice {invoice.invoiceNumber || index + 1}</strong><p className="text-xs text-muted">{invoice.invoiceDate || ""}{invoice.ebn ? ` · E-way bill ${invoice.ebn}` : ""}</p></div>
+              {invoice.fileUrl && <button type="button" className="rounded-lg border border-primary/30 px-3 py-2 text-primary font-semibold" onClick={() => void downloadUploadedInvoice(invoice.fileUrl!)}>Download uploaded invoice</button>}
+            </div>)}
+          </div>
+        </Section>
+      )}
 
       {/* ── Bottom grid ──────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

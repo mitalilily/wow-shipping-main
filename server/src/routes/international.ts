@@ -5,6 +5,7 @@ import { couriers } from "../db/schema.js";
 import { previewInternationalBulk, importInternationalBulk } from "../services/internationalBulk.js";
 import { calculateInternationalRates } from "../services/internationalRateCalculator.js";
 import { sellerRateCardCouriers } from "../services/sellerRateCard.js";
+import { getCourierDisplayMap } from "../services/courier.js";
 import {
   internationalPricingCatalog,
   listManualInternationalRates,
@@ -484,6 +485,16 @@ function serializeOrder(row: any) {
     ),
   };
 }
+async function withCurrentCourierDisplay<T extends ReturnType<typeof serializeOrder>>(orders: T[]): Promise<T[]> {
+  const idFor = (order: T) => String(order.data?.purchaseCourierId || order.data?.requestedCourierId || "");
+  const ids = orders.map(idFor).filter((id) => /^[a-f0-9-]{36}$/i.test(id));
+  const display = await getCourierDisplayMap(ids);
+  return orders.map((order) => {
+    const courier = display.get(idFor(order));
+    return { ...order, courierName: order.courierName || courier?.name || null,
+      courierLogo: order.courierLogo || courier?.logo || null } as T;
+  });
+}
 internationalRouter.get(
   "/orders",
   asyncHandler(async (req, res) => {
@@ -491,7 +502,7 @@ internationalRouter.get(
       sql`SELECT o.*,c.selling_price AS international_selling_price,c.status AS international_billing_status FROM wowshipping_international_orders o LEFT JOIN wowshipping_international_charges c ON c.order_id=o.id WHERE o.user_id=${req.userId!}::uuid ORDER BY o.created_at DESC LIMIT 1000`,
     );
     res.setHeader("Cache-Control", "no-store");
-    res.json({ orders: data.map(serializeOrder) });
+    res.json({ orders: await withCurrentCourierDisplay(data.map(serializeOrder)) });
   }),
 );
 internationalRouter.get(
@@ -523,7 +534,8 @@ internationalRouter.get(
               clearanceFingerprint(row, exporter, currentPickup),
         }
       : null;
-    res.json({ ...serializeOrder(row), clearance });
+    const [displayOrder] = await withCurrentCourierDisplay([serializeOrder(row)]);
+    res.json({ ...displayOrder, clearance });
   }),
 );
 internationalRouter.get(
@@ -1220,7 +1232,8 @@ export function createInternationalAdminRouter(demo = false) {
         sql`SELECT user_id,section,status,review_note,revision,updated_at FROM wowshipping_international_profiles WHERE section IN ('kyc','bank') AND (${scope}::uuid IS NULL OR user_id=${scope}::uuid) ORDER BY updated_at DESC`,
       );
       res.setHeader("Cache-Control", "no-store");
-      res.json({ sellers, orders: orders.map(o => ({...serializeOrder(o),user_id:o.user_id,courier_name:o.courier_name})), profiles });
+      const displayOrders = await withCurrentCourierDisplay(orders.map(serializeOrder));
+      res.json({ sellers, orders: displayOrders.map((order, index) => ({...order,user_id:orders[index].user_id,courier_name:order.courierName})), profiles });
     }),
   );
   adminInternationalRouter.get(

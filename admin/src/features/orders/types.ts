@@ -69,6 +69,8 @@ export interface OrderListItem {
   id: string;
   userId: string;
   courierId: string;
+  courierName?: string | null;
+  courierLogo?: string | null;
   pickupAddressId: string;
   /** The seller's own reference (Shopify / channel / typed by hand). */
   orderId: string;
@@ -233,6 +235,7 @@ export interface OrderDetail extends OrderListItem {
   manifestUrl?: string;
   // B2B
   packages?: OrderPackage[];
+  invoices?: Array<{ invoiceNumber: string; invoiceDate: string; invoiceValue: number; ebn?: string; fileUrl?: string }>;
 }
 
 export interface GetOrderDetailResponse {

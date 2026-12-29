@@ -294,10 +294,6 @@ export default function OrdersPage() {
           <p className="portal-row-secondary">
             {r.length ?? "—"} × {r.breadth ?? "—"} × {r.height ?? "—"} cm
           </p>
-          <Tag color={r.paymentType === "cod" ? "orange" : "green"}>
-            {r.paymentType === "cod" ? "COD" : "Prepaid"}
-          </Tag>
-          <b className="text-orange-600">{formatCurrency(r.orderAmount)}</b>
           <button
             className="portal-inline-link block mt-1"
             onClick={() =>
@@ -321,17 +317,6 @@ export default function OrdersPage() {
       ),
     },
     {
-      title: "Courier / AWB",
-      key: "courier",
-      width: 160,
-      render: (_: unknown, r: OrderListItem) => (
-        <div>
-          <strong>{r.courier?.name || (r.awb ? r.serviceProvider?.replace(/_/g, " ") || "Courier service" : "Awaiting booking")}</strong>
-          {r.awb && <Button type="link" size="small" className="!px-0" onClick={() => showTracking(r.awb)}>{r.awb}</Button>}
-        </div>
-      ),
-    },
-    {
       title: "Status",
       key: "status",
       width: 145,
@@ -343,6 +328,31 @@ export default function OrdersPage() {
               : (STATUS_CONFIG[r.status]?.label ?? r.status)}
           </Tag>
           {r.awb && Number(r.rate?.totalCharge) > 0 && <p className="portal-row-secondary">{formatCurrency(r.rate.totalCharge)} shipping</p>}
+        </div>
+      ),
+    },
+    {
+      title: "Courier / AWB",
+      key: "courier",
+      width: 175,
+      render: (_: unknown, r: OrderListItem) => (
+        <div>
+          <strong>{r.courierName || r.courier?.name || (r.awb ? "Courier service" : "Awaiting booking")}</strong>
+          {r.awb && <Button type="link" size="small" className="!px-0" onClick={() => showTracking(r.awb)}>{r.awb}</Button>}
+        </div>
+      ),
+    },
+    {
+      title: "Amount",
+      key: "amount",
+      width: 135,
+      align: "right" as const,
+      render: (_: unknown, r: OrderListItem) => (
+        <div className="order-amount-cell">
+          <strong>{formatCurrency(r.orderAmount)}</strong>
+          <Tag color={r.paymentType === "cod" ? "orange" : "green"}>
+            {r.paymentType === "cod" ? "COD" : "Prepaid"}
+          </Tag>
         </div>
       ),
     },
@@ -555,7 +565,7 @@ export default function OrdersPage() {
           },
         }}
         locale={{ emptyText: "No domestic orders match these filters" }}
-        scroll={{ x: 1250 }}
+        scroll={{ x: 1420 }}
         pagination={{
           current: page,
           pageSize: limit,

@@ -231,19 +231,19 @@ export function InternationalOrdersTable() {
         <p className="portal-row-secondary">{order.data?.packages?.length || 1} box(es)</p>
       </>
     ) },
-    { title: "Courier / AWB", key: "courier", width: 160, render: (_: unknown, order: any) => (
+    { title: "Status", key: "status", width: 138, render: (_: unknown, order: any) => (
+      <>
+        <Tag color={statusColor[order.status] || "default"}>{order.status === "booking_pending" ? "Booking pending" : order.status.replaceAll("_", " ")}</Tag>
+      </>
+    ) },
+    { title: "Courier / AWB", key: "courier", width: 180, render: (_: unknown, order: any) => (
       <>
         <strong>{order.courierName || order.courier_name || (order.awb ? "International courier" : "Awaiting booking")}</strong>
         {order.awb && <Button type="link" size="small" className="!px-0" icon={<Truck size={13} />} onClick={() => showTracking(order.awb)}>{order.awb}</Button>}
       </>
     ) },
-    { title: "Status", key: "status", width: 138, render: (_: unknown, order: any) => (
-      <>
-        <Tag color={statusColor[order.status] || "default"}>{order.status === "booking_pending" ? "Booking pending" : order.status.replaceAll("_", " ")}</Tag>
-        <p className="portal-row-secondary">
-          {order.shippingPrice == null ? "Prepaid" : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(order.shippingPrice)}
-        </p>
-      </>
+    { title: "Shipping price", key: "price", width: 145, align: "right" as const, render: (_: unknown, order: any) => (
+      <div className="order-amount-cell"><strong>{order.shippingPrice == null ? "—" : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(order.shippingPrice)}</strong><span className="portal-row-secondary">Prepaid</span></div>
     ) },
     { title: "Actions", key: "actions", width: 170, fixed: "right" as const, render: (_: unknown, order: any) => (
       <div className="flex gap-2">
@@ -333,7 +333,7 @@ export function InternationalOrdersTable() {
           loading={q.isLoading}
           dataSource={filtered}
           columns={columns}
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1380 }}
           rowSelection={{
             selectedRowKeys: selection,
             onChange: keys => setSelection(keys as string[]),

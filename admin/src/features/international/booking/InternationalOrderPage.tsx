@@ -1,5 +1,6 @@
 // Shared booking flow mirrored from seller panel; keep API contracts aligned.
 import { CourierOptions } from "./CourierOptions";
+import { InternationalShipmentDetail } from "./InternationalShipmentDetail";
 import { ShipmozoStateField } from "./ShipmozoStateField";
 import { BookingErrorSummary } from "./BookingErrorSummary";
 import {
@@ -326,6 +327,8 @@ export function InternationalOrderPage() {
     (Number(form.discount) || 0);
   const readOnly =
     !!saved.data && !["draft", "ready"].includes(saved.data.status);
+  if (readOnly && saved.data?.awb && search.get("manage") !== "1")
+    return <InternationalShipmentDetail order={saved.data} backTo="/orders/international" manageTo={`/orders/create?type=international&shipment=${id}&manage=1`} />;
   return (
     <div className="wow-international wow-order-page">
       <BookingErrorSummary issues={issues.map(issue => ({ ...issue, onFix: () => focusIssue(issue) }))} />

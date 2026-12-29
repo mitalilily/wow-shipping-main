@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { Copy, Trash2, Route } from "lucide-react";
 import { BulkBooking } from "./BulkBooking";
 import InternationalBulkUpload from "./InternationalBulkUpload";
 const groups: any = {
@@ -372,6 +373,18 @@ export function InternationalOrdersTable({
         ) : (
           <><p className="wow-horizontal-hint">Scroll the table sideways to view courier, AWB, price and actions.</p><div className="wow-table-scroll" role="region" aria-label="International orders table" tabIndex={0}>
             <table className="wow-table wow-orders-table">
+              <colgroup>
+                <col style={{ width: 44 }} />
+                <col style={{ width: 220 }} />
+                {admin && <col style={{ width: 155 }} />}
+                <col style={{ width: 165 }} />
+                <col style={{ width: 135 }} />
+                <col style={{ width: 175 }} />
+                <col style={{ width: 150 }} />
+                <col style={{ width: 125 }} />
+                <col style={{ width: 135 }} />
+                <col style={{ width: 176 }} />
+              </colgroup>
               <thead>
                 <tr>
                   <th>
@@ -421,7 +434,7 @@ export function InternationalOrdersTable({
                       />
                     </td>
                     <td>
-                      <Link to={open(o)}>
+                      <Link to={open(o)} title={o.data?.orderId || o.reference}>
                         {o.data?.orderId || o.reference.slice(0, 18)}
                       </Link>
                       <small title={o.reference}>{o.reference}</small>
@@ -463,20 +476,13 @@ export function InternationalOrdersTable({
                     </td>
                     <td>
                       <div className="wow-order-actions">
-                        <Link className="wow-secondary" to={open(o)}>
+                        <Link className="wow-secondary wow-order-primary" to={open(o)}>
                           {["draft", "ready"].includes(o.status) ? "Ship now" : "View shipment"}
                         </Link>
-                        <button className="wow-secondary" type="button" disabled={busy} onClick={() => void cloneOrder(o)}>Clone</button>
-                        <button className="wow-secondary wow-danger" type="button" disabled={busy || !!o.awb || !["draft", "ready", "cancelled"].includes(o.status)} title={o.awb ? "Booked shipment history cannot be deleted" : undefined} onClick={() => void deleteOrder(o)}>Delete</button>
+                        <button className="wow-order-icon" type="button" aria-label={`Clone ${o.data?.orderId || o.reference}`} title="Clone shipment" disabled={busy} onClick={() => void cloneOrder(o)}><Copy size={15} /></button>
+                        {o.awb && <button className="wow-order-icon" type="button" aria-label={`Track ${o.awb}`} title="Track shipment" disabled={busy} onClick={() => track(o)}><Route size={15} /></button>}
+                        <button className="wow-order-icon wow-order-danger" type="button" aria-label={`Delete ${o.data?.orderId || o.reference}`} disabled={busy || !!o.awb || !["draft", "ready", "cancelled"].includes(o.status)} title={o.awb ? "Booked shipment history cannot be deleted" : "Delete draft"} onClick={() => void deleteOrder(o)}><Trash2 size={15} /></button>
                       </div>
-                      {o.awb && (
-                        <button
-                          className="wow-text-button"
-                          onClick={() => track(o)}
-                        >
-                          Track shipment
-                        </button>
-                      )}
                     </td>
                   </tr>
                 ))}

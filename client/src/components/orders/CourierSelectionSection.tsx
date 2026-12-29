@@ -150,7 +150,7 @@ function CourierRow({
         duration: 0.25,
         ease: animationConfig.ease.out,
       }}
-      className={`first:rounded-t-xl last:rounded-b-xl overflow-hidden transition-colors duration-200 ${
+      className={`reference-courier-option first:rounded-t-xl last:rounded-b-xl overflow-hidden transition-colors duration-200 ${
         isSelected ? "bg-primary/[0.04]" : "hover:bg-surface-muted/40"
       }`}
     >
@@ -287,7 +287,7 @@ function CourierRow({
           transition={{ duration: 0.2, ease: animationConfig.ease.out }}
           className="overflow-hidden border-t border-border-light/50"
         >
-          <div className="px-4 py-3 bg-background/40">
+          <div className="reference-courier-breakdown px-4 py-3 bg-background/40">
             <RateBreakdown courier={courier} variant="inline" />
           </div>
         </motion.div>
@@ -546,7 +546,7 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
           transition={{ duration: 0.3 }}
         >
           {/* Route info bar */}
-          <div className="flex items-center justify-between mb-3 px-3 py-2.5 rounded-xl bg-surface-muted/50 border border-border-light/60">
+          <div className="reference-courier-summary flex items-center justify-between mb-3 px-3 py-2.5 rounded-xl bg-surface-muted/50 border border-border-light/60">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/[0.08] text-primary text-[11px] font-bold">
                 <Truck className="w-3 h-3" />
@@ -577,7 +577,7 @@ export function CourierSelectionSection({ onCouriersLoaded, onRatesLoadingChange
           </div>
 
           {/* Courier list */}
-          <div className="rounded-xl border border-border-light bg-background-elevated overflow-hidden divide-y divide-border-light/60">
+          <div className="reference-courier-list rounded-xl border border-border-light bg-background-elevated overflow-hidden divide-y divide-border-light/60">
             <AnimatePresence mode="wait">
               {couriers.map((courier, i) => (
                 <CourierRow
