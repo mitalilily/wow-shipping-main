@@ -1,3 +1,4 @@
+import { sellerOrderCourierOptions } from "../services/sellerOrderCourierOptions.js";
 import type { Request, Response } from "express";
 import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
@@ -650,11 +651,7 @@ export async function handleGetOrders(req: Request, res: Response) {
   const orderRows = rows.map((row) => row.order);
   const courierDisplay = await getCourierDisplayMap(orderRows.map((r) => r.courierId));
   // Options are seller/type scoped, not restricted to one paginated response.
-  const courierOptions = await db.selectDistinct({ name: sql<string>`coalesce(nullif(${couriers.metaData}->>'displayName',''),${couriers.name})` }).from(orders)
-    .innerJoin(couriers, eq(orders.courierId, couriers.id))
-    .where(and(eq(orders.userId, userId), orderNotDeleted,
-      typeof orderType === "string" && orderType ? eq(orders.orderType, orderType.toLowerCase()) : undefined))
-    .orderBy(asc(couriers.name));
+  const courierOptions = await sellerOrderCourierOptions(userId, typeof orderType === "string" ? orderType : undefined);
 
   res.json({
     success: true,
@@ -667,7 +664,7 @@ export async function handleGetOrders(req: Request, res: Response) {
     }),
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     stats,
-    courierOptions: courierOptions.map(row => row.name),
+    courierOptions,
   });
 }
 

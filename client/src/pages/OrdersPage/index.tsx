@@ -304,7 +304,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
     sortOrder,
   };
 
-  const { data, isLoading, isPlaceholderData } = useOrders(params);
+  const { data, isLoading, isPlaceholderData, isError, refetch } = useOrders(params);
   const orders = data?.orders ?? [];
   const pagination = data?.pagination;
   const stats = data?.stats;
@@ -1299,6 +1299,13 @@ export function OrdersPage({ type }: OrdersPageProps) {
 
   // The drafts page keys off the draft count — a seller with 200 booked orders
   // and no drafts should still get the empty state, not an empty table.
+  if (isError && !data) {
+    return <div role="alert" className="rounded-xl border border-border-light p-5">
+      <p className="text-sm text-foreground">Orders could not be loaded. Your saved orders are unchanged.</p>
+      <button type="button" className="mt-3 rounded-lg border border-border-light px-3 py-2 text-sm" onClick={() => void refetch()}>Retry loading orders</button>
+    </div>;
+  }
+
   const isEmpty = !appliedDateRange && !filters.applied.status && !debouncedSearch &&
     (draftsOnly ? (stats?.ready_to_ship ?? 0) + (stats?.confirmed ?? 0) === 0 : stats?.total === 0);
   if (!isLoading && isEmpty) {

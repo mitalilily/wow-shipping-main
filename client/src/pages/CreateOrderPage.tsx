@@ -524,7 +524,7 @@ export function CreateOrderPage() {
       methods.reset(methods.getValues()); // reset the dirty baseline (also disarms the leave-guard)
       // A saved draft belongs in Draft Orders — staying on the form left the
       // seller wondering whether it saved at all.
-      navigate(returnTo);
+      navigate(DRAFT_ORDERS_ROUTE);
       return order;
     } catch {
       return undefined; // toast handled in the hook
