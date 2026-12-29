@@ -106,6 +106,9 @@ export interface B2bAdditionalCharge {
   mallDeliveryCharges: number;
   handlingCharges: HandlingTier[];
   rovPercent: number;
+  forwardMarginPercent: number;
+  rtoMarginPercent: number;
+  rtoSameAsForward: boolean;
   rovMinimum: number;
   demurrageFreeHours: number;
   demurragePerHour: number;
@@ -135,6 +138,9 @@ export interface UpsertB2bAdditionalChargePayload {
   mallDeliveryCharges?: number;
   handlingCharges?: HandlingTier[];
   rovPercent?: number;
+  forwardMarginPercent?: number;
+  rtoMarginPercent?: number;
+  rtoSameAsForward?: boolean;
   rovMinimum?: number;
   demurrageFreeHours?: number;
   demurragePerHour?: number;

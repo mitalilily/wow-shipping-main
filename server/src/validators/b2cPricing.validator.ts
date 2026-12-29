@@ -133,6 +133,11 @@ export const livePricingValidation = [
     const margin = nonNegativeDecimal(value);
     return margin !== null && margin <= 1000 && Math.abs(margin * 100 - Math.round(margin * 100)) < 0.000001;
   }).withMessage("Enter a margin from 0 to 1000% with at most two decimal places").bail().toFloat(),
+  body("rtoSameAsForward").optional().isBoolean().toBoolean(),
+  body("rtoMargin").optional().custom(value => {
+    const margin = nonNegativeDecimal(value);
+    return margin !== null && margin <= 1000 && Math.abs(margin * 100 - Math.round(margin * 100)) < 0.000001;
+  }).withMessage("Enter an RTO margin from 0 to 1000% with at most two decimal places").bail().toFloat(),
 ];
 
 export const pricingIdValidation = [

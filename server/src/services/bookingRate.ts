@@ -77,7 +77,8 @@ export async function authoritativeBookingRate(input: CreateOrderInput, origin: 
       packages: expandedPackages,
     });
     rate = (quote?.serviceable
-      ? liveB2cRate(pricing.liveMarginPercent, quote.liveQuotes, meta?.courierId, configured?.rate.rto)
+      ? liveB2cRate(pricing.liveMarginPercent, quote.liveQuotes, meta?.courierId, configured?.rate.rto,
+        pricing.liveRtoSameAsForward ? pricing.liveMarginPercent : pricing.liveRtoMarginPercent ?? 0)
       : null) ?? undefined;
     if (!rate) throw new AppError(409, "The courier no longer has a live rate for this shipment. Refresh courier rates.");
   }

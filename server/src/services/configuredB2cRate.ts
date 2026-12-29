@@ -10,14 +10,16 @@ export function liveB2cRate(
   quotes: ServiceabilityResult["liveQuotes"],
   serviceId: unknown,
   savedManualRto = 0,
+  rtoMargin: string | number = margin,
 ) {
   const percent = Number(margin);
+  const rtoPercent = Number(rtoMargin);
   const matches = quotes?.filter(quote => quote.serviceId === String(serviceId ?? "")) ?? [];
   const quote = matches.length === 1 ? matches[0] : undefined;
-  if (!quote || !Number.isFinite(percent) || percent < 0 || percent > 1000) return null;
+  if (!quote || !Number.isFinite(percent) || percent < 0 || percent > 1000 || !Number.isFinite(rtoPercent) || rtoPercent < 0 || rtoPercent > 1000) return null;
   const factor = 1 + percent / 100;
   const total = money(quote.total * factor);
-  const rto = quote.rto == null ? savedManualRto : money(quote.rto * factor);
+  const rto = quote.rto == null ? money(savedManualRto * (1 + rtoPercent / 100)) : money(quote.rto * (1 + rtoPercent / 100));
   if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(rto) || rto < 0) return null;
   return { forward: total, freightCharge: total, codCharges: 0, otherCharges: 0, totalCharge: total, rto };
 }

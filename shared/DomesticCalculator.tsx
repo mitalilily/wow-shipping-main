@@ -10,8 +10,12 @@ export type DomesticQuote = {
   total: number;
   zone: string;
   chargeableWeightKg: number;
+  logo?: string | null;
+  serviceProvider?: string;
+  mode?: string;
 };
 export type DomesticQuoteRequest = {
+  orderType: "B2C" | "B2B";
   origin: string;
   destination: string;
   paymentType: "prepaid" | "cod";
@@ -33,6 +37,7 @@ export function DomesticCalculator({ fetchParcel, fetchFreight, plans }: Props) 
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [paymentType, setPaymentType] = useState<"prepaid" | "cod">("prepaid");
+  const [orderType, setOrderType] = useState<"B2C" | "B2B">("B2C");
   const [orderAmount, setOrderAmount] = useState(0);
   const [plan, setPlan] = useState("basic");
   const [boxes, setBoxes] = useState<DomesticBox[]>([blankBox()]);
@@ -56,20 +61,14 @@ export function DomesticCalculator({ fetchParcel, fetchFreight, plans }: Props) 
       setErrors(["Enter quantity, weight and all three dimensions for every box (maximum 100 boxes)."]);
       return;
     }
-    const request = { origin, destination, paymentType, orderAmount, boxes, plan };
+    const request = { origin, destination, paymentType, orderAmount, boxes, plan, orderType };
     setBusy(true);
-    const [parcel, freight] = await Promise.allSettled([fetchParcel(request), fetchFreight(request)]);
+    const result = await (orderType === "B2C" ? fetchParcel(request) : fetchFreight(request))
+      .then((value) => ({ status: "fulfilled" as const, value }))
+      .catch((reason) => ({ status: "rejected" as const, reason }));
     setBusy(false);
-    const rows = [
-      ...(parcel.status === "fulfilled" ? parcel.value : []),
-      ...(freight.status === "fulfilled" ? freight.value : []),
-    ];
-    setQuotes(rows.sort((a, b) => a.total - b.total));
-    const problems = [
-      ...(parcel.status === "rejected" ? [`Parcel rates: ${parcel.reason instanceof Error ? parcel.reason.message : "Could not calculate"}`] : []),
-      ...(freight.status === "rejected" ? [`Business freight rates: ${freight.reason instanceof Error ? freight.reason.message : "Could not calculate"}`] : []),
-    ];
-    setErrors(problems);
+    if (result.status === "fulfilled") setQuotes(result.value.sort((a, b) => a.total - b.total));
+    else setErrors([`${orderType} rates: ${result.reason instanceof Error ? result.reason.message : "Could not calculate"}`]);
   };
 
   const field = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 focus-within:border-blue-600";
@@ -77,9 +76,12 @@ export function DomesticCalculator({ fetchParcel, fetchFreight, plans }: Props) 
     <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm">
       <div>
         <h2 className="text-lg font-semibold text-slate-900">Domestic rate calculator</h2>
-        <p className="mt-1 text-sm text-slate-600">Enter your route and boxes. Available parcel and business freight services appear together.</p>
+        <p className="mt-1 text-sm text-slate-600">Choose B2C or B2B, enter your route and package details, then compare available courier rates.</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="space-y-1 text-sm font-medium text-slate-800">Shipment type
+          <Select aria-label="Shipment type" value={orderType} onChange={(value) => { setOrderType(value); setQuotes(null); setErrors([]); }} options={[{ value: "B2C", label: "B2C" }, { value: "B2B", label: "B2B" }]} className="w-full" />
+        </label>
         <label className="space-y-1 text-sm font-medium text-slate-800">Pickup PIN
           <Input aria-label="Pickup PIN" inputMode="numeric" maxLength={6} value={origin} onChange={(event) => { setOrigin(event.target.value.replace(/\D/g, "")); setQuotes(null); }} className={field} />
         </label>
@@ -109,11 +111,18 @@ export function DomesticCalculator({ fetchParcel, fetchFreight, plans }: Props) 
       </div>
       <button type="button" disabled={busy} onClick={calculate} className="rounded-xl border border-blue-800 bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60">{busy ? "Calculating…" : "Calculate rates"}</button>
       {errors.length > 0 && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{errors.map((error) => <p key={error}>{error}</p>)}</div>}
-      {quotes && <div aria-live="polite" className="overflow-x-auto rounded-xl border border-slate-200">
-        {quotes.length === 0 ? <p className="p-4 text-sm text-slate-700">No priced courier service is available for this route and box details. Check the plan rates and serviceability.</p> : <table className="w-full min-w-[580px] border-collapse text-left text-sm">
-          <thead className="bg-slate-100 text-slate-800"><tr><th className="p-3">Courier service</th><th className="p-3">Service</th><th className="p-3">Zone</th><th className="p-3">Chargeable</th><th className="p-3 text-right">Rate</th></tr></thead>
-          <tbody>{quotes.map((quote) => <tr key={quote.key} className="border-t border-slate-200 text-slate-900"><td className="p-3 font-medium">{quote.name}</td><td className="p-3">{quote.kind === "freight" ? "Business freight" : "Parcel"}</td><td className="p-3">{quote.zone}</td><td className="p-3">{quote.chargeableWeightKg.toFixed(2)} kg</td><td className="p-3 text-right font-semibold">{money(quote.total)}</td></tr>)}</tbody>
-        </table>}
+      {quotes && <div aria-live="polite" className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        {quotes.length === 0 ? <p className="text-sm text-slate-700">No priced {orderType} courier is available for this route and package. Check the matching plan rates and serviceability.</p> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {quotes.map((quote) => <article key={quote.key} className="flex min-h-48 flex-col items-center rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm">
+            {quote.logo ? <img src={quote.logo} alt={`${quote.name} logo`} className="mb-3 h-12 max-w-44 object-contain" /> : <div className="mb-3 flex h-12 w-44 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-700">{quote.name}</div>}
+            <h3 className="text-base font-semibold text-slate-900">{quote.name}</h3>
+            <p className="mt-1 text-xs text-slate-600">{orderType} · {quote.mode || (orderType === "B2B" ? "Freight" : "Courier")}</p>
+            <p className="mt-1 text-xs text-slate-600">Chargeable weight: {quote.chargeableWeightKg.toFixed(2)} kg</p>
+            <p className="mt-1 text-xs text-slate-600">Zone: {quote.zone}</p>
+            <strong className="mt-auto pt-4 text-xl text-slate-900">{money(quote.total)}</strong>
+            <span className="text-xs text-slate-600">Total shipping charge</span>
+          </article>)}
+        </div>}
       </div>}
     </section>
   );

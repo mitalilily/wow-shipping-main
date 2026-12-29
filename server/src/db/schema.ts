@@ -346,6 +346,8 @@ export const b2cPricing = pgTable(
     mode: varchar("mode", { length: 32 }),
     otherCharges: numeric("other_charges", { precision: 12, scale: 2 }),
     liveMarginPercent: numeric("live_margin_percent", { precision: 6, scale: 2 }),
+    liveRtoMarginPercent: numeric("live_rto_margin_percent", { precision: 6, scale: 2 }),
+    liveRtoSameAsForward: boolean("live_rto_same_as_forward").notNull().default(true),
     weightSlabs: jsonb("weight_slabs").$type<Array<{ minWeight: number; maxWeight: number | null }>>(),
     zoneRates: jsonb("zone_rates").$type<
       Array<{
@@ -1113,6 +1115,9 @@ export const b2bAdditionalCharges = pgTable(
     odaCharges: numeric("oda_charges", { precision: 12, scale: 2 }),
     handlingCharges: jsonb("handling_charges").$type<Array<{ min: number; max: number; charge: number }>>(),
     rovPercent: numeric("rov_percent", { precision: 6, scale: 2 }),
+    forwardMarginPercent: numeric("forward_margin_percent", { precision: 6, scale: 2 }).notNull().default("0"),
+    rtoMarginPercent: numeric("rto_margin_percent", { precision: 6, scale: 2 }).notNull().default("0"),
+    rtoSameAsForward: boolean("rto_same_as_forward").notNull().default(true),
     extras: jsonb("extras"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

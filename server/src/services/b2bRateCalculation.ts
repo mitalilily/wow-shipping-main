@@ -388,10 +388,10 @@ export async function fetchB2bAvailableCouriers(
 
       // 3g. Calculate RTO rate
       const rtoRatePerKg = num(zoneRate.rtoRatePerKg);
-      const rtoRate = Math.round(rtoRatePerKg * totalBillableWeight * 100) / 100;
+      const rawRtoRate = Math.round(rtoRatePerKg * totalBillableWeight * 100) / 100;
 
       // 3h. Calculate overheads
-      const overheads = additionalCharges
+      let overheads = additionalCharges
         ? calculateOverheads(additionalCharges, baseFreight, totalBillableWeight, orderAmount, destPin, {
             paymentType,
             declaredValue: params.declaredValue,
@@ -400,6 +400,18 @@ export async function fetchB2bAvailableCouriers(
             isHolidayPickup: params.isHolidayPickup,
           })
         : [];
+
+      // Seller prices are the provider charge plus the plan margin. Keep each
+      // available component in step with the quote's forward margin.
+      const forwardMargin = num(additionalCharges?.forwardMarginPercent);
+      const rtoMargin = additionalCharges?.rtoSameAsForward
+        ? forwardMargin
+        : num(additionalCharges?.rtoMarginPercent);
+      const forwardFactor = 1 + forwardMargin / 100;
+      const rtoFactor = 1 + rtoMargin / 100;
+      baseFreight = Math.round(baseFreight * forwardFactor * 100) / 100;
+      overheads = overheads.map(item => ({ ...item, amount: Math.round(item.amount * forwardFactor * 100) / 100 }));
+      const rtoRate = Math.round(rawRtoRate * rtoFactor * 100) / 100;
 
       // 3i. Total
       const overheadTotal = overheads.reduce((sum, o) => sum + o.amount, 0);

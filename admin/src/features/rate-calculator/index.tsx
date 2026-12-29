@@ -33,9 +33,9 @@ export default function RateCalculatorPage() {
           length: first.length, breadth: first.breadth, height: first.height,
           packages: boxes.length > 1 ? boxes : undefined,
           paymentType: request.paymentType, orderAmount: request.orderAmount,
-          orderType: "B2C", plan: request.plan,
+          orderType: request.orderType, plan: request.plan,
         });
-        return rows.map((row) => ({ key: `parcel:${row.courierId}`, name: row.name, kind: "parcel" as const,
+        return rows.map((row) => ({ key: `parcel:${row.courierId}`, name: row.name, logo: row.logo, serviceProvider: row.serviceProviderDisplayName, mode: row.mode, kind: "parcel" as const,
           total: row.rate.totalCharge, zone: row.zone.name,
           chargeableWeightKg: row.chargeableWeight / 1000 }));
       }}
@@ -44,7 +44,7 @@ export default function RateCalculatorPage() {
           origin: request.origin, destination: request.destination, packages: expand(request),
           paymentType: request.paymentType, orderAmount: request.orderAmount, plan: request.plan,
         });
-        return response.data.map((row) => ({ key: `freight:${row.courierId}`, name: row.name, kind: "freight" as const,
+        return response.data.map((row) => ({ key: `freight:${row.courierId}`, name: row.name, logo: row.logo, serviceProvider: row.serviceProviderDisplayName, mode: "Freight", kind: "freight" as const,
           total: row.rate.total, zone: `${row.zone.originName} → ${row.zone.destinationName}`,
           chargeableWeightKg: row.billableWeight }));
       }}

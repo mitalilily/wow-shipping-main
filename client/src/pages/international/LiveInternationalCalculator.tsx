@@ -50,7 +50,9 @@ export function LiveInternationalCalculator({ admin = false, embedded = false, p
     {(error || countries.error || sellers.error) && <div role="alert" className="wow-notice wow-error">{error || "Unable to load form options. Please retry."}</div>}
     {quote.data && <section className="wow-section"><h2>Available shipping prices</h2><p>{quote.data.message}</p>{quote.data.warnings?.map((w: string) => <p className="wow-notice" key={w}>{w}</p>)}
       {!quote.data.quotes.length && <p className="wow-empty">{form.postalCode.trim() ? "No priced services are available for this shipment." : "No country estimate is available. Enter the destination postcode to check more services."}</p>}
-      <div className="wow-carrier-grid">{quote.data.quotes.map((q: any) => <article className="wow-rate-result" key={`${q.carrier}-${q.id}`}><h3>{q.name}</h3><strong>INR {Number(q.total).toFixed(2)}</strong>{q.quoteBasis && <p className="wow-description">{q.quoteBasis}</p>}{!admin && !publicEstimate && <button type="button" className="wow-primary" onClick={() => {
+      <div className="wow-carrier-grid">{quote.data.quotes.map((q: any) => <article className="wow-rate-result" key={`${q.carrier}-${q.id}`}>
+        {q.logo && <img src={q.logo} alt={`${q.name} logo`} className="mx-auto mb-3 h-12 max-w-44 object-contain" />}
+        <h3>{q.name}</h3><strong>INR {Number(q.total).toFixed(2)}</strong><p className="wow-description">Total shipping charge</p>{!admin && !publicEstimate && <button type="button" className="wow-primary" onClick={() => {
         sessionStorage.setItem("wow-international-prefill", JSON.stringify({ country: form.country, city:form.city, postalCode: form.postalCode, shipmentType: form.shipmentType, packages, preferences: { purpose: form.purpose } }));
         navigate("/international/orders/create");
       }}>Create shipment</button>}</article>)}</div></section>}

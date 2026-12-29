@@ -12,6 +12,7 @@ export const ADDITIVE_MIGRATIONS = [
   "0013_shipment_email_digest",
   "0014_webhook_delivery_audit",
   "0015_seller_courier_priorities",
+  "0016_pricing_quote_margins",
 ] as const;
 async function runMigration(
   tx: { execute: (query: any) => Promise<unknown> },
@@ -41,23 +42,20 @@ export async function applyAdditiveMigrations(database = db) {
     const previous = await tx.execute(
       sql`SELECT value FROM platform_settings WHERE key='database.additive-migrations-v1'`,
     );
-    if (previous.rows.length)
-      return {
-        applied: false,
-        ...(previous.rows[0].value as Record<string, unknown>),
-      };
-    for (const migration of ADDITIVE_MIGRATIONS.slice(1)) {
+    const oldValue = previous.rows[0]?.value as Record<string, unknown> | undefined;
+    const alreadyApplied = new Set(Array.isArray(oldValue?.migrations) ? oldValue.migrations as string[] : []);
+    const pending = ADDITIVE_MIGRATIONS.slice(1).filter(migration => !alreadyApplied.has(migration));
+    for (const migration of pending) {
       await runMigration(tx, migration);
     }
     const result = {
       completedAt: new Date().toISOString(),
-      migrations: [...ADDITIVE_MIGRATIONS],
+      migrations: [...new Set([...(alreadyApplied.size ? alreadyApplied : ADDITIVE_MIGRATIONS.slice(0, 1)), ...pending])],
       baseline:
         "Current core schema; historical creation migrations 0000–0006 are not replayed on existing tables.",
     };
-    await tx.execute(
-      sql`INSERT INTO platform_settings(key,value) VALUES('database.additive-migrations-v1',${JSON.stringify(result)}::jsonb)`,
-    );
-    return { applied: true, ...result };
+    await tx.execute(sql`INSERT INTO platform_settings(key,value) VALUES('database.additive-migrations-v1',${JSON.stringify(result)}::jsonb)
+      ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value, updated_at=now()`);
+    return { applied: pending.length > 0, ...result };
   });
 }

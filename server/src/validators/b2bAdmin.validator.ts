@@ -134,6 +134,9 @@ export const upsertB2bAdditionalChargesValidation = [
   body("demurrageMaxDays").optional().isFloat({ min: 0 }),
   body("timeSpecificDeliveryCharge").optional().isFloat({ min: 0 }),
   body("holidayPickupCharge").optional().isFloat({ min: 0 }),
+  body("forwardMarginPercent").optional().isFloat({ min: 0, max: 1000 }),
+  body("rtoMarginPercent").optional().isFloat({ min: 0, max: 1000 }),
+  body("rtoSameAsForward").optional().isBoolean().toBoolean(),
 ];
 
 export const b2bAdditionalChargeIdValidation = [

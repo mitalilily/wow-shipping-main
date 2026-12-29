@@ -32,9 +32,10 @@ type PopulatedZoneRate = AdditionalWeightTerms & {
   slabRates: Array<{ forward: number; rto: number; codCharges: number; codPercent: number }>;
 };
 
-export type PopulatedB2cPricing = Omit<B2cPricingRow, "zoneRates" | "courierId" | "otherCharges" | "liveMarginPercent"> & {
+export type PopulatedB2cPricing = Omit<B2cPricingRow, "zoneRates" | "courierId" | "otherCharges" | "liveMarginPercent" | "liveRtoMarginPercent"> & {
   otherCharges: number;
   liveMarginPercent: number | null;
+  liveRtoMarginPercent: number | null;
   _id: string;
   courier: { id: string; _id: string; name: string; serviceProvider: string } | null;
   zoneRates: PopulatedZoneRate[];
@@ -97,6 +98,7 @@ function shape(
     ...rest,
     otherCharges: Number(row.otherCharges ?? 0),
     liveMarginPercent: row.liveMarginPercent == null ? null : Number(row.liveMarginPercent),
+    liveRtoMarginPercent: row.liveRtoMarginPercent == null ? null : Number(row.liveRtoMarginPercent),
     _id: row.id,
     courier: courier
       ? { id: courier.id, _id: courier.id, name: courier.name, serviceProvider: courier.serviceProvider }
@@ -253,6 +255,8 @@ export async function saveLiveB2cPricing(data: {
   plan: string;
   mode: "air" | "surface";
   margin: number;
+  rtoMargin?: number;
+  rtoSameAsForward?: boolean;
 }): Promise<PopulatedB2cPricing> {
   const [courier, plan] = await Promise.all([
     db.query.couriers.findFirst({
@@ -269,12 +273,14 @@ export async function saveLiveB2cPricing(data: {
   });
   if (!provider || !plan) throw new B2cPricingError(400, "Select an active plan and a configured Shipmozo courier");
   const liveMarginPercent = String(data.margin);
+  const liveRtoMarginPercent = String(data.rtoSameAsForward ? data.margin : data.rtoMargin ?? 0);
   const updatedAt = new Date();
   const [doc] = await db.insert(b2cPricing).values({
-    courierId: courier.id, plan: plan.slug, mode: data.mode, liveMarginPercent, updatedAt,
+    courierId: courier.id, plan: plan.slug, mode: data.mode, liveMarginPercent, liveRtoMarginPercent,
+    liveRtoSameAsForward: data.rtoSameAsForward !== false, updatedAt,
   }).onConflictDoUpdate({
     target: [b2cPricing.courierId, b2cPricing.plan],
-    set: { mode: data.mode, liveMarginPercent, updatedAt },
+    set: { mode: data.mode, liveMarginPercent, liveRtoMarginPercent, liveRtoSameAsForward: data.rtoSameAsForward !== false, updatedAt },
   }).returning();
   return shape(doc, courier, await resolveZoneLookup([doc]));
 }

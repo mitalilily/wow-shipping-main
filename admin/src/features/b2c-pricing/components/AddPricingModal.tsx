@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Modal, Select, InputNumber, Table, Tag, Button, Tooltip, Popover, message } from "antd";
+import { Modal, Select, InputNumber, Table, Tag, Button, Tooltip, Popover, Checkbox, message } from "antd";
 import { Plus, Trash2, Copy, Wand2, Infinity as InfinityIcon } from "lucide-react";
 import { useCouriers } from "@/features/couriers/queries";
 import { usePlans } from "@/features/plans/queries";
@@ -78,6 +78,8 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
   const [activeTab, setActiveTab] = useState<string>("");
   const [methodOverride, setMethodOverride] = useState<"manual" | "live">();
   const [margin, setMargin] = useState<number | null>();
+  const [rtoMargin, setRtoMargin] = useState<number | null>();
+  const [rtoSameAsForward, setRtoSameAsForward] = useState(true);
 
   const { data: couriersData } = useCouriers({ limit: 250, businessType: "b2c" });
   const { data: zonesData } = useB2cZones({ limit: 250 });
@@ -102,8 +104,16 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
   const selectPlan = (plan: string) => {
     setActiveTab(plan);
     setMargin(undefined);
+    setRtoMargin(undefined);
+    setRtoSameAsForward(true);
     setMethodOverride(undefined);
   };
+
+  useEffect(() => {
+    if (!selectedCourier || !activeTab) return;
+    setRtoSameAsForward(selectedSaved?.liveRtoSameAsForward !== false);
+    setRtoMargin(selectedSaved?.liveRtoMarginPercent ?? 0);
+  }, [selectedCourier, activeTab, selectedSaved?.id]);
 
   useEffect(() => {
     if (plans.length > 0 && !activeTab) {
@@ -185,7 +195,9 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
         message.warning("Select a Shipmozo courier and a plan, then enter its margin");
         return;
       }
-      saveLive.mutate({ courierId: selectedCourier, plan: activeTab, mode: form.mode, margin: value },
+      const sameAsForward = rtoSameAsForward;
+      const returnMargin = rtoMargin == null ? selectedSaved?.liveRtoMarginPercent ?? 0 : rtoMargin;
+      saveLive.mutate({ courierId: selectedCourier, plan: activeTab, mode: form.mode, margin: value, rtoMargin: returnMargin, rtoSameAsForward: sameAsForward },
         { onSuccess: () => { message.success("Live quote margin saved"); handleClose(); }, onError: showError });
       return;
     }
@@ -749,7 +761,12 @@ export default function AddPricingModal({ open, onClose, editingItem }: Props) {
                 value={margin === undefined ? selectedSaved?.liveMarginPercent : margin}
                 onChange={setMargin} />
             </label>
-            <p className="text-sm text-muted sm:col-span-2">The margin applies to the courier’s quoted INR total for the shipment. The service appears only when a quote is available for the route. Saved manual rates can be restored by switching methods.</p>
+            <div className="text-sm">RTO margin
+              <div className="mt-2"><Checkbox checked={rtoSameAsForward} onChange={event => setRtoSameAsForward(event.target.checked)}>Same as forward</Checkbox></div>
+              {!rtoSameAsForward && <InputNumber aria-label="RTO margin (%)" className="mt-2 !w-full" min={0} max={1000} precision={2}
+                value={rtoMargin ?? selectedSaved?.liveRtoMarginPercent ?? 0} onChange={setRtoMargin} />}
+            </div>
+            <p className="text-sm text-muted sm:col-span-2">Forward margin is applied to the live courier quote. RTO uses the same margin unless you untick the box and enter a separate percentage. Available services depend on a live quote for the route.</p>
           </div>
         ) : <>
           <div className="max-w-xs">

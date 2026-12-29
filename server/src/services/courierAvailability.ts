@@ -429,7 +429,8 @@ export async function fetchAvailableCouriers(
       );
       if (account.slug !== "shipmozo" || params.orderType === "B2B" || !exactDimensions) continue;
       const manual = configuredB2cRate(pricing, zone, chargeableWeight, paymentType, orderAmount);
-      const rate = liveB2cRate(pricing.liveMarginPercent!, byAccountId.get(account.id)?.liveQuotes, courier.remoteServiceId, manual?.rate.rto);
+      const rate = liveB2cRate(pricing.liveMarginPercent!, byAccountId.get(account.id)?.liveQuotes, courier.remoteServiceId, manual?.rate.rto,
+        pricing.liveRtoSameAsForward ? pricing.liveMarginPercent! : pricing.liveRtoMarginPercent ?? 0);
       if (!rate) continue;
       results.push({
         courierId: courier.id, name: courierDisplayName(courier), serviceProviderId: account.id, serviceProvider: account.slug,

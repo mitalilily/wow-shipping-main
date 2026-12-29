@@ -67,6 +67,8 @@ export interface B2cPricingItem {
   mode: "air" | "surface";
   otherCharges: number;
   liveMarginPercent?: number | null;
+  liveRtoMarginPercent?: number | null;
+  liveRtoSameAsForward?: boolean;
   weightSlabs: WeightSlab[];
   zoneRates: PopulatedZoneRate[];
   createdAt: string;
@@ -97,6 +99,8 @@ export interface LivePricingPayload {
   plan: string;
   mode: "air" | "surface";
   margin: number;
+  rtoMargin?: number;
+  rtoSameAsForward?: boolean;
 }
 
 export interface BatchUpsertPricingPayload {

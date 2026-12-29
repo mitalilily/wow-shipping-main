@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Select, InputNumber, Button, Form, Collapse, message } from "antd";
+import { Select, InputNumber, Button, Form, Collapse, Checkbox, message } from "antd";
 import { Save, Plus, Trash2 } from "lucide-react";
 import { useB2bAdditionalCharges, useUpsertB2bAdditionalCharges } from "../queries";
 import { useCouriers } from "@/features/couriers/queries";
@@ -42,7 +42,7 @@ export default function AdditionalChargesTab() {
       form.setFieldsValue({ ...currentCharge, plan: currentCharge.plan ?? selectedPlan });
     } else {
       form.resetFields();
-      form.setFieldsValue({ plan: selectedPlan });
+      form.setFieldsValue({ plan: selectedPlan, rtoSameAsForward: true, forwardMarginPercent: 0, rtoMarginPercent: 0 });
     }
   }, [data, currentCharge, chargesKey, form, selectedPlan]);
 
@@ -65,6 +65,23 @@ export default function AdditionalChargesTab() {
   }
 
   const collapseItems = [
+    {
+      key: "margins",
+      label: "Seller margins",
+      children: (
+        <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Form.Item name="forwardMarginPercent" label="Forward margin (%)">
+            <InputNumber min={0} max={1000} step={0.1} className="w-full" />
+          </Form.Item>
+          <Form.Item name="rtoSameAsForward" valuePropName="checked" label="RTO margin">
+            <Checkbox>Same as forward</Checkbox>
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(prev, next) => prev.rtoSameAsForward !== next.rtoSameAsForward}>
+            {({ getFieldValue }) => !getFieldValue("rtoSameAsForward") ? <Form.Item name="rtoMarginPercent" label="RTO margin (%)"><InputNumber min={0} max={1000} step={0.1} className="w-full" /></Form.Item> : null}
+          </Form.Item>
+        </div>
+      ),
+    },
     {
       key: "base",
       label: "Base Charges",
