@@ -161,7 +161,6 @@ export function AddressFormFields({
           required
           placeholder="City"
           icon={<Building2 className="w-4 h-4" />}
-          disabled={!!pincodeInfo}
           registration={register(`${p}city`)}
           error={getError("city")}
         />
@@ -170,7 +169,6 @@ export function AddressFormFields({
           required
           placeholder="State"
           icon={<Map className="w-4 h-4" />}
-          disabled={!!pincodeInfo}
           registration={register(`${p}state`)}
           error={getError("state")}
         />

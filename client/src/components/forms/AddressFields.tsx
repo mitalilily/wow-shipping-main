@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFormContext, type FieldValues, type Path } from "react-hook-form";
 import { MapPin, Building2, Map, Loader2 } from "lucide-react";
 import { FormInput } from "./FormInput";
@@ -31,6 +31,7 @@ export function AddressFields<T extends FieldValues = FieldValues>({
 
   const {
     register,
+    getValues,
     watch,
     setValue,
     formState: { errors },
@@ -40,16 +41,29 @@ export function AddressFields<T extends FieldValues = FieldValues>({
   const { data: pincodeInfo, isFetching: pincodeLoading } =
     usePincodeLookup(pincode);
 
+  const lastAuto = useRef<Record<string, string>>({});
+  const previousPin = useRef(pincode);
+  const atPinChange = useRef<Record<string, any>>({});
   useEffect(() => {
-    if (pincodeInfo) {
-      setValue(names.city as Path<T>, pincodeInfo.city as any, {
-        shouldValidate: true,
-      });
-      setValue(names.state as Path<T>, pincodeInfo.state as any, {
-        shouldValidate: true,
-      });
+    if (previousPin.current !== pincode) {
+      previousPin.current = pincode;
+      atPinChange.current = {
+        [names.city]: getValues(names.city as Path<T>),
+        [names.state]: getValues(names.state as Path<T>),
+      };
     }
-  }, [pincodeInfo, setValue, names.city, names.state]);
+  }, [pincode, getValues, names.city, names.state]);
+
+  useEffect(() => {
+    if (!pincodeInfo) return;
+    for (const [field, value] of [[names.city, pincodeInfo.city], [names.state, pincodeInfo.state]]) {
+      const current = getValues(field as Path<T>);
+      if (!current || current === lastAuto.current[field] || current === atPinChange.current[field]) {
+        lastAuto.current[field] = value;
+        setValue(field as Path<T>, value as any, { shouldValidate: true });
+      }
+    }
+  }, [pincodeInfo, getValues, setValue, names.city, names.state]);
 
   const getError = (name: string) => {
     const parts = name.split(".");
@@ -81,7 +95,6 @@ export function AddressFields<T extends FieldValues = FieldValues>({
         required
         placeholder="City"
         icon={<Building2 className="w-4 h-4" />}
-        disabled={!!pincodeInfo}
         registration={register(names.city as Path<T>)}
         error={getError(names.city)}
       />
@@ -90,7 +103,6 @@ export function AddressFields<T extends FieldValues = FieldValues>({
         required
         placeholder="State"
         icon={<Map className="w-4 h-4" />}
-        disabled={!!pincodeInfo}
         registration={register(names.state as Path<T>)}
         error={getError(names.state)}
       />

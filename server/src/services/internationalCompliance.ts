@@ -204,7 +204,7 @@ export function complianceIssues(d: any) {
         issues.push("LUT/bond has expired");
     }
   }
-  if (d.preferences.purpose === "Other")
+  if (d.preferences.purpose === "Other" && d.classificationChoice !== "CSB-IV" && d.shipmentType !== "documents")
     required("otherPurpose", "Explain the export purpose");
   if (d.customsRoute === "Other")
     required("otherRoute", "Explain the requested alternative customs route");

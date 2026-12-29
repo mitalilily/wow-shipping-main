@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -69,6 +69,36 @@ export default function SingleBookingPage() {
   const [form] = Form.useForm();
   const values = Form.useWatch([], form) ?? {};
   const seller = Form.useWatch("userId", form);
+  const deliveryPincode = Form.useWatch("pincode", form);
+  const lastAutoAddress = useRef<Record<string, string>>({});
+  const previousPin = useRef(deliveryPincode);
+  const atPinChange = useRef<Record<string, any>>({});
+  useEffect(() => {
+    if (previousPin.current !== deliveryPincode) {
+      previousPin.current = deliveryPincode;
+      atPinChange.current = { city: form.getFieldValue("city"), state: form.getFieldValue("state") };
+    }
+  }, [deliveryPincode, form]);
+
+  useEffect(() => {
+    if (!/^\d{6}$/.test(String(deliveryPincode || ""))) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.get(`/locations/pincode-lookup/${deliveryPincode}`);
+        if (!active || form.getFieldValue("pincode") !== deliveryPincode) return;
+        for (const field of ["city", "state"]) {
+          const current = form.getFieldValue(field);
+          if (data[field] && (!current || current === lastAutoAddress.current[field] || current === atPinChange.current[field])) {
+            lastAutoAddress.current[field] = data[field];
+            form.setFieldValue(field, data[field]);
+          }
+        }
+      } catch { /* Address remains editable when lookup is unavailable. */ }
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [deliveryPincode, form]);
+
   const draftId = params.get("draft");
   const orderType = params.get("type") === "B2B" ? "B2B" : "B2C";
   const [pickupMode, setPickupMode] = useState("saved"),

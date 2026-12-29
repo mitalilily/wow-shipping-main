@@ -447,6 +447,7 @@ export function InternationalOrderPage() {
                 </div>
                 <PostcodeSuggestions
                   form={form}
+                  setForm={setForm}
                   onSelect={(row) =>
                     setForm({
                       ...form,

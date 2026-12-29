@@ -30,7 +30,6 @@ import {
   Field,
   Notice,
   Section,
-  ShippingTabs,
 } from "./common";
 
 const blankProduct = () => ({
@@ -277,7 +276,6 @@ export function InternationalOrderPage() {
   return (
     <div className="wow-international wow-order-page">
       <h1>{id ? "International shipment" : "Create international shipment"}</h1>
-      <ShippingTabs international />
       <BookingErrorSummary issues={issues.map(issue => ({ ...issue, onFix: () => focusIssue(issue) }))} />
       {kyc.data && kyc.data.status !== "approved" && <Notice>
         Complete international KYC before booking. You can save drafts now. <Link to="/settings/kyc?type=international">Complete KYC</Link>
@@ -377,6 +375,7 @@ export function InternationalOrderPage() {
                 </div>
                 <PostcodeSuggestions
                   form={form}
+                  setForm={setForm}
                   onSelect={(row) =>
                     setForm({
                       ...form,

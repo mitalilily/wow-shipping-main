@@ -95,7 +95,7 @@ export function internationalFormIssues(f: any): BookingIssue[] {
         });
     });
   }
-  if (f.preferences?.purpose === "Other")
+  if (f.preferences?.purpose === "Other" && f.classificationChoice !== "CSB-IV" && f.shipmentType !== "documents")
     need(f.otherPurpose, "Purpose explanation");
   if (f.preferences?.purpose === "Commercial") {
     if (f.customsRoute !== "CSB-V")

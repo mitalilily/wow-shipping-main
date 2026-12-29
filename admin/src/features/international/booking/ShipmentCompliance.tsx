@@ -78,15 +78,6 @@ export function ShipmentClassification({
           </select>
         </Field>}
       </div>
-      {form.preferences.purpose === "Other" && form.shipmentType !== "documents" && (
-        <Field label="Purpose explanation">
-          <input
-            value={form.otherPurpose || ""}
-            onChange={(e) => set("otherPurpose", e.target.value)}
-            placeholder="For example: personal correspondence, return or repair"
-          />
-        </Field>
-      )}
       {form.customsRoute === "Other" && (
         <Field label="Alternative clearance instructions">
           <textarea

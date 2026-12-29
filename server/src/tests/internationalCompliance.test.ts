@@ -235,3 +235,13 @@ test("courier-free drafts cannot bypass live courier selection",()=>{
  assert.equal(validateInternationalOrder(d,false).carrier,"unassigned");
  assert.throws(()=>validateInternationalOrder(d,true),/Select an assigned courier/);
 });
+
+test("explicit CSB-IV and documents do not require a purpose explanation", () => {
+  const d = { ...base(), classificationChoice: "CSB-IV", otherPurpose: "",
+    preferences: { purpose: "Other", currency: "INR", igst: "A", incoterm: "DAP" } };
+  assert.doesNotThrow(() => validateInternationalOrder(d));
+  const documents = { ...d, classificationChoice: "", shipmentType: "documents",
+    customsRoute: "CSB-III", documentDescription: "Letters", noCommercialValue: true, products: [] };
+  assert.doesNotThrow(() => validateInternationalOrder(documents));
+  assert.throws(() => validateInternationalOrder({ ...d, classificationChoice: "" }), /purpose/i);
+});

@@ -25,7 +25,7 @@ export function OrderListHeader({ international = false, canCreate = true }: {
         <h1>{international ? "International Orders" : "Domestic Orders"}</h1>
       </div>
       <nav className="order-list-nav" aria-label="Order lists">
-        <Link to="/orders" aria-current={!international ? "page" : undefined}>Domestic</Link>
+        {!international && <Link to="/orders" aria-current="page">Domestic</Link>}
         {isSuperadmin && <Link to="/orders/international" aria-current={international ? "page" : undefined}>International</Link>}
       </nav>
       <div className="order-list-actions">

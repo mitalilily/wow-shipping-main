@@ -26,7 +26,7 @@ export function internationalFormIssues(f: any): BookingIssue[] {
       if (!(Number(p.price) > 0)) issues.push({ label: "Unit Price", message: `${row}enter a positive declared unit value.`, index: i });
     });
   }
-  if (f.preferences?.purpose === "Other") need(f.otherPurpose, "Purpose explanation");
+  if (f.preferences?.purpose === "Other" && f.classificationChoice !== "CSB-IV" && f.shipmentType !== "documents") need(f.otherPurpose, "Purpose explanation");
   if (f.preferences?.purpose === "Commercial") {
     if (f.customsRoute !== "CSB-V") issues.push({ label: "Why are you sending it?", message: "Commercial sales use CSB-V." });
     if (f.invoiceType && f.invoiceType !== "commercial") issues.push({ label: "Invoice type", message: "Select Commercial invoice for a commercial sale." });
