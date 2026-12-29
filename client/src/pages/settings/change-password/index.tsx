@@ -56,7 +56,7 @@ export default function ChangePasswordPage() {
     }
   };
 
-  if (status.isPending) return <p role="status">Checking password setup…</p>;
+  if (status.isPending) return <p role="status">Checking password setup...</p>;
   if (status.isError) return <p role="alert">Password setup is temporarily unavailable. Please retry this page.</p>;
 
   return (
