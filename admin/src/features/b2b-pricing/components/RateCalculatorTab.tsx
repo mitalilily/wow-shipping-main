@@ -173,21 +173,12 @@ export default function RateCalculatorTab() {
                   <span className="text-foreground/70">Billable Weight</span>
                   <span>{courier.billableWeight} kg</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-foreground/70">Base Freight</span>
-                  <span>{formatCurrency(courier.rate.baseFreight)}</span>
-                </div>
-                {courier.rate.overheads.map((o) => (
-                  <div key={o.code} className="flex justify-between">
-                    <span className="text-foreground/70">{o.name}</span>
-                    <span>{formatCurrency(o.amount)}</span>
-                  </div>
-                ))}
                 <Divider className="my-1" />
                 <div className="flex justify-between font-semibold">
                   <span>Total</span>
                   <span>{formatCurrency(courier.rate.total)}</span>
                 </div>
+                {courier.rate.rtoQuoteAvailable === false && <p className="text-amber-700">RTO quote unavailable from provider</p>}
                 {courier.rate.rtoRate > 0 && (
                   <div className="flex justify-between text-foreground/50">
                     <span>RTO Rate</span>

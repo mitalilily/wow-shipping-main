@@ -49,7 +49,7 @@ export async function checkServiceability(
   logger.info(`${TAG} Checking ${accounts.length} account(s): ${accounts.map((a) => `${a.name}/${a.slug}`).join(", ") || "—"}`);
 
   const checks: Promise<ServiceabilityResult>[] = accounts.map((account) => {
-    const provider = createProvider(account);
+    const provider = createProvider(account, params.orderType ?? "B2C");
     // Default: if there's no integration class for this slug, assume serviceable so
     // the brand still shows up — but the order flow will fail loudly if used.
     const fallback: ServiceabilityResult = {

@@ -523,12 +523,13 @@ function ShipmentDocuments({ form, setForm }: {
 }
 
 export function ProductCustomsFields({ form, setForm, index }: { form: any; setForm: (value: any) => void; index: number }) {
+  if (["unassigned", "shipmozo"].includes(form.carrier)) return null;
   const product = form.products[index];
   const change = (key: string, value: any) => setForm((f: any) => ({ ...f, products: f.products.map((p: any, i: number) => i === index ? { ...p, [key]: value } : p) }));
   const fields = <div className="wow-field-grid wow-three-columns">
     <Field label={`${product.name || `Product ${index + 1}`} · Country of manufacture`}><select value={product.originCountry || ""} onChange={e => change("originCountry", e.target.value)}><option value="">Select country</option>{countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>
     <Field label="Unit of measurement"><select value={product.unit || ""} onChange={e => change("unit", e.target.value)}><option value="">Select unit</option>{["PCS", "KGS", "GMS", "MTR", "LTR", "SET", "PAIR", "BOX"].map(u => <option key={u}>{u}</option>)}</select></Field>
-    <Field label="Packed in box"><select value={product.box || 1} onChange={e => change("box", Number(e.target.value))}>{form.packages.map((_: any, i: number) => <option key={i} value={i + 1}>Box {i + 1}</option>)}</select></Field>
+    {form.packages.length > 1 && <Field label="Packed in box"><select value={product.box || 1} onChange={e => change("box", Number(e.target.value))}>{form.packages.map((_: any, i: number) => <option key={i} value={i + 1}>Box {i + 1}</option>)}</select></Field>}
   </div>;
-  return <details className="wow-details"><summary>Country of manufacture, unit and box allocation (optional)</summary>{fields}</details>;
+  return fields;
 }

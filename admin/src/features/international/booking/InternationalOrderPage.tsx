@@ -528,15 +528,8 @@ export function InternationalOrderPage() {
                             <Field
                               key={key}
                               label={label}
-                              optional={key === "sku"}
-                              hint={
-                                key === "hsn"
-                                  ? ["shipmozo", "unassigned"].includes(
-                                      form.carrier,
-                                    )
-                                    ? "Enter the 6, 8 or 10-digit commodity code required for the destination and courier."
-                                    : "Enter the correct 8-digit Indian export HSN code."
-                                  : undefined
+                              optional={key === "sku" || key === "hsn"}
+                              hint={key === "hsn" ? "Optional. A valid commodity code may be needed for customs or a selected courier." : undefined
                               }
                             >
                               <input
@@ -564,11 +557,7 @@ export function InternationalOrderPage() {
                             </Field>
                           ))}
                       </div>
-                      <ProductCustomsFields
-                        form={form}
-                        setForm={setForm}
-                        index={i}
-                      />
+                      <ProductCustomsFields form={form} setForm={setForm} index={i} />
                     </div>
                   ))}
                   <button
@@ -582,8 +571,9 @@ export function InternationalOrderPage() {
                     <Plus size={16} />
                     Add Another Product
                   </button>
-                  <h3>Payment Details</h3>
-                  <p>Prepaid</p>
+                  <section className="rounded-xl border border-blue-300 bg-blue-50 p-4 text-slate-900">
+                  <h3 className="font-bold">Payment Details</h3>
+                  <p><strong>Prepaid</strong></p>
                   {saved.data?.shippingPrice != null && (
                     <p>
                       Shipping price: INR {saved.data.shippingPrice.toFixed(2)}{" "}
@@ -593,6 +583,7 @@ export function InternationalOrderPage() {
                   <p className="wow-description">
                     Payment method for international orders is prepaid.
                   </p>
+                  </section>
                   <details className="wow-details">
                     <summary>
                       Add Shipping Charges, Gift Wrap, Transaction Fee and

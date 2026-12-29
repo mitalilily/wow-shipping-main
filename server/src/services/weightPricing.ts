@@ -49,6 +49,7 @@ export function calculateWeightAdjustment(order: Data, audit: Data | null, measu
       originalSlabIndex: beforeWeight!.index, revisedSlabIndex: afterWeight!.index,
       originalWeightPricing: beforeWeight, revisedWeightPricing: afterWeight };
   } else if (audit!.pricingModel === "b2b") {
+    if (audit!.pricingMethod === "live") review("a new provider quote is required for a weight adjustment to a live B2B booking");
     const zone = object(card.zoneRate), additional = object(card.additionalCharges);
     const perKg = number(zone.ratePerKg);
     if (perKg <= 0) review("the saved B2B per-kg rate is missing");

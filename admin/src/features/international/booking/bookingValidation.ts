@@ -70,7 +70,7 @@ export function internationalFormIssues(f: any): BookingIssue[] {
           ["name", "description", "unit"].includes(key) ? i : undefined,
         );
       if (
-        !(
+        p.hsn && !(
           ["shipmozo", "unassigned"].includes(f.carrier)
             ? /^\d{6}(?:\d{2})?(?:\d{2})?$/
             : /^\d{8}$/

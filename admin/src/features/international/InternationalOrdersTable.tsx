@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Dropdown, Input, Select, Table, Tag } from "antd";
-import { ChevronDown, MoreHorizontal, RefreshCw, Search, Truck } from "lucide-react";
+import { ChevronDown, MoreHorizontal, RefreshCw, Search, Copy } from "lucide-react";
 import { OrderListDrawer, OrderListHeader, OrderTotals } from "@/features/orders/OrderWorkspace";
 import InternationalBulkUpload from "./InternationalBulkUpload";
 import InternationalTracking from "./InternationalTrackingPage";
@@ -239,7 +239,11 @@ export function InternationalOrdersTable() {
     { title: "Courier / AWB", key: "courier", width: 180, render: (_: unknown, order: any) => (
       <>
         <strong>{order.courierName || order.courier_name || (order.awb ? "International courier" : "Awaiting booking")}</strong>
-        {order.awb && <Button type="link" size="small" className="!px-0" icon={<Truck size={13} />} onClick={() => showTracking(order.awb)}>{order.awb}</Button>}
+        {order.awb && <div className="flex items-center gap-1">
+          <Button type="link" size="small" className="!px-0" onClick={() => showTracking(order.awb)}>{order.awb}</Button>
+          <Button type="text" size="small" aria-label={`Copy AWB ${order.awb}`} icon={<Copy size={13}/>}
+            onClick={() => void navigator.clipboard.writeText(String(order.awb))} />
+        </div>}
       </>
     ) },
     { title: "Shipping price", key: "price", width: 145, align: "right" as const, render: (_: unknown, order: any) => (
@@ -279,6 +283,14 @@ export function InternationalOrdersTable() {
           { label: "Delivered", value: countStatus("delivered"), tone: "delivered" },
           { label: "Cancelled", value: countStatus("cancelled") },
         ]} />
+        <div className="flex flex-wrap gap-2 py-3" role="group" aria-label="Shipment status">
+          {Object.keys(groups).map(value => <Button key={value} size="small" type={status === value ? "primary" : "default"}
+            aria-pressed={status === value} onClick={() => {
+              const next = new URLSearchParams(params);
+              if (value === "all") next.delete("status"); else next.set("status", value);
+              setParams(next); setPage(1); resetSelection();
+            }}>{names[value]} {countStatus(value)}</Button>)}
+        </div>
         <div className="order-table-toolbar">
           <Input
             aria-label="Search international orders"
@@ -287,16 +299,6 @@ export function InternationalOrdersTable() {
             allowClear
             value={search}
             onChange={e => { setSearch(e.target.value); resetSelection(); }}
-          />
-          <Select aria-label="Shipment status" className="order-status-filter" value={status}
-            options={Object.keys(groups).map(value => ({ value, label: value === "all" ? "All statuses" : `${names[value]} (${countStatus(value)})` }))}
-            onChange={value => {
-              const next = new URLSearchParams(params);
-              if (value === "all") next.delete("status");
-              else next.set("status", value);
-              setParams(next);
-              resetSelection();
-            }}
           />
           <Select
             className="order-seller-filter"

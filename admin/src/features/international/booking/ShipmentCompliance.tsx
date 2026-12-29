@@ -545,6 +545,7 @@ export function ProductCustomsFields({
   setForm: (value: any) => void;
   index: number;
 }) {
+  if (["unassigned", "shipmozo"].includes(form.carrier)) return null;
   const product = form.products[index];
   const change = (key: string, value: any) =>
     setForm((f: any) => ({
@@ -583,7 +584,7 @@ export function ProductCustomsFields({
           )}
         </select>
       </Field>
-      <Field label="Packed in box">
+      {form.packages.length > 1 && <Field label="Packed in box">
         <select
           value={product.box || 1}
           onChange={(e) => change("box", Number(e.target.value))}
@@ -594,15 +595,8 @@ export function ProductCustomsFields({
             </option>
           ))}
         </select>
-      </Field>
+      </Field>}
     </div>
   );
-  return (
-    <details className="wow-details">
-      <summary>
-        Country of manufacture, unit and box allocation (optional)
-      </summary>
-      {fields}
-    </details>
-  );
+  return fields;
 }

@@ -121,58 +121,18 @@ async function capturePricingAuditDefinition(input: {
     };
   }
 
-  const codes = b2bZoneCodes(input.rate.zone);
-  const [originZone, destinationZone] = codes
-    ? await Promise.all([
-        db.query.b2bZones.findFirst({ where: eq(b2bZones.code, codes.originCode) }),
-        db.query.b2bZones.findFirst({ where: eq(b2bZones.code, codes.destinationCode) }),
-      ])
-    : [undefined, undefined];
-  const zoneRate = originZone && destinationZone
-    ? await db.query.b2bZoneRates.findFirst({
-        where: and(
-          eq(b2bZoneRates.plan, planSlug),
-          eq(b2bZoneRates.courierId, input.courier.id),
-          eq(b2bZoneRates.originZoneId, originZone.id),
-          eq(b2bZoneRates.destinationZoneId, destinationZone.id),
-          eq(b2bZoneRates.isActive, true),
-          or(isNull(b2bZoneRates.effectiveFrom), lte(b2bZoneRates.effectiveFrom, capturedAt)),
-          or(isNull(b2bZoneRates.effectiveTo), gte(b2bZoneRates.effectiveTo, capturedAt)),
-        ),
-      })
-    : undefined;
   const additionalCharges = await db.query.b2bAdditionalCharges.findFirst({
-    where: and(
-      eq(b2bAdditionalCharges.plan, planSlug),
-      eq(b2bAdditionalCharges.courierId, input.courier.id),
-      eq(b2bAdditionalCharges.isActive, true),
-    ),
+    where: and(eq(b2bAdditionalCharges.plan, planSlug),
+      eq(b2bAdditionalCharges.courierId, input.courier.id), eq(b2bAdditionalCharges.isActive, true)),
   });
-
   return {
-    ...base,
-    pricingModel: "b2b",
-    pricingCard: toJson({
-      zoneRate: zoneRate
-        ? {
-            ...zoneRate,
-            createdAt: zoneRate.createdAt.toISOString(),
-            updatedAt: zoneRate.updatedAt.toISOString(),
-            effectiveFrom: zoneRate.effectiveFrom?.toISOString() ?? null,
-            effectiveTo: zoneRate.effectiveTo?.toISOString() ?? null,
-          }
-        : null,
-      additionalCharges: additionalCharges
-        ? {
-            ...additionalCharges,
-            createdAt: additionalCharges.createdAt.toISOString(),
-            updatedAt: additionalCharges.updatedAt.toISOString(),
-          }
-        : null,
-      originZone: originZone ? { id: originZone.id, code: originZone.code, name: originZone.name } : null,
-      destinationZone: destinationZone ? { id: destinationZone.id, code: destinationZone.code, name: destinationZone.name } : null,
-    }),
-    captureStatus: zoneRate ? "complete" : "missing_b2b_pricing_card",
+    ...base, pricingModel: "b2b", pricingMethod: "live",
+    pricingCard: additionalCharges ? toJson({
+      additionalCharges: { ...additionalCharges, createdAt: additionalCharges.createdAt.toISOString(), updatedAt: additionalCharges.updatedAt.toISOString() },
+      createdAt: additionalCharges.createdAt.toISOString(),
+      updatedAt: additionalCharges.updatedAt.toISOString(),
+    }) : null,
+    captureStatus: additionalCharges ? "complete" : "missing_b2b_margin",
   };
 }
 
@@ -181,7 +141,7 @@ const canonical = (value: any): any => Array.isArray(value) ? value.map(canonica
 
 /** Save references to shared definitions; the booking retains its own amounts. */
 export async function compactPricingAudit(snapshot: PricingAuditSnapshot, userId: string): Promise<PricingAuditSnapshot> {
-  if (snapshot.version === 2) return snapshot;
+  if (snapshot.version === 2 || snapshot.pricingMethod === "live" && snapshot.pricingModel === "b2b") return snapshot;
   const card = obj(snapshot.pricingCard), plan = obj(snapshot.sellerPlan);
   if (!card.id && !obj(card.zoneRate).id || !plan.id || !snapshot.capturedAt) return snapshot;
   const capturedAt = String(snapshot.capturedAt);

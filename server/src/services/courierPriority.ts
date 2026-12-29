@@ -1,7 +1,7 @@
 import { and, asc, eq, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "../config/db.js";
 import {
-  b2bZoneRates,
+  b2bAdditionalCharges,
   b2cPricing,
   couriers,
   sellerCourierPriorities,
@@ -59,14 +59,14 @@ export async function availablePriorityCouriers(userId: string): Promise<Array<O
     .from(couriers)
     .leftJoin(b2cPricing, and(eq(b2cPricing.courierId, couriers.id), eq(b2cPricing.plan, seller.plan ?? "basic")))
     .leftJoin(
-      b2bZoneRates,
+      b2bAdditionalCharges,
       and(
-        eq(b2bZoneRates.courierId, couriers.id),
-        eq(b2bZoneRates.plan, seller.plan ?? "basic"),
-        eq(b2bZoneRates.isActive, true),
+        eq(b2bAdditionalCharges.courierId, couriers.id),
+        eq(b2bAdditionalCharges.plan, seller.plan ?? "basic"),
+        eq(b2bAdditionalCharges.isActive, true),
       ),
     )
-    .where(and(eq(couriers.isEnabled, true), or(isNotNull(b2cPricing.id), isNotNull(b2bZoneRates.id))))
+    .where(and(eq(couriers.isEnabled, true), or(isNotNull(b2cPricing.id), and(isNotNull(b2bAdditionalCharges.id), eq(couriers.serviceProvider, "shipmozo")))))
     .orderBy(asc(couriers.name));
 
   // A B2B rate card has one row per origin/destination zone; collapse that to

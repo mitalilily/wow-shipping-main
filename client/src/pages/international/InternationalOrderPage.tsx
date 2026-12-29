@@ -456,11 +456,8 @@ export function InternationalOrderPage() {
                           <Field
                             key={key}
                             label={label}
-                            optional={key === "sku"}
-                            hint={
-                              key === "hsn"
-                                ? ["shipmozo","unassigned"].includes(form.carrier) ? "Enter the 6, 8 or 10-digit commodity code required for the destination and courier." : "Enter the correct 8-digit Indian export HSN code."
-                                : undefined
+                            optional={key === "sku" || key === "hsn"}
+                              hint={key === "hsn" ? "Optional. A valid commodity code may be needed for customs or a selected courier." : undefined
                             }
                           >
                             <input

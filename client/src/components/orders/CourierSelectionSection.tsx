@@ -41,12 +41,8 @@ interface RateLineItem {
 const B2C_META_RATE_KEYS = new Set(["forward", "totalCharge", "rto"]);
 
 function getRateLineItems(courier: AvailableCourier): RateLineItem[] {
-  if (courier._b2bRate) {
-    return [
-      { key: "baseFreight", label: "Base Freight", amount: courier._b2bRate.baseFreight },
-      ...courier._b2bRate.overheads.map((o) => ({ key: o.code, label: o.name, amount: o.amount })),
-    ];
-  }
+  if (courier._b2bRate) return [];
+
   return Object.entries(courier.rate)
     .filter(([k, v]) => !B2C_META_RATE_KEYS.has(k) && typeof v === "number" && v > 0)
     .map(([k, v]) => ({ key: k, label: formatKeyword(k), amount: v as number }));

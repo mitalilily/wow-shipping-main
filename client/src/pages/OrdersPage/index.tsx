@@ -290,7 +290,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
     // Explicit status keeps older seller API deployments and cached list
     // queries aligned with the admin draft queue. The server maps this to all
     // unbooked drafts, including the legacy `draft` status.
-    status: draftsOnly ? DRAFT_STATUS : filters.applied.status || undefined,
+    status: draftsOnly ? undefined : filters.applied.status || undefined,
     draftsOnly: draftsOnly || undefined,
     courier: filters.applied.courier || undefined,
     orderType: draftsOnly ? undefined : type?.toUpperCase(),
@@ -1205,9 +1205,10 @@ export function OrdersPage({ type }: OrdersPageProps) {
                 <button
                   disabled={busy}
                   onClick={(e) => e.stopPropagation()}
-                  className="shrink-0 p-1.5 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-label="Delete draft"
+                  className="shrink-0 inline-flex items-center gap-1 p-1.5 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {deletingId === r.id ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
+                  {deletingId === r.id ? <Loader2 size={14} className="animate-spin" /> : <><X size={14} /> Delete</>}
                 </button>
               </Tooltip>
             </Popconfirm>

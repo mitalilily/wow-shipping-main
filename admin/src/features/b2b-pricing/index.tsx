@@ -1,7 +1,5 @@
 import { Tabs } from "antd";
-import ZonesTab from "./components/ZonesTab";
-import PincodesTab from "./components/PincodesTab";
-import ZoneRatesTab from "./components/ZoneRatesTab";
+import GeographicZones from "./components/GeographicZones";
 import AdditionalChargesTab from "./components/AdditionalChargesTab";
 import RateCalculatorTab from "./components/RateCalculatorTab";
 
@@ -15,10 +13,8 @@ export default function B2bPricingPage() {
           size="small"
           tabBarGutter={12}
           items={[
-            { key: "zones", label: "Zones", children: <ZonesTab /> },
-            { key: "pincodes", label: "Pincodes", children: <PincodesTab /> },
-            { key: "rates", label: "Rate Matrix", children: <ZoneRatesTab /> },
-            { key: "charges", label: "Additional Charges", children: <AdditionalChargesTab /> },
+            { key: "zones", label: "Zones & PIN lookup", children: <GeographicZones /> },
+            { key: "charges", label: "Live quote margins", children: <AdditionalChargesTab /> },
             { key: "calculator", label: "Quote Calculator", children: <RateCalculatorTab /> },
           ]}
         />

@@ -51,10 +51,9 @@ export async function sellerRateCardCouriers(userId: string, plan: string, b2cId
     assignedInternationalCarriers(userId),
     db.execute(sql`SELECT r.courier_id FROM wowshipping_international_plan_couriers r
       JOIN couriers c ON c.id=r.courier_id LEFT JOIN wow_purchase_cards pc ON pc.courier_id=r.courier_id JOIN plans p ON p.slug=r.plan_slug WHERE (c.service_provider<>'m5c' OR pc.revision IS NOT NULL) AND r.plan_slug=${plan} AND p.is_active=true AND r.markup_percent IS NOT NULL`),
-    db.execute(sql`SELECT DISTINCT r.courier_id FROM b2b_zone_rates r
-      JOIN b2b_zones o ON o.id=r.origin_zone_id JOIN b2b_zones d ON d.id=r.destination_zone_id
-      WHERE r.plan=${plan} AND r.is_active=true AND r.rate_per_kg>0 AND o.is_active=true AND d.is_active=true
-      AND (r.effective_from IS NULL OR r.effective_from<=now()) AND (r.effective_to IS NULL OR r.effective_to>=now())`),
+    db.execute(sql`SELECT DISTINCT r.courier_id FROM b2b_additional_charges r
+      JOIN couriers c ON c.id=r.courier_id
+      WHERE r.plan=${plan} AND r.is_active=true AND c.service_provider='shipmozo'`),
   ]);
   return sellerCourierCatalogue(catalogue.couriers,
     new Set(accounts.filter(a => a.saved && a.isActive).map(a => a.id)), assigned, {

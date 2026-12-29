@@ -187,6 +187,7 @@ export interface B2bAvailableCourier {
     baseFreight: number;
     overheads: B2bRateOverhead[];
     rtoRate: number;
+    rtoQuoteAvailable?: boolean;
     total: number;
     billableWeight: number;
   };

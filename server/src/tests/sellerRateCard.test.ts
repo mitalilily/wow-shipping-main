@@ -25,7 +25,11 @@ test("disabled, unconfigured, inactive and unassigned international services sta
     courier("missing", { serviceProviderId: undefined }),
     courier("unassigned", { serviceProvider: "skynet", businessType: ["international"] }),
   ], new Set(["active"]), ["shipmozo"], empty());
-  assert.deepEqual(rows.map(r => r.id), ["active", "active"]);
+  assert.deepEqual(rows, []);
+  const priced = empty();
+  priced.b2c.add("active"); priced.international.add("active");
+  const assigned = sellerCourierCatalogue([courier("active")], new Set(["active"]), ["shipmozo"], priced);
+  assert.deepEqual(assigned.map(r => r.shippingType).sort(), ["b2c", "international"]);
 });
 
 test("per-service plan pricing controls status; M5C never claims a live booking quote", () => {

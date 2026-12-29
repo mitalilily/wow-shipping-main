@@ -21,7 +21,7 @@ export function internationalFormIssues(f: any): BookingIssue[] {
     f.products?.forEach((p: any, i: number) => {
       const row = `Product ${i + 1}: `;
       for (const [key, label] of Object.entries({ name: "Product Name",  })) need(p[key], label, `${row}complete ${label.toLowerCase()}.`, ["name", "description", "unit"].includes(key) ? i : undefined);
-      if (!(["shipmozo","unassigned"].includes(f.carrier) ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : /^\d{8}$/).test(String(p.hsn || ""))) issues.push({ label: "HSN Code", message: `${row}enter a valid ${["shipmozo","unassigned"].includes(f.carrier) ? "6, 8 or 10-digit" : "8-digit Indian export"} HSN code.`, index: i });
+      if (p.hsn && !(["shipmozo","unassigned"].includes(f.carrier) ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : /^\d{8}$/).test(String(p.hsn || ""))) issues.push({ label: "HSN Code", message: `${row}enter a valid ${["shipmozo","unassigned"].includes(f.carrier) ? "6, 8 or 10-digit" : "8-digit Indian export"} HSN code.`, index: i });
       if (!(Number(p.quantity) >= 1)) issues.push({ label: "Quantity", message: `${row}enter a valid quantity.`, index: i });
       if (!(Number(p.price) > 0)) issues.push({ label: "Unit Price", message: `${row}enter a positive declared unit value.`, index: i });
     });

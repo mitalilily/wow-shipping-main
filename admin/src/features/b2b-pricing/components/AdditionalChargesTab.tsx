@@ -1,262 +1,50 @@
-import { useState, useEffect, useRef } from "react";
-import { Select, InputNumber, Button, Form, Collapse, Checkbox, message } from "antd";
-import { Save, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Select, InputNumber, Button, Form, Checkbox, Alert, message } from "antd";
+import { Save } from "lucide-react";
 import { useB2bAdditionalCharges, useUpsertB2bAdditionalCharges } from "../queries";
 import { useCouriers } from "@/features/couriers/queries";
 
-const PLAN_OPTIONS = [
-  { label: "Basic", value: "basic" },
-  { label: "Gold", value: "gold" },
-  { label: "Platinum", value: "platinum" },
-  { label: "Diamond", value: "diamond" },
-];
+const plans = ["basic","gold","platinum","diamond"].map(value => ({value,label:value[0].toUpperCase()+value.slice(1)}));
 
 export default function AdditionalChargesTab() {
-  const [selectedCourier, setSelectedCourier] = useState<string>();
-  const [selectedPlan, setSelectedPlan] = useState<string>("basic");
+  const [courierId,setCourier] = useState<string>();
+  const [plan,setPlan] = useState("basic");
   const [form] = Form.useForm();
-
-  const { data: couriersData } = useCouriers();
-  const couriers = (couriersData?.couriers ?? []).filter((c: { businessType: string[] }) =>
-    c.businessType?.includes("b2b"),
-  );
-
-  const { data } = useB2bAdditionalCharges({ courier: selectedCourier, plan: selectedPlan });
-  const upsertCharges = useUpsertB2bAdditionalCharges();
-
-  const charges = data?.data ?? [];
-  const currentCharge = charges[0];
-
-  // Load the saved charges into the form once per courier+plan selection. A
-  // background refetch hands back a fresh object every time, and re-applying it
-  // would throw away whatever the admin has typed but not saved yet.
-  const hydratedKeyRef = useRef<string | null>(null);
-  const chargesKey = `${selectedCourier ?? ""}|${selectedPlan}`;
-
+  const {data: courierData} = useCouriers({businessType:"b2b",limit:10000});
+  const couriers = (courierData?.couriers ?? []).filter((c: any) => c.businessType?.includes("b2b") && c.serviceProvider === "shipmozo");
+  const {data} = useB2bAdditionalCharges({courier:courierId,plan});
+  const save = useUpsertB2bAdditionalCharges();
+  const hydrated = useRef("");
   useEffect(() => {
-    if (!data) return; // first load for this selection hasn't landed yet
-    if (hydratedKeyRef.current === chargesKey) return; // keep unsaved edits
-    hydratedKeyRef.current = chargesKey;
-
-    if (currentCharge) {
-      form.setFieldsValue({ ...currentCharge, plan: currentCharge.plan ?? selectedPlan });
-    } else {
-      form.resetFields();
-      form.setFieldsValue({ plan: selectedPlan, rtoSameAsForward: true, forwardMarginPercent: 0, rtoMarginPercent: 0 });
-    }
-  }, [data, currentCharge, chargesKey, form, selectedPlan]);
-
-  async function handleSave() {
-    if (!selectedCourier) {
-      message.warning("Select a courier first");
-      return;
-    }
+    const key = courierId + "|" + plan;
+    if (!data || !courierId || hydrated.current === key) return;
+    hydrated.current = key;
+    const row = data.data?.find((r: any) => r.courierId === courierId && r.plan === plan);
+    form.resetFields();
+    form.setFieldsValue({forwardMarginPercent:Number(row?.forwardMarginPercent ?? 0),
+      rtoMarginPercent:Number(row?.rtoMarginPercent ?? 0),rtoSameAsForward:row?.rtoSameAsForward ?? true});
+  },[data,courierId,plan,form]);
+  async function submit() {
     const values = await form.validateFields();
-    const courier = couriers.find((c: { id: string }) => c.id === selectedCourier);
-    const plan = values.plan || selectedPlan || "basic";
-    await upsertCharges.mutateAsync({
-      ...values,
-      courier: selectedCourier,
-      plan,
-      serviceProvider: courier?.serviceProvider ?? "",
-    });
-    setSelectedPlan(plan);
-    message.success("Charges saved");
+    const courier = couriers.find((c: any) => c.id === courierId);
+    if (!courier) return;
+    await save.mutateAsync({...values, courier:courierId, plan, serviceProvider:courier.serviceProvider});
+    message.success("Margins saved");
   }
-
-  const collapseItems = [
-    {
-      key: "margins",
-      label: "Seller margins",
-      children: (
-        <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Form.Item name="forwardMarginPercent" label="Forward margin (%)">
-            <InputNumber min={0} max={1000} step={0.1} className="w-full" />
-          </Form.Item>
-          <Form.Item name="rtoSameAsForward" valuePropName="checked" label="RTO margin">
-            <Checkbox>Same as forward</Checkbox>
-          </Form.Item>
-          <Form.Item noStyle shouldUpdate={(prev, next) => prev.rtoSameAsForward !== next.rtoSameAsForward}>
-            {({ getFieldValue }) => !getFieldValue("rtoSameAsForward") ? <Form.Item name="rtoMarginPercent" label="RTO margin (%)"><InputNumber min={0} max={1000} step={0.1} className="w-full" /></Form.Item> : null}
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
-      key: "base",
-      label: "Base Charges",
-      children: (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3">
-          <Form.Item name="awbCharges" label="AWB Charges (₹)">
-            <InputNumber min={0} step={1} className="w-full" />
-          </Form.Item>
-          <Form.Item name="minimumChargeableWeight" label="Min Chargeable Weight (kg)">
-            <InputNumber min={0} step={0.5} className="w-full" />
-          </Form.Item>
-          <Form.Item name="minimumChargeableAmount" label="Min Chargeable Amount (₹)">
-            <InputNumber min={0} step={1} className="w-full" />
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
-      key: "cod",
-      label: "COD & ROV / Insurance",
-      children: (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3">
-          <Form.Item name="codChargesFlat" label="COD Flat (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-          <Form.Item name="codPercent" label="COD (%)">
-            <InputNumber min={0} max={100} step={0.1} className="w-full" />
-          </Form.Item>
-          <Form.Item name="codMinimum" label="COD Minimum (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-          <Form.Item name="rovPercent" label="ROV (%)">
-            <InputNumber min={0} max={100} step={0.1} className="w-full" />
-          </Form.Item>
-          <Form.Item name="rovMinimum" label="ROV Minimum (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
-      key: "handling",
-      label: "Handling Charges",
-      children: (
-        <Form.List name="handlingCharges">
-          {(fields, { add, remove }) => (
-            <div className="space-y-2">
-              {fields.map(({ key, name, ...restField }) => (
-                <div key={key} className="flex flex-col sm:flex-row sm:gap-3 sm:items-end border-b sm:border-0 border-border-light/60 pb-2 sm:pb-0">
-                  <Form.Item {...restField} name={[name, "minWeight"]} label="Min Weight (kg)" className="flex-1 mb-2 sm:mb-6">
-                    <InputNumber min={0} className="w-full" />
-                  </Form.Item>
-                  <Form.Item {...restField} name={[name, "maxWeight"]} label="Max Weight (kg)" className="flex-1 mb-2 sm:mb-6">
-                    <InputNumber min={0} className="w-full" />
-                  </Form.Item>
-                  <Form.Item {...restField} name={[name, "charge"]} label="Charge (₹)" className="flex-1 mb-2 sm:mb-6">
-                    <InputNumber min={0} className="w-full" />
-                  </Form.Item>
-                  <Button danger icon={<Trash2 size={14} />} onClick={() => remove(name)} className="self-end sm:self-auto sm:mb-6" />
-                </div>
-              ))}
-              <Button type="dashed" onClick={() => add({ minWeight: 0, maxWeight: 100, charge: 0 })} icon={<Plus size={14} />}>
-                Add Tier
-              </Button>
-            </div>
-          )}
-        </Form.List>
-      ),
-    },
-    {
-      key: "oda",
-      label: "ODA & CSD & Mall",
-      children: (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3">
-          <Form.Item name="odaChargesFlat" label="ODA Flat (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-          <Form.Item name="odaChargesPerKg" label="ODA Per Kg (₹)">
-            <InputNumber min={0} step={0.5} className="w-full" />
-          </Form.Item>
-          <Form.Item name="csdCharges" label="CSD Charges (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-          <Form.Item name="mallDeliveryCharges" label="Mall Delivery (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
-      key: "surcharges",
-      label: "Fuel Surcharge & Green Tax",
-      children: (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3">
-          <Form.Item name="fuelSurchargePercent" label="Fuel Surcharge (%)">
-            <InputNumber min={0} max={100} step={0.5} className="w-full" />
-          </Form.Item>
-          <Form.Item name="greenTax" label="Green Tax (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
-      key: "demurrage",
-      label: "Storage & Demurrage",
-      children: (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-3">
-          <Form.Item name="demurrageFreeHours" label="Free Storage (hours)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-          <Form.Item name="demurragePerHour" label="Demurrage/hour (₹)">
-            <InputNumber min={0} step={0.5} className="w-full" />
-          </Form.Item>
-          <Form.Item name="demurrageMaxDays" label="Max Days">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
-      key: "special",
-      label: "Special Delivery",
-      children: (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3">
-          <Form.Item name="timeSpecificDeliveryCharge" label="Time-Specific Delivery (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-          <Form.Item name="holidayPickupCharge" label="Holiday Pickup (₹)">
-            <InputNumber min={0} className="w-full" />
-          </Form.Item>
-        </div>
-      ),
-    },
-  ];
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3">
-        <Select
-          showSearch
-          placeholder="Select courier"
-          value={selectedCourier}
-          onChange={setSelectedCourier}
-          allowClear
-          className="w-full sm:w-60"
-          optionFilterProp="label"
-          options={couriers.map((c: { id: string; name: string }) => ({ label: c.name, value: c.id }))}
-        />
-        <Select
-          placeholder="Plan"
-          value={selectedPlan}
-          onChange={(v) => setSelectedPlan(v)}
-          className="w-full sm:w-36"
-          options={PLAN_OPTIONS}
-        />
-        <div className="sm:ml-auto w-full sm:w-auto">
-          <Button type="primary" icon={<Save size={16} />} onClick={handleSave} loading={upsertCharges.isPending} disabled={!selectedCourier} className="w-full sm:w-auto">
-            Save Charges
-          </Button>
-        </div>
-      </div>
-
-      {selectedCourier ? (
-        <Form form={form} layout="vertical" initialValues={{ plan: selectedPlan }}>
-          <Form.Item name="plan" hidden>
-            <Select options={PLAN_OPTIONS} />
-          </Form.Item>
-          <Collapse items={collapseItems} defaultActiveKey={["base", "cod"]} />
-        </Form>
-      ) : (
-        <div className="text-center py-12 text-foreground/50">
-          Select a courier to configure additional charges
-        </div>
-      )}
+  return <div className="space-y-4">
+    <Alert type="info" showIcon message="Live quote margins" description="Forward and RTO margins apply to the exact provider quote. Services without a returned quote cannot be priced." />
+    <div className="flex flex-wrap gap-3">
+      <Select showSearch optionFilterProp="label" placeholder="Select courier" value={courierId} onChange={setCourier} className="w-72"
+        options={couriers.map((c: any) => ({label:c.name,value:c.id}))} />
+      <Select value={plan} onChange={setPlan} options={plans} className="w-36" />
     </div>
-  );
+    {courierId && <Form form={form} layout="vertical">
+      <Form.Item name="forwardMarginPercent" label="Forward margin (%)" rules={[{required:true}]}><InputNumber min={0} max={1000} className="w-48" /></Form.Item>
+      <Form.Item name="rtoSameAsForward" valuePropName="checked"><Checkbox>RTO margin same as forward</Checkbox></Form.Item>
+      <Form.Item noStyle shouldUpdate={(a,b) => a.rtoSameAsForward !== b.rtoSameAsForward}>
+        {({getFieldValue}) => !getFieldValue("rtoSameAsForward") && <Form.Item name="rtoMarginPercent" label="RTO margin (%)" rules={[{required:true}]}><InputNumber min={0} max={1000} className="w-48" /></Form.Item>}
+      </Form.Item>
+      <Button type="primary" icon={<Save size={16}/>} loading={save.isPending} onClick={submit}>Save margins</Button>
+    </Form>}
+  </div>;
 }

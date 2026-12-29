@@ -3,6 +3,10 @@ import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 import { requireSuperadminAuth } from "../middleware/auth.js";
 import { attachAdminScope } from "../middleware/adminScope.js";
+import { b2bGeographicGroups, b2bGeographicZone } from "../utils/b2bGeographicZone.js";
+import { db } from "../config/db.js";
+import { locations } from "../db/schema.js";
+import { and, eq } from "drizzle-orm";
 import {
   handleListB2bZones,
   handleCreateB2bZone,
@@ -47,6 +51,12 @@ router.use(requireSuperadminAuth);
 router.use(attachAdminScope);
 
 // ── Zones ──
+router.get("/geographic-zones", (_req, res) => { res.json({ data: b2bGeographicGroups }); });
+router.get("/geographic-zones/pincode/:pin", asyncHandler(async (req, res) => {
+  if (!/^\d{6}$/.test(req.params.pin)) { res.status(400).json({ message: "Enter a six digit PIN" }); return; }
+  const location = await db.query.locations.findFirst({ where: and(eq(locations.pincode, req.params.pin), eq(locations.isActive, true)) });
+  res.json({ data: location ? { pincode: location.pincode, city: location.city, state: location.state, zone: b2bGeographicZone(location.city, location.state, location.pincode) } : null });
+}));
 router.get("/zones", asyncHandler(handleListB2bZones));
 router.post("/zones", createB2bZoneValidation, validate, asyncHandler(handleCreateB2bZone));
 router.put("/zones/:id", updateB2bZoneValidation, validate, asyncHandler(handleUpdateB2bZone));
