@@ -1,5 +1,5 @@
 import { BookingErrorSummary, type BookingErrorItem } from "@/components/common/BookingErrorSummary";
-import { Guide, Section, ShippingTabs } from "@/pages/international/common";
+import { ShippingTabs } from "@/pages/international/common";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm, useFormContext, FormProvider, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -917,7 +917,6 @@ export function CreateOrderPage() {
                   >
                     <DeliveryDetailsSection />
                     <OrderDetailsSection />
-                    <DomesticPaymentSection />
                     <PickupLocationSection />
                     <B2bPackagesSection />
                     <ProductsSection />
@@ -1062,9 +1061,4 @@ export function CreateOrderPage() {
   );
 }
 
-function DomesticPaymentSection() {
-  const { watch, setValue } = useFormContext<OrderFormValues>();
-  const payment = watch("paymentType");
-  return <Section title="Payment Method" description="Select the payment mode chosen by the buyer for this order."><fieldset className="wow-radio-field"><legend className="sr-only">Payment Method</legend><label><input type="radio" name="domestic-payment" checked={payment === "cod"} onChange={() => setValue("paymentType", "cod", { shouldDirty: true })} />Cash on Delivery <Guide>The courier collects the outstanding COD amount from the buyer. Your agreed COD collection charges apply.</Guide></label><label><input type="radio" name="domestic-payment" checked={payment === "prepaid"} onChange={() => setValue("paymentType", "prepaid", { shouldDirty: true })} />Prepaid <Guide>The buyer has already paid. No payment is collected by the delivery courier.</Guide></label></fieldset></Section>;
-}
 
