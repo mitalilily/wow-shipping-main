@@ -138,6 +138,9 @@
 .wow-orders-table .wow-order-actions :is(a,button) { min-height: 30px; padding: 5px 8px !important; font-size: 12px; }
 .wow-orders-table .wow-order-actions .wow-order-icon { width: 31px; min-width: 31px; padding: 4px !important; }
 .wow-orders-table .wow-order-actions .wow-order-primary { background: #213e72; border-color: #213e72; color: #fff; }
+.wow-field .wow-required-mark { color: #c62828; font-size: 1.08em; font-weight: 800; }
+.wow-orders-table .wow-order-actions .wow-order-primary { background: #183967 !important; border: 1px solid #102b50 !important; color: #fff !important; font-weight: 700; box-shadow: 0 1px 2px #102b5033; }
+.wow-orders-table .wow-order-actions .wow-order-primary:hover { background: #102b50 !important; color: #fff !important; }
 .wow-orders-table .wow-order-actions .wow-order-primary:hover { background: #17335f; color: #fff; }
 .wow-orders-table .wow-order-actions .wow-order-danger { color: #c73343; border-color: transparent; background: transparent; }
 .wow-orders-table .wow-order-actions .wow-order-danger:hover { border-color: #f2b8bf; background: #fff2f4; }

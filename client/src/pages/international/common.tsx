@@ -49,11 +49,13 @@ export function Field({
   hint,
   children,
   optional = false,
+  required,
 }: {
   label: string;
   hint?: string;
   children: ReactNode;
   optional?: boolean;
+  required?: boolean;
 }) {
   const unique = useId();
   const anchor = `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")}-${unique}`;
@@ -61,7 +63,8 @@ export function Field({
     <label className="wow-field" data-field-label={label} id={anchor}>
       <span>
         {label}
-        {optional && <small> (Optional)</small>}
+        {(required ?? !optional) && <span className="wow-required-mark" aria-label="required"> *</span>}
+        {optional && !required && <small> (Optional)</small>}
         {hint && <Guide>{hint}</Guide>}
       </span>
       {children}

@@ -146,8 +146,16 @@ export function ShipmentCompliance({
 }) {
   const set = (key: string, value: any) =>
     setForm((f: any) => ({ ...f, [key]: value }));
+  const goods = form.shipmentType !== "documents";
+  const requiredFields = new Set<string>([
+    ...(goods ? ["invoiceNumber", "invoiceDate", "invoiceType"] : []),
+    ...(form.preferences?.igst === "B" ? ["lutReference", "lutExpiry"] : []),
+    ...(form.dutyPayer === "thirdParty" ? ["importerName"] : []),
+    ...(form.ecommerce ? ["ecommercePlatform", "marketplaceOrderId"] : []),
+    ...(form.restrictedGoods ? ["restrictedDetails"] : []),
+  ]);
   const input = (key: string, label: string, type = "text") => (
-    <Field label={label} key={key} optional>
+    <Field label={label} key={key} optional={!requiredFields.has(key)} required={requiredFields.has(key)}>
       <input
         type={type}
         value={form[key] || ""}
@@ -155,7 +163,6 @@ export function ShipmentCompliance({
       />
     </Field>
   );
-  const goods = form.shipmentType !== "documents";
   const packages = form.packages || [];
   return (
     <fieldset disabled={readOnly} className="wow-form-stack">
@@ -236,7 +243,7 @@ export function ShipmentCompliance({
           <div className="wow-field-grid">
             {input("invoiceNumber", "Invoice / pro-forma number")}
             {input("invoiceDate", "Invoice date", "date")}
-            <Field label="Invoice type" optional>
+            <Field label="Invoice type" optional={!goods} required={goods}>
               <select
                 value={form.invoiceType || ""}
                 onChange={(e) => set("invoiceType", e.target.value)}

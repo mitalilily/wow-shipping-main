@@ -302,10 +302,11 @@ export function InternationalOrderPage() {
       type?: string;
       hint?: string;
       optional?: boolean;
+      required?: boolean;
       placeholder?: string;
     },
   ) => (
-    <Field label={label} hint={options?.hint} optional={options?.optional}>
+    <Field label={label} hint={options?.hint} optional={options?.optional} required={options?.required}>
       <input
         value={form[key] ?? ""}
         onChange={(e) => update(key, e.target.value)}
@@ -459,7 +460,8 @@ export function InternationalOrderPage() {
                   <summary>Buyer company details (where applicable)</summary>
                   <div className="wow-field-grid">
                     {input("company", "Buyer’s Company Name", {
-                      optional: true,
+                      optional: form.recipientType !== "business",
+                      required: form.recipientType === "business",
                     })}
                   </div>
                 </details>
