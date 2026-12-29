@@ -550,6 +550,7 @@ export default function OrdersPage() {
           className="mx-5 mb-4"
         />
       )}
+      <p className="order-table-scroll-hint">Scroll the table sideways to see courier, amount and actions.</p>
       <Table
         className="portal-data-table"
         rowKey="id"

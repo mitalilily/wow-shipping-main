@@ -164,7 +164,7 @@
 /* The same order table presentation is used for domestic and international. */
 .order-workspace .portal-data-table .ant-table {
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .order-workspace .portal-data-table .ant-table-container {
@@ -173,22 +173,22 @@
   overflow: hidden;
 }
 .order-workspace .portal-data-table .ant-table-thead > tr > th {
-  padding: 16px !important;
+  padding: 11px 12px !important;
   background: #e9eef5 !important;
   border-bottom: 1px solid #d3dfed !important;
   color: #23416d !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 750 !important;
   letter-spacing: .035em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 .order-workspace .portal-data-table .ant-table-tbody > tr > td {
-  height: 96px;
-  padding: 18px 16px !important;
+  height: 78px;
+  padding: 10px 12px !important;
   border-bottom: 1px solid #e3eaf3 !important;
   color: #172d4c;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
   vertical-align: middle;
 }
@@ -199,17 +199,28 @@
 .order-workspace .portal-data-table .ant-table-tbody > tr:hover > td,
 .order-workspace .portal-data-table .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right { background: #eaf2fb !important; }
 .order-workspace .portal-data-table .ant-table-thead > tr > th.ant-table-cell-fix-right { background: #e9eef5 !important; }
-.order-workspace .portal-data-table .ant-table-cell strong { font-size: 14px; font-weight: 650; }
-.order-workspace .portal-data-table .portal-row-secondary { color: #5b6d89; font-size: 12px; line-height: 1.45; }
-.order-workspace .portal-data-table .ant-tag { border: 1px solid #d9d1fb; border-radius: 7px; font-size: 12px; font-weight: 650; }
-.order-workspace .portal-data-table .ant-btn { font-size: 12px; font-weight: 650; }
+.order-workspace .portal-data-table .ant-table-cell strong { font-size: 13px; font-weight: 650; }
+.order-workspace .portal-data-table .portal-row-secondary { color: #5b6d89; font-size: 11px; line-height: 1.4; }
+.order-workspace .portal-data-table .ant-tag { border: 1px solid #d9d1fb; border-radius: 7px; font-size: 11px; font-weight: 650; }
+.order-workspace .portal-data-table .ant-btn { font-size: 11px; font-weight: 650; }
 .order-workspace .portal-data-table .ant-btn-sm { min-height: 30px; }
-.order-workspace .portal-data-table .order-row-action { min-height: 32px; font-size: 12px; }
+.order-workspace .portal-data-table .order-row-action { min-height: 30px; font-size: 11px; }
 .order-workspace .portal-data-table .ant-table-cell a { color: #244776; }
 .order-workspace .portal-data-table .ant-table-cell a:hover { color: #0b69a4; }
 .order-workspace .portal-data-table .ant-table-cell-fix-right { box-shadow: -6px 0 10px -9px #24446e88; }
 .order-workspace .portal-data-table .ant-table-tbody .ant-table-cell { overflow: hidden; }
 .order-workspace .order-amount-cell { display:flex; flex-direction:column; align-items:flex-end; gap:4px; white-space:nowrap; }
+.order-table-scroll-hint { margin: 8px 18px 10px; color: #486177; font-size: 12px; }
+@media (min-width: 1700px) { .order-table-scroll-hint { display: none; } }
+@media (max-width: 1699px) {
+  .order-workspace .portal-data-table .ant-table-cell-fix-right,
+  .order-workspace .portal-data-table .ant-table-cell-fix-right-first,
+  .order-workspace .portal-data-table .ant-table-cell-fix-right-last {
+    position: static !important;
+    inset-inline-end: auto !important;
+    box-shadow: none !important;
+  }
+}
 
 @media (max-width: 640px) {
   .order-list-header { padding: 12px; }

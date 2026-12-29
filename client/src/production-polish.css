@@ -87,14 +87,14 @@
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 .reference-orders-table .themed-table .ant-table,
-.wow-orders-table { font-size: 14px; line-height: 1.45; }
+.wow-orders-table { font-size: 13px; line-height: 1.4; }
 .reference-orders-table .themed-table .ant-table-thead > tr > th,
 .wow-orders-table thead > tr > th {
-  padding: 16px !important;
+  padding: 11px 12px !important;
   background: #e9eef5 !important;
   border-bottom: 1px solid #d3dfed !important;
   color: #23416d !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 750 !important;
   letter-spacing: .035em !important;
   line-height: 1.4;
@@ -103,12 +103,12 @@
 }
 .reference-orders-table .themed-table .ant-table-tbody > tr > td,
 .wow-orders-table tbody > tr > td {
-  padding: 18px 16px !important;
-  min-height: 96px;
+  padding: 10px 12px !important;
+  min-height: 78px;
   border-bottom: 1px solid #e3eaf3 !important;
   vertical-align: middle;
   color: #172d4c !important;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.45;
 }
 .reference-orders-table .themed-table .ant-table-tbody > tr:nth-child(odd) > td,
@@ -123,11 +123,11 @@
 .reference-orders-table .themed-table .ant-table-thead > tr > th.ant-table-cell-fix-right { background: #e9eef5 !important; }
 .reference-orders-table .themed-table .ant-table-tbody .text-\[10px\],
 .reference-orders-table .themed-table .ant-table-tbody .text-\[11px\],
-.reference-orders-table .themed-table .ant-table-tbody .text-xs { font-size: 12px !important; }
-.reference-orders-table .themed-table .ant-table-tbody .text-sm { font-size: 14px !important; }
-.wow-orders-table { min-width: 1450px; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.reference-orders-table .themed-table .ant-table-tbody .text-xs { font-size: 11px !important; }
+.reference-orders-table .themed-table .ant-table-tbody .text-sm { font-size: 13px !important; }
+.wow-orders-table { min-width: 1325px; width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .wow-orders-table td { min-width: 0 !important; overflow: hidden; text-overflow: ellipsis; }
-.wow-orders-table td small { max-width: 100%; margin-top: 4px; color: #5b6d89; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wow-orders-table td small { max-width: 100%; margin-top: 4px; color: #5b6d89; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wow-orders-table td:nth-child(2) { min-width: 0; }
 .wow-orders-table th:first-child,.wow-orders-table td:first-child { width: 44px; text-align: center; }
 .wow-orders-table th:last-child,.wow-orders-table td:last-child { width: 176px; min-width: 176px; }
@@ -143,6 +143,13 @@
 .wow-orders-table .wow-order-actions .wow-order-danger:hover { border-color: #f2b8bf; background: #fff2f4; }
 .wow-orders-table .wow-status { display: inline-flex; padding: 3px 8px; border: 1px solid #d3c4ff; border-radius: 7px; background: #f0eaff; color: #713de3; font-size: 12px; font-weight: 650; text-transform: capitalize; }
 @media(max-width:1200px){.wow-orders-table th:last-child,.wow-orders-table td:last-child{position:static;box-shadow:none}}
+@media(max-width:1699px){
+  .wow-horizontal-hint{display:block;margin:12px 0;color:#315574;font-size:13px}
+  .wow-orders-table th:last-child,.wow-orders-table td:last-child{position:static;right:auto;box-shadow:none}
+  .reference-orders-table .themed-table .ant-table-cell-fix-right,
+  .reference-orders-table .themed-table .ant-table-cell-fix-right-first,
+  .reference-orders-table .themed-table .ant-table-cell-fix-right-last{position:static!important;inset-inline-end:auto!important;box-shadow:none!important}
+}
 /* Courier comparison in domestic and international booking. */
 .wow-courier-choices { font-family:'Plus Jakarta Sans',system-ui,sans-serif; color:#172d4c; }
 .wow-courier-summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px; min-height:62px; margin:14px 0; padding:10px 16px; border:1px solid #dce5ef; border-radius:18px; background:#fff; font-size:13px; }

@@ -1666,6 +1666,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
       />
 
       {/* Table. The wrapper is what useActionsColumnWidth measures inside. */}
+      <p className="wow-horizontal-hint">Scroll the table sideways to see courier, amount and actions.</p>
       <div ref={tableContainerRef} className="reference-orders-table">
       <ResponsiveTable
         columns={columns}

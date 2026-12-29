@@ -327,6 +327,7 @@ export function InternationalOrdersTable() {
         )}
         {notice && <p role="status" className="order-list-notice">{notice}</p>}
         {q.error && <Alert type="error" message="Unable to load international orders" action={<Button onClick={() => q.refetch()}>Retry</Button>} />}
+        <p className="order-table-scroll-hint">Scroll the table sideways to see courier, shipping price and actions.</p>
         <Table
           className="portal-data-table"
           rowKey="id"
