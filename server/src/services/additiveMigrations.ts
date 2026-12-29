@@ -13,6 +13,7 @@ export const ADDITIVE_MIGRATIONS = [
   "0014_webhook_delivery_audit",
   "0015_seller_courier_priorities",
   "0016_pricing_quote_margins",
+  "0017_shipmozo_domestic_class",
 ] as const;
 async function runMigration(
   tx: { execute: (query: any) => Promise<unknown> },

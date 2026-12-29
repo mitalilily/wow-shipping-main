@@ -1,3 +1,4 @@
+import { shipmozoB2bServices } from "../utils/shipmozoDomesticClass.js";
 import { Router } from "express";
 import { validate } from "../middleware/validate.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";

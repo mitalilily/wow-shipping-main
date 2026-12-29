@@ -1,3 +1,4 @@
+import { shipmozoDomesticType } from "../utils/shipmozoDomesticClass.js";
 import { eq, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db } from "../config/db.js";
@@ -165,6 +166,7 @@ export async function importShipmozoCouriers(
     for (const rate of rates) {
       if (!rate?.id || typeof rate.name !== "string" || !rate.name.trim())
         continue;
+      const resolvedType = businessType === "international" ? businessType : shipmozoDomesticType(rate.name);
       const existing = (
         await tx.execute(
           sql`SELECT id,business_type FROM couriers WHERE service_provider='shipmozo' AND meta_data->>'serviceProviderId'=${accountId} AND meta_data->>'courierId'=${String(rate.id)} LIMIT 1`,
@@ -181,7 +183,7 @@ export async function importShipmozoCouriers(
           .set({
             name: rate.name,
             businessType: [
-              ...new Set([...(existing.business_type || []), businessType]),
+              ...new Set([...(existing.business_type || []).filter((t: string) => resolvedType === "international" || !["b2b", "b2c"].includes(t)), resolvedType]),
             ],
             metaData: sql`coalesce(${couriers.metaData},'{}'::jsonb)||${JSON.stringify(metaData)}::jsonb`,
             updatedAt: new Date(),
@@ -191,7 +193,7 @@ export async function importShipmozoCouriers(
         await tx.insert(couriers).values({
           name: rate.name,
           serviceProvider: "shipmozo",
-          businessType: [businessType],
+          businessType: [resolvedType],
           isEnabled: true,
           metaData,
         });
