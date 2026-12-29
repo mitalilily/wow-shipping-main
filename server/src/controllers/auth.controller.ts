@@ -489,7 +489,7 @@ export async function handleChangePassword(req: Request, res: Response) {
     req.body.newPassword,
   );
   notifyAsync({ userId: actorId, event: "auth.password_reset" });
-  res.json({ message: "Password updated successfully" });
+  res.json({ message: "Password updated successfully", hasPassword: true });
 }
 
 // ── Onboarding handler ──

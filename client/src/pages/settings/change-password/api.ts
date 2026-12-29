@@ -6,7 +6,7 @@ export interface ChangePasswordPayload {
 }
 
 export const passwordApi = {
-  change: async (payload: ChangePasswordPayload): Promise<{ message: string }> => {
+  change: async (payload: ChangePasswordPayload): Promise<{ message: string; hasPassword: boolean }> => {
     const { data } = await api.post("/auth/change-password", payload);
     return data;
   },

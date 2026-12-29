@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { authApi } from "@/lib/authApi";
 import { Link } from "react-router-dom";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,7 +22,13 @@ const labelClass = "block text-xs font-semibold text-foreground mb-1.5";
 
 export default function ChangePasswordPage() {
   const { user } = useAuth();
-  const hasPassword = user?.hasPassword ?? false;
+  const status = useQuery({
+    queryKey: ["auth", "password-setup-state"],
+    queryFn: authApi.getSession,
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const hasPassword = status.data?.hasPassword ?? user?.hasPassword ?? false;
   const changeMutation = useChangePassword();
   const [show, setShow] = useState({ current: false, next: false, confirm: false });
 
@@ -47,6 +55,9 @@ export default function ChangePasswordPage() {
       toast.error(msg);
     }
   };
+
+  if (status.isPending) return <p role="status">Checking password setup…</p>;
+  if (status.isError) return <p role="alert">Password setup is temporarily unavailable. Please retry this page.</p>;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
