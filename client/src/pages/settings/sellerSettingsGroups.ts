@@ -26,8 +26,6 @@ export const sellerSettingsGroups = [
         href: "/settings/pickup-addresses",
         description: "Manage all your pickup addresses here",
       },
-      { title: "Recipients / Customers", href: "/settings/recipients", description: "Manage reusable delivery contacts and addresses." },
-      { title: "Weight Dimensions", href: "/settings/weight-dimensions", description: "Set package sizes for your common weight slabs." },
       {
         title: "Billing & GSTIN",
         href: "/settings/billing-preferences",
@@ -110,12 +108,6 @@ export const sellerSettingsGroups = [
         href: "/settings/courier-priority",
         description:
           "Set your courier priority ranking on basis of which they will be assigned to orders during bulk courier assignment",
-      },
-      {
-        title: "Courier Availability",
-        href: "/tools/rate-card",
-        description:
-          "See the services listed on your plan and which have booking prices configured.",
       },
     ],
   },

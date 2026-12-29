@@ -98,10 +98,6 @@ export const sidebarConfig: SidebarEntry[] = [
   },
   { ...item("Rate Calculator", "/rate-calculator", Calculator), section: "TOOLS" },
   {
-    ...item("Recipient/Customer", "/recipients", Users),
-    section: "MANAGEMENT",
-  },
-  {
     label: "Seller Onboarding",
     icon: Users,
     section: "MANAGEMENT",

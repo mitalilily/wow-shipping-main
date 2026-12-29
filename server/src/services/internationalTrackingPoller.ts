@@ -36,17 +36,24 @@ export function normalizeInternationalTracking(carrier: TrackedOrder["carrier"],
       })),
     };
   }
-  const root = raw?.data || raw || {};
-  const detail = Array.isArray(root.trackDetails) ? root.trackDetails[0] : root.trackDetails;
-  const events = Array.isArray(root.Event) ? root.Event : [];
+  // M5C has returned both PascalCase and camelCase wrappers across accounts;
+  // some responses wrap the payload in data/Data and put the event list on the
+  // detail row. Flatten those documented variants before translating scans.
+  const root = Array.isArray(raw) ? raw[0] : raw?.data ?? raw?.Data ?? raw ?? {};
+  const details = root.trackDetails ?? root.TrackDetails ?? root.trackingDetails ?? root.TrackingDetails;
+  const detail = Array.isArray(details) ? details.at(-1) : details;
+  const eventValue = root.Event ?? root.event ?? root.Events ?? root.events ?? detail?.Event ?? detail?.Events;
+  const events = Array.isArray(eventValue) ? eventValue : eventValue ? [eventValue] : [];
+  const scans = events.map((event: any) => ({
+    title: String(event.EventDescription ?? event.eventDescription ?? event.Status ?? event.status ?? event.strAction ?? "Carrier update"),
+    description: String(event.Location ?? event.location ?? event.strOrigin ?? event.Remarks ?? event.remarks ?? ""),
+    occurredAt: `${String(event.EventDate ?? event.eventDate ?? event.strActionDate ?? event.Date ?? "")} ${String(event.EventTime ?? event.eventTime ?? event.strActionTime ?? event.Time ?? "")}`.trim(),
+    status: String(event.Status ?? event.status ?? event.strAction ?? event.EventDescription ?? detail?.Status ?? ""),
+  }));
+  const latest = scans.at(-1);
   return {
-    status: String(detail?.Status || root.Status || ""),
-    scans: events.map((event: any) => ({
-      title: String(event.EventDescription || event.Status || "Carrier update"),
-      description: String(event.Location || ""),
-      occurredAt: `${String(event.EventDate || "")} ${String(event.EventTime || "")}`.trim(),
-      status: String(event.Status || event.EventDescription || detail?.Status || ""),
-    })),
+    status: String(detail?.Status ?? detail?.status ?? detail?.strAction ?? root.Status ?? root.status ?? root.CurrentStatus ?? latest?.status ?? latest?.title ?? ""),
+    scans,
   };
 }
 
@@ -61,7 +68,7 @@ async function saveTracking(order: TrackedOrder, update: { status: string; scans
     const result = await tx.execute(sql`SELECT status FROM wowshipping_international_orders
       WHERE id=${order.id}::uuid AND awb=${order.awb} FOR UPDATE`);
     const current = (result as any).rows?.[0]?.status;
-    if (!current || ["draft", "cancelled", "booking_pending"].includes(current)) return;
+    if (!current || ["draft", "cancelled"].includes(current)) return;
     for (const scan of update.scans) {
       const key = fingerprint(scan);
       const date = new Date(scan.occurredAt);
@@ -90,7 +97,7 @@ async function claimDueOrders(limit: number): Promise<TrackedOrder[]> {
   await db.execute(sql`INSERT INTO wowshipping_international_tracking_sync(order_id)
     SELECT id FROM wowshipping_international_orders
     WHERE carrier IN ('m5c','skynet') AND awb IS NOT NULL
-      AND (status IN ('booked','picked_up','in_transit','customs','out_for_delivery')
+      AND (status IN ('booked','booking_pending','picked_up','in_transit','customs','out_for_delivery')
         OR (status='delivered' AND updated_at > now()-interval '7 days'))
     ON CONFLICT DO NOTHING`);
   const result = await db.execute(sql`WITH due AS (
@@ -98,7 +105,7 @@ async function claimDueOrders(limit: number): Promise<TrackedOrder[]> {
     JOIN wowshipping_international_orders o ON o.id=s.order_id
     WHERE s.next_poll_at<=now() AND (s.lease_until IS NULL OR s.lease_until<now())
       AND o.carrier IN ('m5c','skynet') AND o.awb IS NOT NULL
-      AND (o.status IN ('booked','picked_up','in_transit','customs','out_for_delivery')
+      AND (o.status IN ('booked','booking_pending','picked_up','in_transit','customs','out_for_delivery')
         OR (o.status='delivered' AND o.updated_at > now()-interval '7 days'))
     ORDER BY s.next_poll_at LIMIT ${limit} FOR UPDATE OF s SKIP LOCKED
   ) UPDATE wowshipping_international_tracking_sync s

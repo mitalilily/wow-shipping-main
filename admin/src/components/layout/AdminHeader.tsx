@@ -9,6 +9,7 @@ import {
   CheckCheck,
   Settings as SettingsIcon,
   Search, Plus, Calculator, Truck,
+  ArrowLeft,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
@@ -124,6 +125,12 @@ export default function AdminHeader({ onMobileMenuOpen, sidebarCollapsed, onTogg
             <PanelLeftClose className="w-[18px] h-[18px]" />
           )}
         </button>
+        {pathname !== "/" && <button
+          onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/")}
+          title="Go back"
+          aria-label="Go back"
+          className="portal-collapse-toggle"
+        ><ArrowLeft className="w-[18px] h-[18px]" /></button>}
         <h1>{pageTitle}</h1>
       </div>
 

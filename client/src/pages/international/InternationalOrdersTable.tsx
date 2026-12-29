@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { Copy, Trash2, Route } from "lucide-react";
+import { Copy, Route, MoreHorizontal } from "lucide-react";
 import { BulkBooking } from "./BulkBooking";
 import InternationalBulkUpload from "./InternationalBulkUpload";
 const groups: any = {
@@ -104,6 +104,27 @@ export function InternationalOrdersTable({
       setSelection(values => values.filter(id => id !== order.id));
       await q.refetch();
       setNotice("Draft deleted.");
+    } catch (e) {
+      setNotice(error(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function cancelOrder(order: any) {
+    if (!window.confirm(`Cancel ${order.data?.orderId || order.reference}?`)) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      if (order.status === "booking_pending") throw Error("Reconcile this pending booking before cancellation.");
+      if (order.status === "cancelled") throw Error("This order is already cancelled.");
+      if (order.awb) {
+        if (order.carrier !== "shipmozo") throw Error("This courier does not expose a cancellation API in the connected integration. The shipment was not changed.");
+        await request(order, `/international/shipmozo/orders/${order.id}/cancel`, "post", {});
+      } else {
+        await request(order, `/international/orders/${order.id}/cancel`, "post", {});
+      }
+      setNotice("Order cancelled.");
+      await q.refetch();
     } catch (e) {
       setNotice(error(e));
     } finally {
@@ -481,7 +502,13 @@ export function InternationalOrdersTable({
                         </Link>
                         <button className="wow-order-icon" type="button" aria-label={`Clone ${o.data?.orderId || o.reference}`} title="Clone shipment" disabled={busy} onClick={() => void cloneOrder(o)}><Copy size={15} /></button>
                         {o.awb && <button className="wow-order-icon" type="button" aria-label={`Track ${o.awb}`} title="Track shipment" disabled={busy} onClick={() => track(o)}><Route size={15} /></button>}
-                        <button className="wow-order-icon wow-order-danger" type="button" aria-label={`Delete ${o.data?.orderId || o.reference}`} disabled={busy || !!o.awb || !["draft", "ready", "cancelled"].includes(o.status)} title={o.awb ? "Booked shipment history cannot be deleted" : "Delete draft"} onClick={() => void deleteOrder(o)}><Trash2 size={15} /></button>
+                        <details className="wow-row-action-menu">
+                          <summary aria-label={`More actions for ${o.data?.orderId || o.reference}`} title="More actions"><MoreHorizontal size={16} /></summary>
+                          <div role="menu">
+                            <button type="button" role="menuitem" disabled={busy || o.status === "cancelled" || o.status === "booking_pending" || (!!o.awb && o.carrier !== "shipmozo")} title={o.awb && o.carrier !== "shipmozo" ? "Cancellation API is not available for this courier" : undefined} onClick={() => void cancelOrder(o)}>Cancel order</button>
+                            <button type="button" role="menuitem" className="danger" disabled={busy || !!o.awb || !["draft", "ready", "cancelled"].includes(o.status)} onClick={() => void deleteOrder(o)}>Delete draft</button>
+                          </div>
+                        </details>
                       </div>
                     </td>
                   </tr>

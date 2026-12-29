@@ -15,6 +15,7 @@ import {
   Command,
   PanelLeftClose,
   PanelLeftOpen,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWalletBalance } from "@/queries/useWallet";
@@ -147,6 +148,12 @@ export function DashboardHeader({
       >
         {sidebarCollapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
       </button>
+      {location.pathname !== "/home" && location.pathname !== "/" && <button
+        className="seller-sidebar-toggle"
+        onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate("/home")}
+        aria-label="Go back"
+        title="Go back"
+      ><ArrowLeft size={18} /></button>}
       <div className="studio-header-context"><span>Seller workspace</span><strong>{section}</strong></div>
       <div className="seller-global-search" ref={box}>
         <Search size={15} />

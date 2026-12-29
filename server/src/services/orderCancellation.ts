@@ -60,6 +60,22 @@ export async function cancelOrder(
     );
   }
 
+  // Confirm the carrier accepted a booked-shipment cancellation before we
+  // mutate local state or refund the seller. A missing/unsupported carrier API
+  // must never be reported as a successful cancellation.
+  if (existing.awb) {
+    const account = await resolveAccountForOrder(existing);
+    const provider = account ? createProvider(account, existing.orderType === "b2b" ? "B2B" : "B2C") : null;
+    if (!provider) {
+      throw new CancellationError(409, "The courier cancellation service is unavailable for this shipment. Contact support before retrying.");
+    }
+    const result = await provider.cancelOrder(existing.awb);
+    if (!result.success) {
+      logger.warn(`${TAG} Courier cancellation rejected for AWB=${existing.awb} (${account?.name ?? "provider account"}): ${result.error ?? "no reason returned"}`);
+      throw new CancellationError(502, result.error || "The courier could not cancel this shipment. The order and wallet were not changed.");
+    }
+  }
+
   // ── Atomically claim the cancellation ──
   // This UPDATE only matches while the order is still in a cancellable status.
   // If the user clicks "Cancel" several times in quick succession, the first
@@ -91,19 +107,6 @@ export async function cancelOrder(
   if (!order) {
     // Lost the race — another request already cancelled this order.
     throw new CancellationError(409, "This order is already being cancelled");
-  }
-
-  // Call courier cancel API via the account this order was shipped through
-  const account = await resolveAccountForOrder(order);
-  const provider = account ? createProvider(account) : null;
-  if (provider) {
-    const result = await provider.cancelOrder(order.awb ?? "");
-    if (!result.success) {
-      logger.warn(`${TAG} Courier cancel API failed for AWB=${order.awb} (${account?.name}): ${result.error}`);
-      // Don't block cancellation — courier API failure shouldn't prevent local cancel
-    }
-  } else {
-    logger.info(`${TAG} No provider for order "${order.id}" (slug=${order.serviceProvider}) — skipping cancel API`);
   }
 
   // Refund freight to wallet — once per order, even if the courier later

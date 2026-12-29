@@ -316,8 +316,8 @@ export abstract class BaseProvider {
 
   /** Cancel a shipment by AWB. Returns success/error. */
   async cancelOrder(_awb: string): Promise<{ success: boolean; error?: string }> {
-    this.log("info", "No cancel API available — skipping");
-    return { success: true };
+    this.log("warn", "No cancel API available — refusing local-only success");
+    return { success: false, error: `Cancellation is not supported by ${this.account.name}` };
   }
 
   /** Take an NDR action (reattempt, reschedule, RTO). Returns success/error. */

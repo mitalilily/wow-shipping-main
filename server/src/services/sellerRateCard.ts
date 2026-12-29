@@ -28,9 +28,11 @@ export function sellerCourierCatalogue(
       if (!courier.businessType.includes(shippingType)) return [];
       if (shippingType === "international" && !assigned.includes(courier.serviceProvider)) return [];
       const configured = priced[shippingType].has(courier.id);
-      const pricingStatus: SellerRateCardCourier["pricingStatus"] = !configured
-        ? "pricing_pending"
-        : shippingType !== "international"
+      // The seller's rate card is an assigned-plan view. A catalogue entry
+      // without this plan's pricing is not an assigned courier and only adds
+      // noise (and suggests a service they cannot book).
+      if (!configured) return [];
+      const pricingStatus: SellerRateCardCourier["pricingStatus"] = shippingType !== "international"
           ? "rates_available"
           : ["shipmozo", "skynet","m5c"].includes(courier.serviceProvider)
             ? "quote_on_booking"

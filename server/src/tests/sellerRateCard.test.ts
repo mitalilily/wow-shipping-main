@@ -11,11 +11,9 @@ const courier = (id: string, overrides: Partial<CourierListItem> = {}): CourierL
 });
 const empty = () => ({ b2c: new Set<string>(), b2b: new Set<string>(), international: new Set<string>() });
 
-test("available couriers remain visible without prices; seller fields exclude provider and account data", () => {
+test("only couriers priced on the seller's plan are visible; seller fields exclude provider and account data", () => {
   const rows = sellerCourierCatalogue([courier("one")], new Set(["active"]), ["shipmozo"], empty());
-  assert.equal(rows.length, 2);
-  assert.ok(rows.every(r => r.pricingStatus === "pricing_pending"));
-  assert.deepEqual(Object.keys(rows[0]).sort(), ["id", "name", "logo", "serviceCode", "shippingType", "pricingStatus"].sort());
+  assert.equal(rows.length, 0);
   assert.ok(!JSON.stringify(rows).includes("PRIVATE ACCOUNT"));
   assert.ok(!JSON.stringify(rows).includes("shipmozo"));
 });
@@ -40,8 +38,8 @@ test("per-service plan pricing controls status; M5C never claims a live booking 
   assert.equal(rows.find(r => r.id === "one" && r.shippingType === "b2c")?.pricingStatus, "rates_available");
   assert.equal(rows.find(r => r.id === "one" && r.shippingType === "international")?.pricingStatus, "quote_on_booking");
   assert.equal(rows.find(r => r.id === "m5")?.pricingStatus, "quote_on_booking");
-  assert.ok(rows.filter(r => r.id === "other").every(r => r.pricingStatus === "pricing_pending"));
-  assert.ok(sellerCourierCatalogue(services, new Set(["active"]), ["shipmozo", "m5c"], empty()).every(r => r.pricingStatus === "pricing_pending"));
+  assert.equal(rows.filter(r => r.id === "other").length, 0);
+  assert.equal(sellerCourierCatalogue(services, new Set(["active"]), ["shipmozo", "m5c"], empty()).length, 0);
 });
 
 test("live B2C pricing is visible without exposing its margin or provider", () => {
