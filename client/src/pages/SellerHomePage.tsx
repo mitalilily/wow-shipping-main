@@ -110,7 +110,7 @@ export function SellerHomePage() {
           <span className="studio-hero-kicker"><Sparkles size={14} /> A LITTLE WOW. EVERY DELIVERY.</span>
           <h2>{greeting()},<br /><span>{name}.</span></h2>
           <p>Big plans. Small parcels. Everything you need<br className="studio-desktop-break" /> to keep your business moving.</p>
-          <div className="studio-hero-actions"><Link to="/orders/create" className="studio-button studio-button-light"><Plus size={17} /> Create shipment</Link><Link to="/orders" className="studio-hero-text-link">Explore your orders</Link></div>
+          <div className="studio-hero-actions"><Link to="/orders/create" className="studio-button studio-button-light"><Plus size={17} /> Create shipment</Link><Link to="/tools/rate-calculator" className="studio-button studio-button-light"><Calculator size={17} /> Rate calculator</Link><Link to="/orders" className="studio-hero-text-link">Explore your orders</Link></div>
         </div>
         <ParcelSculpture />
       </section>

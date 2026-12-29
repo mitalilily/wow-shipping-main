@@ -287,7 +287,10 @@ export function OrdersPage({ type }: OrdersPageProps) {
   const params = {
     search: debouncedSearch || undefined,
     // On /orders/draft the status is the page, not a filter the seller can change.
-    status: draftsOnly ? undefined : filters.applied.status || undefined,
+    // Explicit status keeps older seller API deployments and cached list
+    // queries aligned with the admin draft queue. The server maps this to all
+    // unbooked drafts, including the legacy `draft` status.
+    status: draftsOnly ? DRAFT_STATUS : filters.applied.status || undefined,
     draftsOnly: draftsOnly || undefined,
     courier: filters.applied.courier || undefined,
     orderType: draftsOnly ? undefined : type?.toUpperCase(),
@@ -996,7 +999,7 @@ export function OrdersPage({ type }: OrdersPageProps) {
       render: (_, r) =>
         r.awb ? (
           <div className="flex items-center gap-1">
-            <span className="text-xs font-mono text-foreground truncate">{r.awb}</span>
+            <button type="button" className="text-xs font-mono text-foreground truncate underline underline-offset-2 hover:text-primary" title="View tracking" onClick={(event) => { event.stopPropagation(); navigate(`/tools/order-tracking?awb=${encodeURIComponent(r.awb!)}`); }}>{r.awb}</button>
             <CopyButton text={r.awb} title="Copy AWB" />
           </div>
         ) : (

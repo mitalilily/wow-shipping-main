@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useFormContext, useFieldArray } from "react-hook-form";
 import { Package, Plus, Trash2, Info } from "lucide-react";
 import { FormSectionCard } from "@/components/common";
@@ -55,6 +56,7 @@ export function B2bPackagesSection() {
   const {
     register,
     watch,
+    setValue,
     control,
     formState: { errors },
   } = useFormContext<OrderFormValues>();
@@ -65,13 +67,22 @@ export function B2bPackagesSection() {
   });
 
   const packages = watch("packages") ?? [];
+  const first = packages[0];
+  useEffect(() => {
+    if (!first) return;
+    // Keep legacy single-box fields in sync for existing B2C and booking payloads.
+    setValue("weight", Math.round(Number(first.weight || 0) * 1000), { shouldDirty: false });
+    setValue("length", Number(first.length || 0), { shouldDirty: false });
+    setValue("breadth", Number(first.breadth || 0), { shouldDirty: false });
+    setValue("height", Number(first.height || 0), { shouldDirty: false });
+  }, [first?.weight, first?.length, first?.breadth, first?.height, setValue]);
 
   return (
     <FormSectionCard
       icon={<Package className="w-4.5 h-4.5 text-blue-600" />}
       iconColor="bg-blue-50"
-      title="Packages / Boxes"
-      subtitle="Add dimensions and weight for each box in the shipment"
+      title="Package Dimensions"
+      subtitle="Enter weight in kilograms. Add another box when the shipment has multiple boxes."
       index={3}
     >
       <div className="space-y-4">
@@ -153,7 +164,7 @@ export function B2bPackagesSection() {
           className="w-full py-2.5 rounded-xl border-2 border-dashed border-border-light hover:border-primary/30 text-sm font-medium text-muted hover:text-primary transition-all flex items-center justify-center gap-2"
         >
           <Plus className="w-4 h-4" />
-          Add Box
+          Add another box
         </button>
 
         {packages.length > 0 && (

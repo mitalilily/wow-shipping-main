@@ -5,7 +5,7 @@ import { db } from "../config/db.js";
 import { orders, ndrEvents, rtoEvents,pickupAddresses,kycDocuments } from "../db/schema.js";
 import { toDraftOrderInput } from "../controllers/order.controller.js";
 import { bulkDraftValidation,draftRatesValidation,shipDraftsValidation,draftOrderValidation } from "../validators/order.validator.js";
-import { bulkCreateDraftOrders, updateDraftOrder } from "../services/orderDraft.js";
+import { bulkCreateDraftOrders, updateDraftOrder, deleteDraftOrder } from "../services/orderDraft.js";
 import { generateBulkLabels, getOrderInvoice, generateManifest } from '../services/documents/index.js';
 import { PDFDocument } from 'pdf-lib';
 import { pollTrackingUpdates } from '../services/trackingPoller.js';
@@ -87,6 +87,13 @@ router.post('/ship-drafts',requireAdminPermission('order.update_status'),[body('
 
 // ── Orders CRUD ──
 router.get("/", asyncHandler(handleAdminListOrders));
+router.delete("/:id/draft",requireAdminPermission("order.update_status"),[param("id").isUUID()],validate,asyncHandler(async(req,res)=>{
+ const row=await db.query.orders.findFirst({where:eq(orders.id,req.params.id),columns:{userId:true}});
+ if(!row)throw new AppError(404,"Order not found");
+ req.adminScope!.assertCanAccessSeller(row.userId);
+ await deleteDraftOrder(req.params.id,row.userId);
+ res.json({success:true});
+}));
 router.get(
   "/:id",
   [param("id").isUUID().withMessage("Invalid order ID")],

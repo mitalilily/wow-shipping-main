@@ -502,8 +502,9 @@ export function InternationalOrderPage() {
                     <Plus size={16} />
                     Add Another Product
                   </button>
-                  <h3>Payment Details</h3>
-                  <p>Prepaid</p>
+                  <section className="wow-payment-highlight" aria-labelledby="international-payment-heading">
+                  <h3 id="international-payment-heading">Payment Details</h3>
+                  <p><strong>Prepaid</strong></p>
                   {saved.data?.shippingPrice != null && (
                     <p>
                       Shipping price: INR {saved.data.shippingPrice.toFixed(2)}{" "}
@@ -513,6 +514,7 @@ export function InternationalOrderPage() {
                   <p className="wow-description">
                     Payment method for international orders is prepaid.
                   </p>
+                  </section>
                   <details className="wow-details">
                     <summary>
                       Add Shipping Charges, Gift Wrap, Transaction Fee and

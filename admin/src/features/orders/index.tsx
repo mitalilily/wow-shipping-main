@@ -23,6 +23,7 @@ import {
   Search,
   MoreHorizontal,
   MapPin,
+  Copy,
 } from "lucide-react";
 import dayjs from "dayjs";
 import { useAdminOrders } from "./queries";
@@ -338,7 +339,7 @@ export default function OrdersPage() {
       render: (_: unknown, r: OrderListItem) => (
         <div>
           <strong>{r.courierName || r.courier?.name || (r.awb ? "Courier service" : "Awaiting booking")}</strong>
-          {r.awb && <Button type="link" size="small" className="!px-0" onClick={() => showTracking(r.awb)}>{r.awb}</Button>}
+          {r.awb && <Space size={4}><Button type="link" size="small" className="!px-0" onClick={() => navigate(`/order-tracking?awb=${encodeURIComponent(r.awb!)}`)}>{r.awb}</Button><Button type="text" size="small" aria-label={`Copy AWB ${r.awb}`} title="Copy AWB" icon={<Copy size={13} />} onClick={async () => { try { await navigator.clipboard.writeText(r.awb!); message.success("AWB copied"); } catch { message.error("Could not copy AWB"); } }} /></Space>}
         </div>
       ),
     },
@@ -383,6 +384,7 @@ export default function OrdersPage() {
             menu={{
               items: [
                 { key: "view", label: "View Details" },
+                ...(!r.awb && ["draft", "ready_to_ship"].includes(r.status) ? [{ key: "delete-draft", label: "Delete Draft", danger: true }] : []),
                 { key: "track", label: "Track Shipment", disabled: !r.awb },
                 { key: "labels", label: "Print Label", disabled: !r.awb },
                 { key: "invoices", label: "Print Invoice", disabled: !r.awb },
@@ -405,6 +407,13 @@ export default function OrdersPage() {
               ],
               onClick: ({ key }) => {
                 if (key === "view") navigate(`/orders/${r.id}`);
+                else if (key === "delete-draft") Modal.confirm({
+                  title: "Delete this draft?",
+                  content: "Only this unbooked draft will be removed. Booked shipment history cannot be deleted.",
+                  okText: "Delete draft",
+                  okButtonProps: { danger: true },
+                  onOk: async () => { await ordersApi.deleteDraft(r.id); message.success("Draft deleted"); await query.refetch(); },
+                });
                 else if (key === "track") showTracking(r.awb);
                 else if (key === "pickup")
                   navigate("/pickup-requests?create=1");

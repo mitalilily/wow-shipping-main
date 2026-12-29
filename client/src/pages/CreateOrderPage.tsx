@@ -37,7 +37,6 @@ import {
   OrderDetailsSection,
   DeliveryDetailsSection,
   ProductsSection,
-  PackageDetailsSection,
   B2bPackagesSection,
   InvoiceDetailsSection,
   ChargesSummarySection,
@@ -916,27 +915,26 @@ export function CreateOrderPage() {
                     transition={{ duration: 0.25 }}
                     className="space-y-4"
                   >
-                    <PickupLocationSection />
                     <DeliveryDetailsSection />
+                    <OrderDetailsSection />
                     <DomesticPaymentSection />
+                    <PickupLocationSection />
+                    <B2bPackagesSection />
                     <ProductsSection />
-                    <PackageDetailsSection />
                     <section className="rounded-2xl border border-slate-300 bg-white shadow-sm overflow-hidden">
                       <button type="button" aria-expanded={businessDetailsOpen} onClick={() => setBusinessDetailsOpen((open) => !open)} className="w-full flex items-center justify-between gap-3 px-5 py-4 text-left font-semibold text-slate-900 hover:bg-slate-50">
-                        <span>B2B / heavy load: company, boxes and invoice <span className="font-normal text-slate-600">{methods.watch("orderType") === "B2B" ? "(required for this courier)" : "(add when needed)"}</span></span>
+                        <span>B2B / heavy load: company and invoice <span className="font-normal text-slate-600">{methods.watch("orderType") === "B2B" ? "(required for this courier)" : "(add when needed)"}</span></span>
                         <ChevronDown className={`h-4 w-4 transition-transform ${businessDetailsOpen ? "rotate-180" : ""}`} />
                       </button>
                       {businessDetailsOpen && <div className="space-y-4 border-t border-slate-200 p-4 sm:p-5">
-                        <p className="text-sm text-slate-600">Add business details and separate box weights when needed. A business freight service requires these details before booking.</p>
+                        <p className="text-sm text-slate-600">Add company and invoice details for business freight. Package dimensions are entered above for both B2C and B2B.</p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <FormInput label="Company name" registration={methods.register("companyName")} error={methods.formState.errors.companyName?.message} />
                           <FormInput label="GSTIN" registration={methods.register("gstin")} error={methods.formState.errors.gstin?.message} />
                         </div>
-                        <B2bPackagesSection />
                         <InvoiceDetailsSection />
                       </div>}
                     </section>
-                    <details className="wow-details"><summary>Other Details (Optional)</summary><OrderDetailsSection hidePayment /></details>
                   </motion.div>
                 )}
 

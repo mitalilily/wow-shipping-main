@@ -377,15 +377,13 @@ export function validateInternationalOrder(value: any, complete = true) {
         !p ||
         typeof p.name !== "string" ||
         !p.name.trim() ||
-        !(data.carrier === "shipmozo" ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : data.complianceVersion === 2 ? /^\d{8}$/ : /^\d{6,8}$/).test(
-          String(p.hsn),
-        ) ||
+        (p.hsn && !(data.carrier === "shipmozo" ? /^\d{6}(?:\d{2})?(?:\d{2})?$/ : data.complianceVersion === 2 ? /^\d{8}$/ : /^\d{6,8}$/).test(String(p.hsn))) ||
         typeof p.description !== "string" ||
         !p.description.trim()
       )
         throw new AppError(
           400,
-          "Complete product name, 6–8 digit HSN and HSN description",
+          "Complete product name and HSN description; if entered, HSN must be 6–8 digits",
         );
       const quantity = positiveNumber(p.quantity, "quantity", 1, 100000);
       if (
@@ -408,7 +406,7 @@ export function validateInternationalOrder(value: any, complete = true) {
         ...(p.cess !== undefined ? { cess: p.cess } : {}),
         name: p.name.slice(0, 500),
         sku: String(p.sku || "").slice(0, 100),
-        hsn: String(p.hsn),
+        hsn: p.hsn ? String(p.hsn) : "",
         description: p.description.slice(0, 500),
         quantity,
         price: positiveNumber(p.price, "unit price", 0.01, 10000000),

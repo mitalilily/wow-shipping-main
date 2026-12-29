@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { Copy, Route, MoreHorizontal } from "lucide-react";
+import { Copy, MoreHorizontal } from "lucide-react";
 import { BulkBooking } from "./BulkBooking";
 import InternationalBulkUpload from "./InternationalBulkUpload";
 const groups: any = {
@@ -37,6 +37,9 @@ export function InternationalOrdersTable({
     [notice, setNotice] = useState(""),
     [booking, setBooking] = useState(false),
     [tracking, setTracking] = useState<any>();
+  const [moreFilters, setMoreFilters] = useState(false);
+  const [courierFilter, setCourierFilter] = useState("");
+  const [countryFilter, setCountryFilter] = useState("");
   const [uploadOpen, setUploadOpen] = useState(() => new URLSearchParams(window.location.search).get("upload") === "1");
   const q = useQuery({
     queryKey: ["international-order-table", admin],
@@ -48,6 +51,8 @@ export function InternationalOrdersTable({
     },
   });
   const rows = q.data?.rows || [];
+  const courierOptions = Array.from(new Set<string>(rows.map((o: any) => String(o.courierName || o.data?.carrier || "")).filter(Boolean))).sort();
+  const countryOptions = Array.from(new Set<string>(rows.map((o: any) => String(o.data?.country || "")).filter(Boolean))).sort();
   const owner = (o: any) =>
     q.data?.sellers.find((s: any) => s.id === o.user_id);
   const request = (
@@ -68,6 +73,8 @@ export function InternationalOrdersTable({
   const filtered = rows.filter(
     (o: any) =>
       (status === "all" || groups[status].includes(o.status)) &&
+      (!courierFilter || String(o.courierName || o.data?.carrier || "").toLowerCase() === courierFilter.toLowerCase()) &&
+      (!countryFilter || String(o.data?.country || "").toLowerCase() === countryFilter.toLowerCase()) &&
       `${o.reference} ${o.awb || ""} ${o.data?.orderId || ""} ${o.data?.name || ""} ${o.data?.country || ""} ${owner(o)?.seller_code || ""} ${owner(o)?.email || ""}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -263,26 +270,6 @@ export function InternationalOrdersTable({
           International
         </Link>
       </nav>
-      <nav className="wow-order-navigation" aria-label="Shipping tools">
-        <Link to={admin ? "/order-tracking" : "/tools/order-tracking"}>
-          Domestic tracking
-        </Link>
-        <Link
-          to={
-            admin ? "/international/tracking" : "/tools/international-tracking"
-          }
-        >
-          International tracking
-        </Link>
-        <Link
-          to={
-            admin ? "/rate-calculator" : "/tools/international-rate-calculator"
-          }
-        >
-          Rate calculator
-        </Link>
-        {admin && <Link to="/international">Seller KYC & documents</Link>}
-      </nav>
       <section className="wow-section">
         <div
           className="wow-status-tabs"
@@ -341,7 +328,14 @@ export function InternationalOrdersTable({
           >
             Refresh
           </button>
+          <button type="button" className="wow-secondary" aria-expanded={moreFilters} onClick={() => setMoreFilters(value => !value)}>
+            {moreFilters ? "Hide filters" : "More filters"}
+          </button>
         </div>
+        {moreFilters && <div className="wow-compact-filters" aria-label="More international order filters">
+          <label className="wow-field"><span>Courier</span><select value={courierFilter} onChange={event => { setCourierFilter(event.target.value); setPage(1); }}><option value="">All couriers</option>{courierOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label className="wow-field"><span>Destination country</span><select value={countryFilter} onChange={event => { setCountryFilter(event.target.value); setPage(1); }}><option value="">All countries</option>{countryOptions.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        </div>}
         {selection.length > 0 && (
           <div className="wow-bulk-toolbar">
             <strong>{selection.length} selected</strong>
@@ -490,7 +484,7 @@ export function InternationalOrdersTable({
                         (o.awb ? "Courier service" : "Awaiting selection")}
                     </td>
                     <td>
-                      {o.awb ? <button className="wow-text-button" disabled={busy} onClick={() => track(o)}>{o.awb}</button> : "—"}
+                      {o.awb ? <span className="wow-awb-cell"><button className="wow-text-button" disabled={busy} onClick={() => track(o)} title="View tracking">{o.awb}</button><button className="wow-order-icon" type="button" aria-label={`Copy AWB ${o.awb}`} title="Copy AWB" onClick={() => void navigator.clipboard.writeText(String(o.awb))}><Copy size={14} /></button></span> : "—"}
                     </td>
                     <td>
                       {o.shippingPrice != null ? new Intl.NumberFormat("en-IN", {style:"currency",currency:"INR"}).format(Number(o.shippingPrice)) : "—"}
@@ -501,7 +495,6 @@ export function InternationalOrdersTable({
                           {["draft", "ready"].includes(o.status) ? "Ship now" : "View shipment"}
                         </Link>
                         <button className="wow-order-icon" type="button" aria-label={`Clone ${o.data?.orderId || o.reference}`} title="Clone shipment" disabled={busy} onClick={() => void cloneOrder(o)}><Copy size={15} /></button>
-                        {o.awb && <button className="wow-order-icon" type="button" aria-label={`Track ${o.awb}`} title="Track shipment" disabled={busy} onClick={() => track(o)}><Route size={15} /></button>}
                         <details className="wow-row-action-menu">
                           <summary aria-label={`More actions for ${o.data?.orderId || o.reference}`} title="More actions"><MoreHorizontal size={16} /></summary>
                           <div role="menu">

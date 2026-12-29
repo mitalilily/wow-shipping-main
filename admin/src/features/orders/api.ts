@@ -40,6 +40,7 @@ function withExpand<T extends { expand?: ExpandableOrderRelation[] }>(
 }
 
 export const ordersApi = {
+  deleteDraft: async (id: string): Promise<void> => { await api.delete(`/orders/${id}/draft`); },
   list: async (params?: OrderFiltersParams): Promise<ListOrdersResponse> => {
     const { data } = await api.get("/orders", { params: withExpand(params) });
     return data as ListOrdersResponse;
