@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Dropdown, Input, Select, Table, Tag } from "antd";
 import { ChevronDown, MoreHorizontal, RefreshCw, Search, Copy } from "lucide-react";
 import { OrderListDrawer, OrderListHeader, OrderTotals } from "@/features/orders/OrderWorkspace";
-import InternationalBulkUpload from "./InternationalBulkUpload";
+const InternationalBulkUpload = lazy(() => import("./InternationalBulkUpload"));
 import InternationalTracking from "./InternationalTrackingPage";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -356,7 +356,7 @@ export function InternationalOrdersTable() {
         />
       </section>
       <OrderListDrawer kind="track" title="Track international shipment"><InternationalTracking /></OrderListDrawer>
-      <OrderListDrawer kind="upload" title="Bulk upload international orders"><InternationalBulkUpload /></OrderListDrawer>
+      <OrderListDrawer kind="upload" title="Bulk upload international orders"><Suspense fallback={<p role="status">Loading upload form...</p>}><InternationalBulkUpload /></Suspense></OrderListDrawer>
       {booking && (
         <BulkBooking orders={selected} request={request}
           onClose={() => { setBooking(false); setSelection([]); q.refetch(); }} />

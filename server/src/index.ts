@@ -21,6 +21,7 @@ import { seedAdminUser } from "./seeds/adminUser.js";
 import { seedAdminRolePresets } from "./seeds/rolePresets.js";
 import { seedPlans } from "./services/plan.js";
 import { seedReferenceData } from "./services/referenceData.js";
+import { ensureB2bZoneCatalog } from "./services/b2bZoneCatalog.js";
 import { applyAdditiveMigrations } from "./services/additiveMigrations.js";
 import { startAllCrons } from "./cron/index.js";
 import { logShopifyConfigStatus } from "./config/shopify.js";
@@ -104,6 +105,7 @@ async function start() {
   await seedPlans();
   await ensureCommercialVersions();
   logger.info("[ReferenceData] " + JSON.stringify(await seedReferenceData()));
+  logger.info("[B2BZones] inserted=" + await ensureB2bZoneCatalog());
   startAllCrons();
   logShopifyConfigStatus();
   // Non-blocking: a bad SMTP config should surface in the logs, not stop boot.

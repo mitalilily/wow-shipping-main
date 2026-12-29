@@ -14,6 +14,7 @@ function useInvalidateCouriers() {
 }
 
 export interface CourierFilters {
+  configured?: boolean;
   serviceProvider?: string;
   businessType?: string;
   isEnabled?: string;

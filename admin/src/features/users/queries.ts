@@ -24,10 +24,11 @@ export function useUsers(filters?: {
   limit?: number;
   sortField?: string;
   sortOrder?: string;
-}) {
+}, options?: { enabled?: boolean }) {
   return useQuery<ListUsersResponse>({
     queryKey: [...USERS_KEY, filters],
     queryFn: () => usersApi.list(filters),
+    enabled: options?.enabled ?? true,
     // Switching tabs changes the key, so without this the whole response —
     // rows *and* the stats the tab badges are built from — is undefined until
     // the new request lands, and every count blinks out of the tab strip.

@@ -1,73 +1,74 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AppLayout } from "./components/common";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { OnboardingRoute } from "./components/auth/OnboardingRoute";
 import { DashboardLayout } from "./components/dashboard/DashboardLayout";
-import { PlatformPage } from "./pages/landing/PlatformPage";
-import { SalesChannelsPage } from "./pages/landing/SalesChannelsPage";
-import { CourierPartnersPage } from "./pages/landing/CourierPartnersPage";
-import { RateCalculatorPage } from "./pages/landing/RateCalculatorPage";
-import { WeightEstimatorPage } from "./pages/landing/WeightEstimatorPage";
-import { TrackShipmentPage } from "./pages/landing/TrackShipmentPage";
-import { ConnectStoreGuidePage } from "./pages/landing/ConnectStoreGuidePage";
-import { BlogsPage } from "./pages/landing/BlogsPage";
-import { BlogDetailPage } from "./pages/landing/BlogDetailPage";
-import { ContentPage } from "./pages/landing/ContentPage";
-import { AboutPage } from "./pages/landing/AboutPage";
-import { CareersPage } from "./pages/landing/CareersPage";
-import { ContactPage } from "./pages/landing/ContactPage";
-import { PartnersPage } from "./pages/landing/PartnersPage";
-import { PrivacyPage } from "./pages/landing/PrivacyPage";
-import { SignUpPage } from "./pages/SignUpPage";
-import { AdminViewPage } from "./pages/AdminViewPage";
-import { SellerHomePage } from "./pages/SellerHomePage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { OnboardingPage } from "./pages/OnboardingPage";
-import { CreateOrderPage } from "./pages/CreateOrderPage";
-import { ShipDraftsPage } from "./pages/ShipDraftsPage";
-import { OrdersPage } from "./pages/OrdersPage";
-import BulkB2CPage from "./pages/BulkUpload/BulkB2CPage";
-import BulkB2BPage from "./pages/BulkUpload/BulkB2BPage";
-import { OrderDetailPage } from "./pages/OrderDetailPage";
-import { SettingsPage } from "./pages/settings/SettingsPage";
-import PickupAddressesPage from "./pages/settings/pickup-addresses";
-import LabelConfigurationPage from "./pages/settings/label-configuration";
-import KycPage from "./pages/settings/kyc";
-import CompanyProfilePage from "./pages/settings/company-profile";
-import BankDetailsPage from "./pages/settings/bank-details";
-import BillingPreferencesPage from "./pages/settings/billing-preferences";
-import UserManagementPage from "./pages/settings/user-management";
-import IntegrationsPage from "./pages/settings/integrations";
-import ChangePasswordPage from "./pages/settings/change-password";
-import { WalletPage } from "./pages/WalletPage";
-import { NdrPage } from "./pages/NdrPage";
-import { RtoPage } from "./pages/RtoPage";
-import { CodRemittancePage } from "./pages/CodRemittancePage";
-import { RateCardPage } from "./pages/tools/RateCardPage";
-import { RateCalculatorPage as SellerRateCalculatorPage } from "./pages/tools/RateCalculatorPage";
-import { OrderTrackingPage } from "./pages/tools/OrderTrackingPage";
-import { NotificationsPage } from "./pages/NotificationsPage";
-import NotificationPreferencesPage from "./pages/settings/notifications";
-import { SupportListPage } from "./pages/support/SupportListPage";
-import { SupportDetailPage } from "./pages/support/SupportDetailPage";
-import WeightDiscrepanciesPage from "./pages/WeightDiscrepanciesPage";
-import WeightFreezesPage from "./pages/WeightFreezesPage";
-import WebhooksPage from "./pages/settings/webhooks";
-import CourierPriorityPage from "./pages/settings/courier-priority";
-import { ApiDocsPage } from "./pages/ApiDocsPage";
-import { InternationalOrderPage } from "./pages/international/InternationalOrderPage";
-import { InternationalOrdersPage } from "./pages/international/InternationalOrdersPage";
-import { InternationalSettingsPage } from "./pages/international/InternationalSettingsPage";
-import {
-  InternationalRateCalculatorPage,
-  InternationalTrackingPage,
-} from "./pages/international/InternationalToolsPage";
-import { OperationsToolsPage } from "./pages/tools/OperationsToolsPage";
-import RecipientsPage from "./pages/settings/RecipientsPage";
-import PackageDefaultsPage from "./pages/settings/PackageDefaultsPage";
+const PlatformPage = lazy(() => import("./pages/landing/PlatformPage").then(module => ({ default: module.PlatformPage })));
+const SalesChannelsPage = lazy(() => import("./pages/landing/SalesChannelsPage").then(module => ({ default: module.SalesChannelsPage })));
+const CourierPartnersPage = lazy(() => import("./pages/landing/CourierPartnersPage").then(module => ({ default: module.CourierPartnersPage })));
+const RateCalculatorPage = lazy(() => import("./pages/landing/RateCalculatorPage").then(module => ({ default: module.RateCalculatorPage })));
+const WeightEstimatorPage = lazy(() => import("./pages/landing/WeightEstimatorPage").then(module => ({ default: module.WeightEstimatorPage })));
+const TrackShipmentPage = lazy(() => import("./pages/landing/TrackShipmentPage").then(module => ({ default: module.TrackShipmentPage })));
+const ConnectStoreGuidePage = lazy(() => import("./pages/landing/ConnectStoreGuidePage").then(module => ({ default: module.ConnectStoreGuidePage })));
+const BlogsPage = lazy(() => import("./pages/landing/BlogsPage").then(module => ({ default: module.BlogsPage })));
+const BlogDetailPage = lazy(() => import("./pages/landing/BlogDetailPage").then(module => ({ default: module.BlogDetailPage })));
+const ContentPage = lazy(() => import("./pages/landing/ContentPage").then(module => ({ default: module.ContentPage })));
+const AboutPage = lazy(() => import("./pages/landing/AboutPage").then(module => ({ default: module.AboutPage })));
+const CareersPage = lazy(() => import("./pages/landing/CareersPage").then(module => ({ default: module.CareersPage })));
+const ContactPage = lazy(() => import("./pages/landing/ContactPage").then(module => ({ default: module.ContactPage })));
+const PartnersPage = lazy(() => import("./pages/landing/PartnersPage").then(module => ({ default: module.PartnersPage })));
+const PrivacyPage = lazy(() => import("./pages/landing/PrivacyPage").then(module => ({ default: module.PrivacyPage })));
+const SignUpPage = lazy(() => import("./pages/SignUpPage").then(module => ({ default: module.SignUpPage })));
+const AdminViewPage = lazy(() => import("./pages/AdminViewPage").then(module => ({ default: module.AdminViewPage })));
+const SellerHomePage = lazy(() => import("./pages/SellerHomePage").then(module => ({ default: module.SellerHomePage })));
+const DashboardPage = lazy(() => import("./pages/DashboardPage").then(module => ({ default: module.DashboardPage })));
+const OnboardingPage = lazy(() => import("./pages/OnboardingPage").then(module => ({ default: module.OnboardingPage })));
+const CreateOrderPage = lazy(() => import("./pages/CreateOrderPage").then(module => ({ default: module.CreateOrderPage })));
+const ShipDraftsPage = lazy(() => import("./pages/ShipDraftsPage").then(module => ({ default: module.ShipDraftsPage })));
+const OrdersPage = lazy(() => import("./pages/OrdersPage").then(module => ({ default: module.OrdersPage })));
+const BulkB2CPage = lazy(() => import("./pages/BulkUpload/BulkB2CPage"));
+const BulkB2BPage = lazy(() => import("./pages/BulkUpload/BulkB2BPage"));
+const OrderDetailPage = lazy(() => import("./pages/OrderDetailPage").then(module => ({ default: module.OrderDetailPage })));
+const SettingsPage = lazy(() => import("./pages/settings/SettingsPage").then(module => ({ default: module.SettingsPage })));
+const PickupAddressesPage = lazy(() => import("./pages/settings/pickup-addresses"));
+const LabelConfigurationPage = lazy(() => import("./pages/settings/label-configuration"));
+const KycPage = lazy(() => import("./pages/settings/kyc"));
+const CompanyProfilePage = lazy(() => import("./pages/settings/company-profile"));
+const BankDetailsPage = lazy(() => import("./pages/settings/bank-details"));
+const BillingPreferencesPage = lazy(() => import("./pages/settings/billing-preferences"));
+const UserManagementPage = lazy(() => import("./pages/settings/user-management"));
+const IntegrationsPage = lazy(() => import("./pages/settings/integrations"));
+const ChangePasswordPage = lazy(() => import("./pages/settings/change-password"));
+const WalletPage = lazy(() => import("./pages/WalletPage").then(module => ({ default: module.WalletPage })));
+const NdrPage = lazy(() => import("./pages/NdrPage").then(module => ({ default: module.NdrPage })));
+const RtoPage = lazy(() => import("./pages/RtoPage").then(module => ({ default: module.RtoPage })));
+const CodRemittancePage = lazy(() => import("./pages/CodRemittancePage").then(module => ({ default: module.CodRemittancePage })));
+const RateCardPage = lazy(() => import("./pages/tools/RateCardPage").then(module => ({ default: module.RateCardPage })));
+const SellerRateCalculatorPage = lazy(() => import("./pages/tools/RateCalculatorPage").then(module => ({ default: module.RateCalculatorPage })));
+const OrderTrackingPage = lazy(() => import("./pages/tools/OrderTrackingPage").then(module => ({ default: module.OrderTrackingPage })));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage").then(module => ({ default: module.NotificationsPage })));
+const NotificationPreferencesPage = lazy(() => import("./pages/settings/notifications"));
+const SupportListPage = lazy(() => import("./pages/support/SupportListPage").then(module => ({ default: module.SupportListPage })));
+const SupportDetailPage = lazy(() => import("./pages/support/SupportDetailPage").then(module => ({ default: module.SupportDetailPage })));
+const WeightDiscrepanciesPage = lazy(() => import("./pages/WeightDiscrepanciesPage"));
+const WeightFreezesPage = lazy(() => import("./pages/WeightFreezesPage"));
+const WebhooksPage = lazy(() => import("./pages/settings/webhooks"));
+const CourierPriorityPage = lazy(() => import("./pages/settings/courier-priority"));
+const ApiDocsPage = lazy(() => import("./pages/ApiDocsPage").then(module => ({ default: module.ApiDocsPage })));
+const InternationalOrderPage = lazy(() => import("./pages/international/InternationalOrderPage").then(module => ({ default: module.InternationalOrderPage })));
+const InternationalOrdersPage = lazy(() => import("./pages/international/InternationalOrdersPage").then(module => ({ default: module.InternationalOrdersPage })));
+const InternationalSettingsPage = lazy(() => import("./pages/international/InternationalSettingsPage").then(module => ({ default: module.InternationalSettingsPage })));
+const InternationalRateCalculatorPage = lazy(() => import("./pages/international/InternationalToolsPage").then(module => ({ default: module.InternationalRateCalculatorPage })));
+const InternationalTrackingPage = lazy(() => import("./pages/international/InternationalToolsPage").then(module => ({ default: module.InternationalTrackingPage })));
+const OperationsToolsPage = lazy(() => import("./pages/tools/OperationsToolsPage").then(module => ({ default: module.OperationsToolsPage })));
+const RecipientsPage = lazy(() => import("./pages/settings/RecipientsPage"));
+const PackageDefaultsPage = lazy(() => import("./pages/settings/PackageDefaultsPage"));
+
 function App() {
   return (
-    <Routes>
+    <Suspense fallback={<div role="status" className="p-6 text-sm">Loading page...</div>}>
+      <Routes>
       {/* Auth */}
       <Route path="/demo" element={<Navigate to="/signup" replace />} />
       <Route path="/signup" element={<SignUpPage />} />
@@ -302,7 +303,8 @@ function App() {
         <Route path="/support" element={<SupportListPage />} />
         <Route path="/support/:id" element={<SupportDetailPage />} />
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

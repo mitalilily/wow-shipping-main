@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { Suspense, useState, type CSSProperties } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { ConfigProvider } from "antd";
 import { Sidebar } from "./Sidebar";
@@ -87,7 +87,7 @@ export function DashboardLayout() {
             id="seller-main"
             className="studio-main flex-1 overflow-y-auto p-4 sm:p-6"
           >
-            <Outlet />
+            <Suspense fallback={<p role="status" className="p-4 text-sm">Loading page...</p>}><Outlet /></Suspense>
           </main>
         </div>
       </div>

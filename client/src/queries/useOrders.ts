@@ -187,6 +187,8 @@ export function useOrders(params?: OrderListParams) {
     queryKey: [...ORDERS_QUERY_KEY, "list", params],
     queryFn: () => ordersApi.getAll(params),
     placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 }
 

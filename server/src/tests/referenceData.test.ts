@@ -8,6 +8,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { eq, sql } from "drizzle-orm";
 import * as schema from "../db/schema.js";
 import { applyAdditiveMigrations } from "../services/additiveMigrations.js";
+import { b2bGeographicGroups } from "../utils/b2bGeographicZone.js";
+import { ensureB2bZoneCatalog } from "../services/b2bZoneCatalog.js";
 import {
   seedReferenceData,
   type PincodeSeed,
@@ -73,6 +75,13 @@ test("reference setup is repeatable and preserves configured credentials, courie
     ];
     assert.equal((await seedReferenceData(database, records)).applied, true);
     assert.equal((await seedReferenceData(database, records)).applied, false);
+    assert.deepEqual(
+      (await database.select({ code: schema.b2bZones.code }).from(schema.b2bZones)).map((zone: { code: string }) => zone.code).sort(),
+      Object.keys(b2bGeographicGroups).sort(),
+    );
+    await database.delete(schema.b2bZones).where(eq(schema.b2bZones.code, "N1"));
+    assert.equal(await ensureB2bZoneCatalog(database), 1);
+    assert.equal(await ensureB2bZoneCatalog(database), 0);
     const account = await database.query.serviceProviders.findFirst({
       where: eq(schema.serviceProviders.slug, "delhivery"),
     });

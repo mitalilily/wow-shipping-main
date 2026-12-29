@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Copy, MoreHorizontal } from "lucide-react";
 import { BulkBooking } from "./BulkBooking";
-import InternationalBulkUpload from "./InternationalBulkUpload";
+const InternationalBulkUpload = lazy(() => import("./InternationalBulkUpload"));
 const groups: any = {
   all: [],
   draft: ["draft", "ready"],
@@ -573,7 +573,7 @@ export function InternationalOrdersTable({
           }}
         />
       )}
-      {uploadOpen && <div className="wow-modal-backdrop" onClick={() => setUploadOpen(false)}><section className="wow-bulk-dialog wow-upload-dialog" role="dialog" aria-modal="true" aria-label="Bulk upload international orders" onClick={event => event.stopPropagation()}><div className="wow-row"><h2>Bulk international upload</h2><button className="wow-secondary" type="button" onClick={() => setUploadOpen(false)}>Close</button></div><InternationalBulkUpload embedded /></section></div>}
+      {uploadOpen && <div className="wow-modal-backdrop" onClick={() => setUploadOpen(false)}><section className="wow-bulk-dialog wow-upload-dialog" role="dialog" aria-modal="true" aria-label="Bulk upload international orders" onClick={event => event.stopPropagation()}><div className="wow-row"><h2>Bulk international upload</h2><button className="wow-secondary" type="button" onClick={() => setUploadOpen(false)}>Close</button></div><Suspense fallback={<p role="status">Loading upload form...</p>}><InternationalBulkUpload embedded /></Suspense></section></div>}
     </div>
   );
 }

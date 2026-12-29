@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import AdminHeader from "./AdminHeader";
@@ -29,7 +29,7 @@ export default function AdminLayout() {
           onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         />
         <main className="portal-main">
-          <Outlet />
+          <Suspense fallback={<p role="status" className="p-4 text-sm">Loading page...</p>}><Outlet /></Suspense>
         </main>
         <footer className="portal-footer">© {new Date().getFullYear()} WOW SHIPPINGS. All Rights Reserved.</footer>
       </div>

@@ -28,7 +28,7 @@ export default function AdditionalChargesTab() {
     } catch (error: any) { message.error(error.response?.data?.error || "Unable to load courier services"); }
     finally { setLoadingServices(false); }
   }
-  const {data: courierData} = useCouriers({businessType:"b2b",limit:1000});
+  const {data: courierData, isLoading: couriersLoading, isError: couriersError} = useCouriers({businessType:"b2b",configured:false,limit:1000});
   const couriers = (courierData?.couriers ?? []).filter((c: any) => c.businessType?.includes("b2b") && c.serviceProvider === "shipmozo");
   const missing = (catalogue.data ?? []).filter(name => !couriers.some((c: any) => normalize(c.originalName || c.name) === normalize(name)));
   const {data} = useB2bAdditionalCharges({courier:courierId,plan});
@@ -52,6 +52,8 @@ export default function AdditionalChargesTab() {
   }
   return <div className="space-y-4">
     <Alert type="info" showIcon message="Live quote margins" description="Forward and RTO margins apply to the exact provider quote. Services without a returned quote cannot be priced." />
+    <p className="text-sm font-medium text-slate-800">{couriersLoading ? "Loading B2B couriers..." : `${couriers.length} B2B courier services available to configure`}</p>
+    {couriersError && <Alert type="error" showIcon message="B2B couriers could not be loaded" />}
     <div className="space-y-2 rounded-lg border border-border-light p-3">
       <strong>Shipmozo B2B services</strong>
       <p className="text-sm">Load services returned for a route to configure their margins. A service must have a real provider ID.</p>
@@ -65,8 +67,8 @@ export default function AdditionalChargesTab() {
       </details>}
     </div>
     <div className="flex flex-wrap gap-3">
-      <Select showSearch optionFilterProp="label" placeholder="Select courier" value={courierId} onChange={setCourier} className="w-72"
-        options={couriers.map((c: any) => ({label:`${c.name} · ${c.serviceProviderDisplayName || "Shipmozo"}`,value:c.id}))} />
+      <Select showSearch optionFilterProp="label" placeholder="Select B2B courier" loading={couriersLoading} value={courierId} onChange={setCourier} className="w-72"
+        options={couriers.map((c: any) => ({label:`${c.name}  -  ${c.serviceProviderDisplayName || "Shipmozo"}`,value:c.id}))} />
       <Select value={plan} onChange={setPlan} options={plans} className="w-36" />
     </div>
     {courierId && <Form form={form} layout="vertical">

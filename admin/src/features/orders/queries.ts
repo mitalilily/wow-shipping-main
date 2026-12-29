@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { ordersApi, type OrderFiltersParams } from "./api";
 import type { ListOrdersResponse, GetOrderDetailResponse, TrackingEvent, NdrEventItem, RtoEventItem, OrderStatus, ExpandableOrderRelation } from "./types";
 import { message } from "antd";
@@ -16,6 +16,9 @@ export function useAdminOrders(filters: OrderFiltersParams = {}) {
   return useQuery<ListOrdersResponse>({
     queryKey: [...ORDERS_KEY, filters],
     queryFn: () => ordersApi.list(filters),
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 }
 

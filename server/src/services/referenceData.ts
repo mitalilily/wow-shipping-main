@@ -16,6 +16,7 @@ import { serviceProviders as providerTemplates } from "../seeds/serviceProviders
 import { courierDefs } from "../seeds/couriers.js";
 import { BRAND_SEEDS, matchBrandSlug } from "../seeds/courierBrands.js";
 import { zones } from "../seeds/b2cZones.js";
+import { b2bGeographicGroups } from "../utils/b2bGeographicZone.js";
 
 const KEY = "reference-data.shipping-v1";
 export type PincodeSeed = {
@@ -142,17 +143,11 @@ export async function seedReferenceData(
           .onConflictDoNothing({ target: b2cZones.code })
           .returning({ id: b2cZones.id })
       ).length;
-    for (const zone of [
-      { code: "A", name: "Zone A — Metro" },
-      { code: "B", name: "Zone B — Tier 1" },
-      { code: "C", name: "Zone C — Tier 2" },
-      { code: "D", name: "Zone D — Tier 3 / Semi-Urban" },
-      { code: "E", name: "Zone E — Remote / Special" },
-    ])
+    for (const code of Object.keys(b2bGeographicGroups))
       inserted.b2bZones += (
         await tx
           .insert(b2bZones)
-          .values(zone)
+          .values({ code, name: `Zone ${code}` })
           .onConflictDoNothing({ target: b2bZones.code })
           .returning({ id: b2bZones.id })
       ).length;

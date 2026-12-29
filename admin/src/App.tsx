@@ -1,7 +1,4 @@
-import { BookingWorkspace, LegacyBookingRedirect, LegacyOrderTool } from "@/features/orders/BookingWorkspace";
-import { InternationalTrackingRedirect, TrackingWorkspace } from "@/features/order-tracking/TrackingWorkspace";
-import InternationalOrdersPage from "@/features/international/InternationalOrdersPage";
-import InternationalPricingPage from "@/features/international-pricing";
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import {
@@ -9,48 +6,57 @@ import {
   SuperadminRoute,
   PermissionRoute,
 } from "@/components/auth/ProtectedRoute";
-import LoginPage from "@/features/auth/LoginPage";
-import DashboardPage from "@/features/dashboard";
 import ComingSoon from "@/components/common/ComingSoon";
-import OrdersPage from "@/features/orders";
-import OrderDetailPage from "@/features/orders/components/OrderDetailPage";
-import ServiceProvidersPage from "@/features/service-providers";
-import CouriersPage from "@/features/couriers";
-import CourierBrandsPage from "@/features/courier-brands";
-import UsersPage from "@/features/users";
-import UserDetailPage from "@/features/users/components/UserDetailPage";
-import ServiceabilityPage from "@/features/serviceability";
-import DomesticPricingPage from "@/features/domestic-pricing";
-import PlansPage from "@/features/plans";
-import WalletsPage from "@/features/wallets";
-import NdrPage from "@/features/ndr";
-import RtoPage from "@/features/rto";
-import CodRemittancePage from "@/features/cod-remittance";
-import BillingInvoicesPage from "@/features/billing-invoices";
-import RateCalculatorPage from "@/features/rate-calculator";
-import ReportsPage from "@/features/reports";
-import { BlogsListPage, BlogEditorPage } from "@/features/blogs";
-import SupportTicketsPage from "@/features/support-tickets";
-import SupportTicketDetailPage from "@/features/support-tickets/components/SupportTicketDetailPage";
-import NotificationSettingsPage from "@/features/notification-settings";
-import NotificationsInboxPage from "@/features/notifications";
-import AccountSettingsPage from "@/features/account";
-import AdminStaffPage from "@/features/admin-staff";
-import AdminStaffCreatePage from "@/features/admin-staff/CreatePage";
-import AdminStaffDetailPage from "@/features/admin-staff/DetailPage";
-import ActivityLogPage from "@/features/activity-log";
-import WeightDiscrepanciesPage from "@/features/weight-management/DiscrepanciesPage";
-import WeightFreezesPage from "@/features/weight-management/FreezesPage";
-import CreditBillingPage from "@/features/credit-billing";
-import WebhookDeliveriesPage from "@/features/webhooks";
-import OperationsPage from "@/features/operations";
-import OperationalSettingsPage from "@/features/operations/SettingsPage";
-import RolesPage from "@/features/admin-staff/RolesPage";
+const BookingWorkspace = lazy(() => import("@/features/orders/BookingWorkspace").then(module => ({ default: module.BookingWorkspace })));
+const LegacyBookingRedirect = lazy(() => import("@/features/orders/BookingWorkspace").then(module => ({ default: module.LegacyBookingRedirect })));
+const LegacyOrderTool = lazy(() => import("@/features/orders/BookingWorkspace").then(module => ({ default: module.LegacyOrderTool })));
+const InternationalTrackingRedirect = lazy(() => import("@/features/order-tracking/TrackingWorkspace").then(module => ({ default: module.InternationalTrackingRedirect })));
+const TrackingWorkspace = lazy(() => import("@/features/order-tracking/TrackingWorkspace").then(module => ({ default: module.TrackingWorkspace })));
+const InternationalOrdersPage = lazy(() => import("@/features/international/InternationalOrdersPage"));
+const InternationalPricingPage = lazy(() => import("@/features/international-pricing"));
+const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
+const DashboardPage = lazy(() => import("@/features/dashboard"));
+const OrdersPage = lazy(() => import("@/features/orders"));
+const OrderDetailPage = lazy(() => import("@/features/orders/components/OrderDetailPage"));
+const ServiceProvidersPage = lazy(() => import("@/features/service-providers"));
+const CouriersPage = lazy(() => import("@/features/couriers"));
+const CourierBrandsPage = lazy(() => import("@/features/courier-brands"));
+const UsersPage = lazy(() => import("@/features/users"));
+const UserDetailPage = lazy(() => import("@/features/users/components/UserDetailPage"));
+const ServiceabilityPage = lazy(() => import("@/features/serviceability"));
+const DomesticPricingPage = lazy(() => import("@/features/domestic-pricing"));
+const PlansPage = lazy(() => import("@/features/plans"));
+const WalletsPage = lazy(() => import("@/features/wallets"));
+const NdrPage = lazy(() => import("@/features/ndr"));
+const RtoPage = lazy(() => import("@/features/rto"));
+const CodRemittancePage = lazy(() => import("@/features/cod-remittance"));
+const BillingInvoicesPage = lazy(() => import("@/features/billing-invoices"));
+const RateCalculatorPage = lazy(() => import("@/features/rate-calculator"));
+const ReportsPage = lazy(() => import("@/features/reports"));
+const BlogsListPage = lazy(() => import("@/features/blogs").then(module => ({ default: module.BlogsListPage })));
+const BlogEditorPage = lazy(() => import("@/features/blogs").then(module => ({ default: module.BlogEditorPage })));
+const SupportTicketsPage = lazy(() => import("@/features/support-tickets"));
+const SupportTicketDetailPage = lazy(() => import("@/features/support-tickets/components/SupportTicketDetailPage"));
+const NotificationSettingsPage = lazy(() => import("@/features/notification-settings"));
+const NotificationsInboxPage = lazy(() => import("@/features/notifications"));
+const AccountSettingsPage = lazy(() => import("@/features/account"));
+const AdminStaffPage = lazy(() => import("@/features/admin-staff"));
+const AdminStaffCreatePage = lazy(() => import("@/features/admin-staff/CreatePage"));
+const AdminStaffDetailPage = lazy(() => import("@/features/admin-staff/DetailPage"));
+const ActivityLogPage = lazy(() => import("@/features/activity-log"));
+const WeightDiscrepanciesPage = lazy(() => import("@/features/weight-management/DiscrepanciesPage"));
+const WeightFreezesPage = lazy(() => import("@/features/weight-management/FreezesPage"));
+const CreditBillingPage = lazy(() => import("@/features/credit-billing"));
+const WebhookDeliveriesPage = lazy(() => import("@/features/webhooks"));
+const OperationsPage = lazy(() => import("@/features/operations"));
+const OperationalSettingsPage = lazy(() => import("@/features/operations/SettingsPage"));
+const RolesPage = lazy(() => import("@/features/admin-staff/RolesPage"));
+const InternationalManagementPage = lazy(() => import("@/features/international"));
 
-import InternationalManagementPage from "@/features/international";
 export default function App() {
   return (
-    <Routes>
+    <Suspense fallback={<div role="status" className="p-6 text-sm">Loading page...</div>}>
+      <Routes>
       {/* Auth */}
       <Route path="/demo" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
@@ -364,6 +370,7 @@ export default function App() {
           element={<NotificationSettingsPage />}
         />
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

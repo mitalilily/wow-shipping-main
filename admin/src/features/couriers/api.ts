@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import type { CreateCourierPayload, ListCouriersResponse, UpdateCourierPayload } from "./types";
 
 export const couriersApi = {
-  list: async (params?: { serviceProvider?: string; businessType?: string; isEnabled?: string; brandId?: string; page?: number; limit?: number }): Promise<ListCouriersResponse> => {
+  list: async (params?: { serviceProvider?: string; businessType?: string; isEnabled?: string; brandId?: string; configured?: boolean; page?: number; limit?: number }): Promise<ListCouriersResponse> => {
     const { data } = await api.get("/couriers", { params });
     return data as ListCouriersResponse;
   },

@@ -37,7 +37,8 @@ import { downloadBlob, formatCurrency } from "@/lib/utils";
 import type { OrderListItem } from "./types";
 import { STATUS_CONFIG } from "./config";
 import { OrderListHeader, OrderListDrawer, OrderTotals } from "./OrderWorkspace";
-import DomesticBulkUpload from "@/features/operations/OrderWorkflowPage";
+import { lazy, Suspense } from "react";
+const DomesticBulkUpload = lazy(() => import("@/features/operations/OrderWorkflowPage"));
 import DomesticTracking from "@/features/order-tracking";
 
 const bookingStages = [
@@ -97,7 +98,7 @@ export default function OrdersPage() {
   const debounced = useDebounce(search);
   const canBook = useCan("order.update_status"),
     canCancel = useCan("order.cancel");
-  const users = useUsers({ limit: 500 });
+  const users = useUsers({ limit: 500 }, { enabled: filterOpen });
   const query = useAdminOrders({
     ...filters,
     search: debounced || undefined,
@@ -670,7 +671,7 @@ export default function OrdersPage() {
       </Drawer>
       </section>
       <OrderListDrawer kind="track" title="Track domestic shipment"><DomesticTracking /></OrderListDrawer>
-      {canBook && <OrderListDrawer kind="upload" title="Bulk upload domestic orders"><DomesticBulkUpload /></OrderListDrawer>}
+      {canBook && <OrderListDrawer kind="upload" title="Bulk upload domestic orders"><Suspense fallback={<p role="status">Loading upload form...</p>}><DomesticBulkUpload /></Suspense></OrderListDrawer>}
     </div>
   );
 }

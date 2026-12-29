@@ -52,6 +52,7 @@ router.use(requireSuperadminAuth);
 router.use(attachAdminScope);
 
 // ── Zones ──
+router.get("/service-catalogue", (_req, res) => { res.json({ data: shipmozoB2bServices }); });
 router.get("/geographic-zones", (_req, res) => { res.json({ data: b2bGeographicGroups }); });
 router.get("/geographic-zones/pincode/:pin", asyncHandler(async (req, res) => {
   if (!/^\d{6}$/.test(req.params.pin)) { res.status(400).json({ message: "Enter a six digit PIN" }); return; }
