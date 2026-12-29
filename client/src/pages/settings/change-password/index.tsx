@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { motion } from "framer-motion";
 import { ArrowLeft, KeyRound, Loader2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/contexts/AuthContext";
 import { useChangePassword } from "./queries";
 import {
   changePasswordSchema,
@@ -21,14 +20,17 @@ const inputClass =
 const labelClass = "block text-xs font-semibold text-foreground mb-1.5";
 
 export default function ChangePasswordPage() {
-  const { user } = useAuth();
   const status = useQuery({
     queryKey: ["auth", "password-setup-state"],
-    queryFn: authApi.getSession,
+    queryFn: async () => {
+      const session = await authApi.getSession();
+      if (!session) throw new Error("Unable to check password setup");
+      return session;
+    },
     staleTime: 0,
     refetchOnMount: "always",
   });
-  const hasPassword = status.data?.hasPassword ?? user?.hasPassword ?? false;
+  const hasPassword = status.data?.hasPassword ?? false;
   const changeMutation = useChangePassword();
   const [show, setShow] = useState({ current: false, next: false, confirm: false });
 
