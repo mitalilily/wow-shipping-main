@@ -35,20 +35,19 @@ import {
   internationalReadiness,
   clearanceFingerprint,
 } from "../services/internationalReadiness.js";
-import { m5cBookingFor, m5cOrderLabel } from "./m5cSeller.js";
+import { m5cBookingFor } from "./m5cSeller.js";
 import {
   skynetBookingFor,
-  skynetOrderLabel,
   skynetOrderTracking,
   reconcileSkynetBooking,
 } from "./skynetSeller.js";
 import { shipmozoConfigured } from "../services/shipmozoAccount.js";
 import {
   shipmozoBookingFor,
-  shipmozoInternationalLabel,
   shipmozoInternationalTracking,
   checkPendingShipmozoOrder,
 } from "./shipmozoInternational.js";
+import { generateInternationalHouseLabel } from "../services/documents/index.js";
 import { shipmozoScanTime } from "../services/shipmozoTracking.js";
 import { skynetConfigured } from "../services/skynetAccount.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
@@ -569,46 +568,23 @@ internationalRouter.get(
       res.send(await readInternationalDocument(original));
       return;
     }
-    if (row.carrier === "shipmozo") {
-      if (kind !== "label")
-        throw new AppError(
-          409,
-          "Use the reviewed export documents for your customs invoice and packing list",
-        );
+    if (kind === "label" && row.awb && !row.demo_booking) {
+      const data = JSON.parse(openInternational(row.encrypted_data, `${req.userId}:order:${row.id}`));
+      const createdAt = row.created_at instanceof Date ? row.created_at : new Date(row.created_at);
+      const buffer = await generateInternationalHouseLabel({
+        userId: req.userId!,
+        orderId: row.id,
+        awb: String(row.awb),
+        carrier: String(row.carrier),
+        createdAt,
+        data,
+      });
       res.set({
         "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="shipping-label-${String(row.awb).replace(/[^a-z0-9_-]/gi, "")}.pdf"`,
         "Cache-Control": "private, no-store",
       });
-      res.send(await shipmozoInternationalLabel(req.userId!, row.id));
-      return;
-    }
-    if (row.carrier === "skynet") {
-      if (kind !== "label")
-        throw new AppError(
-          409,
-          "Use your export documents for the customs invoice and packing list",
-        );
-      const pdf = await skynetOrderLabel(req.userId!, row.id);
-      res.set({
-        "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="shipping-label.pdf"',
-      });
-      res.send(pdf);
-      return;
-    }
-    if (row.carrier === "m5c" && row.awb) {
-      if (kind !== "label")
-        throw new AppError(
-          409,
-          "The courier supplies the carrier label. Obtain customs invoice and packing list from your export documents.",
-        );
-      const pdf = await m5cOrderLabel(req.userId!, row.id);
-      res.set({
-        "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="shipping-label.pdf"',
-        "Cache-Control": "no-store",
-      });
-      res.send(pdf);
+      res.send(buffer);
       return;
     }
     if (kind === "label" && !row.demo_booking)

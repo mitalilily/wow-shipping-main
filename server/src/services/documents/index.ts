@@ -113,6 +113,62 @@ export async function getOrderLabel(
   return { buffer, contentType };
 }
 
+/** Render the seller-configured house label for an international AWB. */
+export async function generateInternationalHouseLabel(input: {
+  userId: string;
+  orderId: string;
+  awb: string;
+  carrier: string;
+  createdAt: Date;
+  data: Record<string, any>;
+}): Promise<Buffer> {
+  const data = input.data;
+  const deliveryAddress = {
+    contactName: data.name ?? data.recipientName ?? data.contactName,
+    phone: data.phone ?? data.recipientPhone,
+    email: data.email ?? data.recipientEmail,
+    addressLine1: data.address ?? data.addressLine1,
+    addressLine2: data.address2 ?? data.addressLine2,
+    city: data.city,
+    state: data.state,
+    pincode: data.postalCode ?? data.pincode,
+    country: data.country,
+  };
+  const rawProducts = Array.isArray(data.products) ? data.products : Array.isArray(data.items) ? data.items : [];
+  const items = rawProducts.map((product: Record<string, any>) => ({
+    name: String(product.name ?? product.description ?? "Goods"),
+    quantity: Number(product.quantity ?? 1),
+    unitPrice: Number(product.unitPrice ?? product.price ?? 0),
+    sku: product.sku ? String(product.sku) : undefined,
+    hsn: product.hsn ? String(product.hsn) : undefined,
+  }));
+  const firstPackage = Array.isArray(data.packages) ? data.packages[0] ?? {} : {};
+  const kg = Number(data.weightKg ?? data.weight ?? 0);
+  const order = {
+    id: input.orderId,
+    userId: input.userId,
+    orderId: String(data.orderId ?? input.orderId),
+    awb: input.awb,
+    serviceProvider: String(data.courierDisplayName ?? data.courierName ?? data.serviceName ?? "Courier Partner"),
+    courierId: typeof data.courierId === "string" ? data.courierId : null,
+    pickupAddressId: typeof data.pickupAddressId === "string" ? data.pickupAddressId : null,
+    createdAt: input.createdAt,
+    metadata: { orderDate: data.orderDate },
+    deliveryAddress,
+    items,
+    dimensions: {
+      length: Number(firstPackage.length ?? data.length ?? 0),
+      breadth: Number(firstPackage.breadth ?? firstPackage.width ?? data.breadth ?? data.width ?? 0),
+      height: Number(firstPackage.height ?? data.height ?? 0),
+    },
+    declaredValue: String(data.declaredValue ?? data.invoiceValue ?? 0),
+    codAmount: "0",
+    paymentMode: "prepaid",
+    weight: Number.isFinite(kg) ? kg * 1000 : 0,
+  } as OrderRow;
+  return generateLabel(order);
+}
+
 /**
  * Generate (or return cached) invoice for an order.
  *
