@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { brand } from "@/config";
 import logoIcon from "@/assets/logo-icon.png";
+import dhlLogo from "@/assets/dhl-logo.png";
 
 type MarkSize = "xs" | "sm" | "md" | "lg";
 
@@ -48,8 +49,10 @@ export function CourierMark({
   className = "",
 }: CourierMarkProps) {
   const s = sizeMap[size];
-  const [failed, setFailed] = useState(false);
-  const showBrandLogo = Boolean(logo) && !failed;
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const fallback = /\bDHL\b/i.test(name || "") ? dhlLogo : null;
+  const source = logo && logo !== failedUrl ? logo : fallback;
+  const showBrandLogo = Boolean(source) && source !== failedUrl;
   const chrome = plain ? "" : "bg-surface-muted border border-border-light/60";
 
   return (
@@ -58,9 +61,9 @@ export function CourierMark({
       className={`${s.box} shrink-0 flex items-center justify-center overflow-hidden ${chrome} ${className}`}
     >
       <img
-        src={showBrandLogo ? (logo as string) : logoIcon}
+        src={showBrandLogo ? (source as string) : logoIcon}
         alt={name ? `${name} logo` : brand.name}
-        onError={() => setFailed(true)}
+        onError={() => setFailedUrl(source)}
         className={`w-full h-full object-contain ${plain ? "" : s.img}`}
       />
     </div>

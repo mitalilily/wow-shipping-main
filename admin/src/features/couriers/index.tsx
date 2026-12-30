@@ -132,6 +132,7 @@ export default function CouriersPage() {
         <div className="flex items-center gap-3">
           <CourierBrandLogo
             name={record.brandName ?? name}
+            originalName={`${name} ${record.originalName}`}
             logoUrl={record.logo}
           />
           <div className="min-w-0"><Text strong className="!text-foreground">{name}</Text>
