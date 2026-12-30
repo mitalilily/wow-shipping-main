@@ -69,7 +69,7 @@ export async function fetchB2bAvailableCouriers(params: B2bRateParams): Promise<
     results.push({
       courierId: courier.id, requiresInvoicePdf: courierRequiresInvoicePdf(courier), name: courierDisplayName(courier),
       serviceProvider: courier.serviceProvider, serviceProviderId: account.id,
-      serviceProviderDisplayName: brandFor(account.slug).name, brandName, logo: resolveCourierLogo(courier.logo,brandLogo),
+      serviceProviderDisplayName: brandFor(account.slug).name, brandName, logo: resolveCourierLogo(courier.logo,brandLogo,courier.name),
       zone: { originCode, originName: originCode, destinationCode, destinationName: destinationCode },
       billableWeight, packages: boxes,
       rate: { baseFreight: total, overheads: [], rtoRate, rtoQuoteAvailable, total, billableWeight, packages: boxes },

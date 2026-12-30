@@ -255,7 +255,7 @@ export async function trackPublicShipment(awbInput: string): Promise<PublicTrack
     currentStatusText: events[0]?.statusText ?? order.courierStatus ?? null,
     courier: {
       name: courier?.name ?? null,
-      logoUrl: courier ? resolveCourierLogo(courier.logo, courier.brandLogo) : null,
+      logoUrl: courier ? resolveCourierLogo(courier.logo, courier.brandLogo, courier.name) : null,
     },
     origin: { city: pickup?.city ?? null, state: pickup?.state ?? null },
     destination: readDeliveryCity(order.deliveryAddress),

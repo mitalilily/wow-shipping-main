@@ -435,7 +435,7 @@ export async function fetchAvailableCouriers(
       results.push({
         courierId: courier.id, name: courierDisplayName(courier), serviceProviderId: account.id, serviceProvider: account.slug,
         serviceProviderDisplayName: brandFor(account.slug).name, brandName: courier.brandName,
-        logo: resolveCourierLogo(courier.logo, courier.brandLogo), mode: (pricing.mode as "air" | "surface" | null) ?? "surface",
+        logo: resolveCourierLogo(courier.logo, courier.brandLogo, courier.name), mode: (pricing.mode as "air" | "surface" | null) ?? "surface",
         zone: { code: zone.code, name: zone.name }, chargeableWeight, minWeight: 0, rate,
       });
       continue;
@@ -479,7 +479,7 @@ export async function fetchAvailableCouriers(
       serviceProvider: account.slug,
       serviceProviderDisplayName: provider.name,
       brandName: courier.brandName,
-      logo: resolveCourierLogo(courier.logo, courier.brandLogo),
+      logo: resolveCourierLogo(courier.logo, courier.brandLogo, courier.name),
       mode: (pricing.mode as "air" | "surface" | null) ?? "surface",
       zone: { code: zone.code, name: zone.name },
       chargeableWeight: Math.ceil(chargeableWeight),

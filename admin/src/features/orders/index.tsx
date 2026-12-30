@@ -1,3 +1,4 @@
+import CourierBrandLogo from "@/components/common/CourierBrandLogo";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -339,7 +340,7 @@ export default function OrdersPage() {
       width: 175,
       render: (_: unknown, r: OrderListItem) => (
         <div>
-          <strong>{r.courierName || r.courier?.name || (r.awb ? "Courier service" : "Awaiting booking")}</strong>
+          <span className="inline-flex items-center gap-2">{(r.courierName || r.courier?.name) && <CourierBrandLogo size="sm" name={r.courierName || r.courier?.name || undefined} logoUrl={r.courierLogo} />}<strong>{r.courierName || r.courier?.name || (r.awb ? "Courier service" : "Awaiting booking")}</strong></span>
           {r.awb && <Space size={4}><Button type="link" size="small" className="!px-0" onClick={() => navigate(`/order-tracking?awb=${encodeURIComponent(r.awb!)}`)}>{r.awb}</Button><Button type="text" size="small" aria-label={`Copy AWB ${r.awb}`} title="Copy AWB" icon={<Copy size={13} />} onClick={async () => { try { await navigator.clipboard.writeText(r.awb!); message.success("AWB copied"); } catch { message.error("Could not copy AWB"); } }} /></Space>}
         </div>
       ),

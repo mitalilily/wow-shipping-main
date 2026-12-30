@@ -1,3 +1,4 @@
+import { CourierMark } from "@/components/common/CourierMark";
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -479,9 +480,10 @@ export function InternationalOrdersTable({
                       <small>{o.data?.weight || "—"} kg · {o.data?.packages?.length || 1} package(s)</small>
                     </td>
                     <td>
-                      {o.courierName ||
-                        o.courier_name ||
-                        (o.awb ? "Courier service" : "Awaiting selection")}
+                      <span className="inline-flex items-center gap-2">
+                        {(o.courierName || o.courier_name) && <CourierMark size="sm" name={o.courierName || o.courier_name} logo={o.courierLogo} />}
+                        {o.courierName || o.courier_name || (o.awb ? "Courier service" : "Awaiting selection")}
+                      </span>
                     </td>
                     <td>
                       {o.awb ? <span className="wow-awb-cell"><button className="wow-text-button" disabled={busy} onClick={() => track(o)} title="View tracking">{o.awb}</button><button className="wow-order-icon" type="button" aria-label={`Copy AWB ${o.awb}`} title="Copy AWB" onClick={() => void navigator.clipboard.writeText(String(o.awb))}><Copy size={14} /></button></span> : "—"}

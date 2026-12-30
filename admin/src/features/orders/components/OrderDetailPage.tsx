@@ -1,3 +1,4 @@
+import CourierBrandLogo from "@/components/common/CourierBrandLogo";
 import { useParams, Link } from "react-router-dom";
 import { Tag, Spin, Table, message } from "antd";
 import {
@@ -170,7 +171,7 @@ export default function OrderDetailPage() {
 
       {order.awb && <div className="admin-order-documents">
         <div><small>AWB NUMBER</small><strong>{order.awb}</strong><CopyBtn text={order.awb} /></div>
-        <div><small>COURIER PARTNER</small><strong>{order.courierName || order.courier?.name || "Courier service"}</strong></div>
+        <div><small>COURIER PARTNER</small><CourierBrandLogo name={order.courierName || order.courier?.name || undefined} logoUrl={order.courierLogo} /><strong>{order.courierName || order.courier?.name || "Courier service"}</strong></div>
         <div className="admin-order-document-actions">
           <button type="button" onClick={() => void downloadGenerated("labels")}><FileText size={16} /> Shipping label <Download size={14} /></button>
           <button type="button" onClick={() => void downloadGenerated("invoices")}><FileText size={16} /> Invoice <Download size={14} /></button>

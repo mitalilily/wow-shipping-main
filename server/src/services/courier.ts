@@ -3,6 +3,7 @@ import { db } from "../config/db.js";
 import { courierBrands, couriers, serviceProviders } from "../db/schema.js";
 import type { Pagination } from "../types/index.js";
 import { brandFor } from "../config/courierBrands.js";
+import { brand } from "../config/brand.js";
 import { configuredProviderAccounts } from "./configuredProviders.js";
 import { AppError } from "../utils/AppError.js";
 
@@ -35,8 +36,10 @@ export interface CourierBrandRef {
 export function resolveCourierLogo(
   courierLogo: string | null | undefined,
   brandLogo: string | null | undefined,
+  courierName?: string | null,
 ): string | null {
-  return courierLogo || brandLogo || null;
+  if (courierLogo || brandLogo) return courierLogo || brandLogo || null;
+  return /\bDHL\b/i.test(courierName || "") ? `${brand.apiUrl}/assets/dhl-logo.png` : null;
 }
 
 /** Keep the carrier's service name intact for routing and matching. */
@@ -89,7 +92,7 @@ function toListItem(
     courierType: (doc.courierType as "delivery" | null) ?? "delivery",
     businessType: doc.businessType ?? [],
     isEnabled: doc.isEnabled,
-    logo: resolveCourierLogo(doc.logo, doc.brandLogo),
+    logo: resolveCourierLogo(doc.logo, doc.brandLogo, doc.name),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -312,6 +315,7 @@ export async function getCourierDisplayMap(
     .select({
       id: couriers.id,
       name: courierDisplayNameSql,
+      originalName: couriers.name,
       logo: couriers.logo,
       brandLogo: courierBrands.logoUrl,
     })
@@ -321,7 +325,7 @@ export async function getCourierDisplayMap(
   return new Map(
     rows.map((r) => [
       r.id,
-      { name: r.name, logo: resolveCourierLogo(r.logo, r.brandLogo) },
+      { name: r.name, logo: resolveCourierLogo(r.logo, r.brandLogo, r.originalName) },
     ]),
   );
 }

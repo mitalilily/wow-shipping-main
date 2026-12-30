@@ -1,3 +1,4 @@
+import CourierBrandLogo from "@/components/common/CourierBrandLogo";
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Dropdown, Input, Select, Table, Tag } from "antd";
@@ -238,7 +239,7 @@ export function InternationalOrdersTable() {
     ) },
     { title: "Courier / AWB", key: "courier", width: 180, render: (_: unknown, order: any) => (
       <>
-        <strong>{order.courierName || order.courier_name || (order.awb ? "International courier" : "Awaiting booking")}</strong>
+        <span className="inline-flex items-center gap-2">{(order.courierName || order.courier_name) && <CourierBrandLogo size="sm" name={order.courierName || order.courier_name} logoUrl={order.courierLogo} />}<strong>{order.courierName || order.courier_name || (order.awb ? "International courier" : "Awaiting booking")}</strong></span>
         {order.awb && <div className="flex items-center gap-1">
           <Button type="link" size="small" className="!px-0" onClick={() => showTracking(order.awb)}>{order.awb}</Button>
           <Button type="text" size="small" aria-label={`Copy AWB ${order.awb}`} icon={<Copy size={13}/>}
