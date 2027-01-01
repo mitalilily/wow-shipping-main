@@ -7,6 +7,8 @@ import { listVisibleTrackingEvents } from "./trackingEvents.js";
 import { storedCourierException } from "../utils/courierException.js";
 import { AppError } from "../utils/AppError.js";
 import logger from "../config/logger.js";
+import { lookupExternalInternationalTracking } from "./externalInternationalTracking.js";
+import { publicExternalTracking } from "./publicExternalTracking.js";
 
 const TAG = "[PublicTools]";
 
@@ -220,6 +222,10 @@ export async function trackPublicShipment(awbInput: string): Promise<PublicTrack
   });
 
   if (!order || !order.awb) {
+    if (/^[A-Za-z0-9_-]{8,100}$/.test(awb)) {
+      const external = await lookupExternalInternationalTracking(awb);
+      return publicExternalTracking(external);
+    }
     logger.info(`${TAG} Tracking miss for AWB ${awb}`);
     throw new AppError(404, "No shipment found for this AWB number. Please check and try again.");
   }

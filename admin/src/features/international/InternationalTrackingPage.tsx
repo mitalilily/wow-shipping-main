@@ -7,23 +7,22 @@ import { TrackingHistory } from "./TrackingHistory";
 export default function InternationalTrackingPage() {
   const [params] = useSearchParams();
   const [awb, setAwb] = useState(params.get("awb") || "");
-  const [courier, setCourier] = useState("");
   const [trackedKey, setTrackedKey] = useState("");
   const debouncedAwb = useDebounce(awb.trim(), 700);
   const once = useRef("");
   const tracking = useMutation({
-    mutationFn: async (value: { awb: string; courier: string }) => {
-      const lookupKey = `${value.awb}|${value.courier}`;
+    mutationFn: async (value: string) => {
+      const lookupKey = value;
       try {
-        const order = (await api.get("/international/tracking/resolve", { params: { awb: value.awb } })).data;
+        const order = (await api.get("/international/tracking/resolve", { params: { awb: value } })).data;
         const result = (await api.get(
           `/international/sellers/${order.sellerId}/workspace/international/tracking`,
-          { params: value },
+          { params: { awb: value } },
         )).data;
         return { ...result, lookupKey };
       } catch (error: any) {
         if ((error?.status ?? error?.response?.status) !== 404) throw error;
-        const result = (await api.get("/international/tracking/live", { params: value })).data;
+        const result = (await api.get("/international/tracking/live", { params: { awb: value } })).data;
         return { ...result, lookupKey };
       }
     },
@@ -33,13 +32,12 @@ export default function InternationalTrackingPage() {
     if (value) setAwb(value);
   }, [params]);
   useEffect(() => {
-    const key = `${debouncedAwb}|${courier}`;
-    if (/^[A-Za-z0-9_-]{8,100}$/.test(debouncedAwb) && once.current !== key) {
-      once.current = key;
-      setTrackedKey(key);
-      tracking.mutate({ awb: debouncedAwb, courier });
+    if (/^[A-Za-z0-9_-]{8,100}$/.test(debouncedAwb) && once.current !== debouncedAwb) {
+      once.current = debouncedAwb;
+      setTrackedKey(debouncedAwb);
+      tracking.mutate(debouncedAwb);
     }
-  }, [debouncedAwb, courier]);
+  }, [debouncedAwb]);
   return (
     <div className="wow-international">
       <section className="wow-section">
@@ -47,10 +45,9 @@ export default function InternationalTrackingPage() {
           onSubmit={(e) => {
             e.preventDefault();
             const target = awb.trim();
-            const key = `${target}|${courier}`;
-            once.current = key;
-            setTrackedKey(key);
-            tracking.mutate({ awb: target, courier });
+            once.current = target;
+            setTrackedKey(target);
+            tracking.mutate(target);
           }}
           className="wow-order-toolbar"
         >
@@ -62,27 +59,18 @@ export default function InternationalTrackingPage() {
               onChange={(e) => setAwb(e.target.value)}
             />
           </label>
-          <label className="wow-field">
-            <span>Courier (optional)</span>
-            <select value={courier} onChange={(e) => setCourier(e.target.value)}>
-              <option value="">Detect automatically</option>
-              <option value="m5c">M5C</option>
-              <option value="shipmozo">Shipmozo</option>
-              <option value="skynet">SkyNet</option>
-            </select>
-          </label>
           <button className="wow-primary" disabled={tracking.isPending}>
             {tracking.isPending ? "Loading tracking…" : "Refresh tracking"}
           </button>
         </form>
       </section>
-      {tracking.error && tracking.variables && `${tracking.variables.awb}|${tracking.variables.courier}` === `${awb.trim()}|${courier}` && (
+      {tracking.error && tracking.variables === awb.trim() && (
         <p role="alert" className="wow-notice">
           {(tracking.error as any)?.response?.data?.error ||
             tracking.error.message}
         </p>
       )}
-      {tracking.data?.lookupKey === trackedKey && trackedKey === `${awb.trim()}|${courier}` && (
+      {tracking.data?.lookupKey === trackedKey && trackedKey === awb.trim() && (
         <section className="wow-section">
           <h2>
             {tracking.data.order.awb} · {tracking.data.order.status}

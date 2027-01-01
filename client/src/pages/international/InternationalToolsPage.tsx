@@ -16,14 +16,13 @@ export function InternationalRateCalculatorPage() { return <LiveInternationalCal
 export function InternationalTrackingPage() {
   const [params] = useSearchParams();
   const [awb, setAwb] = useState(params.get("awb") || "");
-  const [courier, setCourier] = useState("");
   const [trackedKey, setTrackedKey] = useState("");
   const debouncedAwb = useDebounce(awb.trim(), 700);
   const autoTracked = useRef("");
   const tracking = useMutation({
-    mutationFn: async (target: { awb: string; courier: string }) => ({
-      ...(await api.get("/international/tracking", { params: target })).data,
-      lookupKey: `${target.awb}|${target.courier}`,
+    mutationFn: async (target: string) => ({
+      ...(await api.get("/international/tracking", { params: { awb: target } })).data,
+      lookupKey: target,
     }),
   });
   useEffect(() => {
@@ -31,13 +30,12 @@ export function InternationalTrackingPage() {
     if (target) setAwb(target);
   }, [params]);
   useEffect(() => {
-    const key = `${debouncedAwb}|${courier}`;
-    if (/^[A-Za-z0-9_-]{8,100}$/.test(debouncedAwb) && autoTracked.current !== key) {
-      autoTracked.current = key;
-      setTrackedKey(key);
-      tracking.mutate({ awb: debouncedAwb, courier });
+    if (/^[A-Za-z0-9_-]{8,100}$/.test(debouncedAwb) && autoTracked.current !== debouncedAwb) {
+      autoTracked.current = debouncedAwb;
+      setTrackedKey(debouncedAwb);
+      tracking.mutate(debouncedAwb);
     }
-  }, [debouncedAwb, courier]);
+  }, [debouncedAwb]);
   return (
     <div className="wow-international">
       <h1>Track Your Shipment</h1>
@@ -56,10 +54,9 @@ export function InternationalTrackingPage() {
           onSubmit={(e) => {
             e.preventDefault();
             const target = awb.trim();
-            const key = `${target}|${courier}`;
-            autoTracked.current = key;
-            setTrackedKey(key);
-            tracking.mutate({ awb: target, courier });
+            autoTracked.current = target;
+            setTrackedKey(target);
+            tracking.mutate(target);
           }}
         >
           <Field label="AWB Number">
@@ -71,21 +68,13 @@ export function InternationalTrackingPage() {
               maxLength={100}
             />
           </Field>
-          <Field label="Courier" optional>
-            <select value={courier} onChange={(e) => setCourier(e.target.value)}>
-              <option value="">Detect automatically</option>
-              <option value="m5c">M5C</option>
-              <option value="shipmozo">Shipmozo</option>
-              <option value="skynet">SkyNet</option>
-            </select>
-          </Field>
           <button className="wow-primary" disabled={tracking.isPending}>
             {tracking.isPending ? "Tracking…" : "Refresh tracking"}
           </button>
         </form>
       </Section>
-      {tracking.error && tracking.variables && `${tracking.variables.awb}|${tracking.variables.courier}` === `${awb.trim()}|${courier}` && <Notice error>{errorMessage(tracking.error)}</Notice>}
-      {tracking.data?.lookupKey === trackedKey && trackedKey === `${awb.trim()}|${courier}` && (
+      {tracking.error && tracking.variables === awb.trim() && <Notice error>{errorMessage(tracking.error)}</Notice>}
+      {tracking.data?.lookupKey === trackedKey && trackedKey === awb.trim() && (
         <Section title="Shipment Details">
           <div className="wow-row">
             <CarrierLogo carrier={tracking.data.order.carrier} />

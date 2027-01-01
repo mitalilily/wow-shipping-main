@@ -18,6 +18,7 @@ import { Container, PageHero, CtaBanner } from "@/components/common";
 import { scrollFadeUp, staggeredChild, animationConfig } from "@/config/animations";
 import { brand } from "@/config";
 import { apiAssetUrl } from "@/lib/api";
+import { useDebounce } from "@/hooks/useDebounce";
 import {
   usePublicTracking,
   type PublicTrackingEvent,
@@ -77,8 +78,14 @@ function statusIcon(status: string | null) {
 
 function formatWhen(iso: string | null): string {
   if (!iso) return "—";
+  const localScan = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?$/.exec(iso);
+  if (localScan) {
+    const [, year, month, day, hour, minute] = localScan;
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${day} ${months[Number(month) - 1] || month} ${year}, ${hour}:${minute}`;
+  }
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString("en-IN", {
     // The scan happened in India; a consignee reading this from anywhere else
     // should see the same clock the courier's own portal shows.
@@ -137,7 +144,7 @@ function ShipmentSummary({ shipment }: { shipment: PublicTrackingResult }) {
       label: shipment.deliveredAt ? "Delivered On" : "Picked Up On",
       value: formatWhen(shipment.deliveredAt ?? shipment.pickedUpAt),
     },
-  ];
+  ].filter((fact) => fact.value !== "—");
 
   return (
     <div className="bg-background border border-border-light rounded-2xl p-6 sm:p-8 mb-8">
@@ -188,14 +195,14 @@ function ShipmentSummary({ shipment }: { shipment: PublicTrackingResult }) {
         </p>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {facts.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {facts.map((f) => (
           <div key={f.label}>
             <p className="text-xs text-muted mb-1.5">{f.label}</p>
             <p className="text-sm font-medium text-foreground">{f.value}</p>
           </div>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -268,16 +275,20 @@ export function TrackShipmentPage() {
   const [searchParams] = useSearchParams();
   const [awbNumber, setAwbNumber] = useState(searchParams.get("awb")?.trim() ?? "");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const debouncedAwb = useDebounce(awbNumber.trim(), 700);
+  const autoTracked = useRef("");
 
   const trackMutation = usePublicTracking();
-  const shipment = trackMutation.data ?? null;
-  const loading = trackMutation.isPending;
-  const error = trackMutation.error?.message ?? null;
+  const currentLookup = trackMutation.variables === awbNumber.trim();
+  const shipment = currentLookup ? trackMutation.data ?? null : null;
+  const loading = currentLookup && trackMutation.isPending;
+  const error = currentLookup ? trackMutation.error?.message ?? null : null;
 
   const handleTrack = (e: React.FormEvent) => {
     e.preventDefault();
     const awb = awbNumber.trim();
     if (!awb) return;
+    autoTracked.current = awb;
     trackMutation.mutate(awb);
   };
 
@@ -287,11 +298,16 @@ export function TrackShipmentPage() {
    * so arriving with an AWB must show the status, not an empty search box.
    */
   const autoAwb = searchParams.get("awb")?.trim() ?? "";
-  const trackRef = useRef(trackMutation.mutate);
-  trackRef.current = trackMutation.mutate;
   useEffect(() => {
-    if (autoAwb) trackRef.current(autoAwb);
+    if (autoAwb) setAwbNumber(autoAwb);
   }, [autoAwb]);
+  useEffect(() => {
+    if (!debouncedAwb) autoTracked.current = "";
+    if (/^[A-Za-z0-9_/-]{6,64}$/.test(debouncedAwb) && autoTracked.current !== debouncedAwb) {
+      autoTracked.current = debouncedAwb;
+      trackMutation.mutate(debouncedAwb);
+    }
+  }, [debouncedAwb]);
 
   return (
     <>
@@ -324,9 +340,11 @@ export function TrackShipmentPage() {
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-muted pointer-events-none" />
               <input
                 type="text"
+                aria-label="AWB / tracking number"
                 value={awbNumber}
                 onChange={(e) => setAwbNumber(e.target.value)}
                 placeholder="Enter AWB / tracking number"
+                maxLength={64}
                 className="w-full h-12 pl-10 pr-4 text-sm text-foreground bg-transparent border-none outline-none placeholder:text-tertiary"
               />
             </div>

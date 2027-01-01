@@ -71,9 +71,13 @@ export const publicToolsApi = {
   },
 
   trackShipment: async (awb: string): Promise<PublicTrackingResult> => {
-    const { data } = await api.get<{ success: boolean; data: PublicTrackingResult }>(
-      `/public/track/${encodeURIComponent(awb.trim())}`,
-    );
-    return data.data;
+    try {
+      const { data } = await api.get<{ success: boolean; data: PublicTrackingResult }>(
+        `/public/track/${encodeURIComponent(awb.trim())}`,
+      );
+      return data.data;
+    } catch (error: any) {
+      throw new Error(error?.response?.data?.error || error?.message || "Tracking is unavailable right now.");
+    }
   },
 };
