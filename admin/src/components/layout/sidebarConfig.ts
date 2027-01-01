@@ -43,6 +43,7 @@ const item = (
 ): NavItem => ({ label, path, icon, requiresPermission: permission });
 export const sidebarConfig: SidebarEntry[] = [
   { ...item("Dashboard", "/", LayoutDashboard), section: "MAIN" },
+  { ...item("Shipment Tracking", "/order-tracking", MapPin), section: "MAIN" },
   {
     label: "Shipment Booking",
     icon: Package,
@@ -51,7 +52,6 @@ export const sidebarConfig: SidebarEntry[] = [
       item("Domestic Orders", "/orders", Package),
       { ...item("International Orders", "/orders/international", Truck), requiresRole: "superadmin" },
       item("Create Shipment", "/orders/create", Package, "order.update_status"),
-      item("Shipment Tracking", "/order-tracking", MapPin),
       item("NDR Orders", "/ops/ndr", Truck),
       item(
         "Weight Discrepancies",

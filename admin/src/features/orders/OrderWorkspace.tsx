@@ -1,7 +1,6 @@
 import { Button, Drawer } from "antd";
 import { ArrowUpFromLine, Globe, Package, Plus, Truck } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import type { ReactNode } from "react";
 import "./order-workspace.css";
 
@@ -9,7 +8,6 @@ export function OrderListHeader({ international = false, canCreate = true }: {
   international?: boolean;
   canCreate?: boolean;
 }) {
-  const { isSuperadmin } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   function show(panel: string) {
@@ -24,10 +22,6 @@ export function OrderListHeader({ international = false, canCreate = true }: {
         <span className="order-list-icon">{international ? <Globe size={21} /> : <Package size={21} />}</span>
         <h1>{international ? "International Orders" : "Domestic Orders"}</h1>
       </div>
-      <nav className="order-list-nav" aria-label="Order lists">
-        {!international && <Link to="/orders" aria-current="page">Domestic</Link>}
-        {isSuperadmin && <Link to="/orders/international" aria-current={international ? "page" : undefined}>International</Link>}
-      </nav>
       <div className="order-list-actions">
         <Button icon={<Truck size={16} />} onClick={() => show("track")}>Track shipment</Button>
         {canCreate && <>

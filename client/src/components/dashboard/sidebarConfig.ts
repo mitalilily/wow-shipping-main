@@ -63,7 +63,6 @@ export const navGroups: NavGroup[] = [
             requiresPermission: "orders.view",
           },
           { label: "International Orders", href: "/international/orders", icon: ShoppingCart, requiresPermission: "orders.view" },
-          { label: "International Bulk Upload", href: "/international/orders/bulk-upload", icon: Plus, requiresPermission: "orders.create" },
           {
             label: "Add Order",
             href: "/orders/create",
@@ -112,7 +111,6 @@ export const navGroups: NavGroup[] = [
         children: [
           { label: "API Documentation", href: "/developers/api", icon: Code2 },
           { label: "Track Shipments", href: "/tools/order-tracking", icon: Briefcase, requiresPermission: "tools.view" },
-          { label: "International Tracking", href: "/tools/international-tracking", icon: Briefcase, requiresPermission: "tools.view" },
           {
             label: "Rate Calculator",
             href: "/tools/rate-calculator",
@@ -123,12 +121,6 @@ export const navGroups: NavGroup[] = [
             label: "Rate Card",
             href: "/tools/rate-card",
             icon: CreditCard,
-            requiresPermission: "tools.view",
-          },
-          {
-            label: "International Rate Calculator",
-            href: "/tools/international-rate-calculator",
-            icon: Calculator,
             requiresPermission: "tools.view",
           },
           {

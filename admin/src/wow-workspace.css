@@ -1339,6 +1339,11 @@
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
+.wow-tracking-timeline li > .wow-tracking-timeline__location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 .wow-tracking-history__empty { margin: 0; padding: 22px; color: #526983; }
 @media (max-width: 600px) {
   .wow-tracking-timeline { padding: 17px 12px 0 18px; }

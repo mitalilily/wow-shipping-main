@@ -1,4 +1,3 @@
-import { ShippingTabs } from "@/pages/international/common";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -1316,12 +1315,15 @@ export function OrdersPage({ type }: OrdersPageProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
       >
-        <ShippingTabs orders />
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 sm:justify-between mb-5">
           <div>
             <h1 className="text-lg font-bold text-foreground">{title}</h1>
             <p className="text-xs text-muted mt-0.5">{description}</p>
           </div>
+          {!draftsOnly && <Link
+            to={type === "b2b" ? "/orders/b2b/bulk-upload" : "/orders/b2c/bulk-upload"}
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-foreground border border-border-light hover:bg-surface-muted transition-colors no-underline"
+          ><Upload className="w-4 h-4" />Bulk Upload</Link>}
           {type === "b2c" && (
             <Tooltip title="Pull latest orders from active Shopify stores">
               <button
@@ -1372,7 +1374,6 @@ export function OrdersPage({ type }: OrdersPageProps) {
       transition={{ duration: 0.35 }}
       className="space-y-4"
     >
-      <ShippingTabs orders />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 sm:justify-between">
         <div>
@@ -1397,9 +1398,9 @@ export function OrdersPage({ type }: OrdersPageProps) {
               </button>
             </Tooltip>
           )}
-          {(type === "b2c" || type === "b2b") && (
+          {!draftsOnly && (
             <Link
-              to={`/orders/${type}/bulk-upload`}
+              to={type === "b2b" ? "/orders/b2b/bulk-upload" : "/orders/b2c/bulk-upload"}
               className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-foreground border border-border-light hover:bg-surface-muted transition-colors no-underline"
             >
               <Upload className="w-4 h-4" />

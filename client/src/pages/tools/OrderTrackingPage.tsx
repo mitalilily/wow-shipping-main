@@ -1,23 +1,14 @@
 import { useEffect, useState } from "react";
-import { Button, Input, Segmented, Tag, Timeline } from "antd";
-import {
-  Search,
-  Package,
-  Truck,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  RotateCcw,
-  XCircle,
-  MapPin,
-} from "lucide-react";
+import { Button, Input, Segmented, Tag } from "antd";
+import { Search } from "lucide-react";
+import { TrackingHistory } from "@/pages/international/TrackingHistory";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Loading } from "@/components/common/Loading";
 import { CourierMark } from "@/components/common/CourierMark";
 import { DatePresetFilter, resolveDatePresetRange } from "@/components/common";
 import { ordersApi, type Order, type TrackingEvent } from "@/lib/ordersApi";
-import { formatCurrency, formatDate, formatTime, formatKeyword } from "@/lib/utils";
+import { formatCurrency, formatDate, formatKeyword } from "@/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -286,43 +277,21 @@ function OrderTrackingDetail({
       </div>
 
       {/* Tracking timeline */}
-      <div className="lg:col-span-2 bg-background-elevated border border-border rounded-xl p-5">
-        <h3 className="font-semibold text-foreground mb-4">Tracking Timeline</h3>
-
+      <div className="lg:col-span-2">
         {isLoading ? (
           <Loading tip="Loading tracking..." />
-        ) : events.length === 0 ? (
-          <EmptyState description="No tracking events yet." />
         ) : (
-          <Timeline
-            items={events.map((event) => ({
-              color: getEventColor(event.statusCode),
-              dot: getEventDot(event.statusCode),
-              children: (
-                <div className="pb-2">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="font-medium text-foreground">
-                      {event.statusCode === "courier_exception" ? event.remarks || event.statusText : formatKeyword(event.statusCode)}
-                    </span>
-                    <span className="text-xs text-muted">
-                      {`${formatDate(event.eventTimestamp || event.createdAt)} ${formatTime(event.eventTimestamp || event.createdAt)}`}
-                    </span>
-                  </div>
-                  {event.statusText && (
-                    <p className="text-sm text-muted">{event.statusText}</p>
-                  )}
-                  {event.location && (
-                    <p className="text-xs text-muted mt-0.5">
-                      <MapPin className="inline w-3 h-3 mr-0.5" />
-                      {event.location}
-                    </p>
-                  )}
-                  {event.remarks && (
-                    <p className="text-xs text-muted italic mt-0.5">{event.remarks}</p>
-                  )}
-                </div>
-              ),
-            }))}
+          <TrackingHistory
+            events={events.map((event) => {
+              const title = event.statusCode === "courier_exception" ? event.remarks || event.statusText : formatKeyword(event.statusCode);
+              return {
+                stage: event.statusCode,
+                title,
+                description: [event.statusText, event.remarks].filter((detail) => detail && detail !== title).join(" · "),
+                location: event.location,
+                occurred_at: event.eventTimestamp || event.createdAt,
+              };
+            })}
           />
         )}
       </div>
@@ -368,36 +337,6 @@ function StatusTag({ status }: { status: string }) {
       {formatKeyword(status)}
     </Tag>
   );
-}
-
-function getEventColor(statusCode: string): string {
-  if (statusCode === "delivered") return "green";
-  if (statusCode.includes("rto") || statusCode === "ndr" || statusCode === "lost") return "red";
-  if (statusCode === "cancelled") return "gray";
-  return "blue";
-}
-
-function getEventDot(statusCode: string): React.ReactNode {
-  const size = "w-4 h-4";
-  switch (statusCode) {
-    case "delivered":
-      return <CheckCircle2 className={`${size} text-green-500`} />;
-    case "in_transit":
-    case "shipped":
-      return <Truck className={`${size} text-blue-500`} />;
-    case "out_for_delivery":
-      return <Package className={`${size} text-orange-500`} />;
-    case "ndr":
-      return <AlertTriangle className={`${size} text-red-500`} />;
-    case "rto_initiated":
-    case "rto_in_transit":
-    case "rto_delivered":
-      return <RotateCcw className={`${size} text-red-500`} />;
-    case "cancelled":
-      return <XCircle className={`${size} text-gray-400`} />;
-    default:
-      return <Clock className={`${size} text-blue-500`} />;
-  }
 }
 
 export default OrderTrackingPage;

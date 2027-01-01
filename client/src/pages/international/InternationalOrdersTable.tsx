@@ -262,16 +262,6 @@ export function InternationalOrdersTable({
           </Link>
         </div>
       </div>
-      <nav className="wow-tabs" aria-label="Order type">
-        <Link to={admin ? "/orders?type=B2C" : "/orders?type=B2C"}>B2C</Link>
-        <Link to="/orders?type=B2B">B2B</Link>
-        <Link
-          aria-current="page"
-          to={admin ? "/orders/international" : "/international/orders"}
-        >
-          International
-        </Link>
-      </nav>
       <section className="wow-section">
         <div
           className="wow-status-tabs"

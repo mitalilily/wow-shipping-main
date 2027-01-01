@@ -1,21 +1,23 @@
-import { Activity } from "lucide-react";
+import { Activity, MapPin } from "lucide-react";
 
 type TrackingEvent = {
   title?: string;
   status?: string;
   description?: string;
+  location?: string;
+  stage?: string;
   occurred_at?: string;
 };
 
 function eventStage(event: TrackingEvent) {
-  const title = (event.title || event.status || "").trim();
-  const text = (/^(na|n\/a|update)?$/i.test(title) ? event.description || "" : title).toLowerCase();
-  if (/failed|exception|undeliver|not delivered|return to origin|\brto\b|cancelled|canceled/.test(text)) return "exception";
+  const title = (event.stage || event.title || event.status || "").trim();
+  const text = (/^(na|n\/a|update)?$/i.test(title) ? event.description || "" : title).replace(/[_-]+/g, " ").toLowerCase();
+  if (/failed|exception|undeliver|not delivered|return to origin|rto|ndr|lost|cancelled|canceled/.test(text)) return "exception";
   if (/\bdelivered\b|delivery completed|signed for/.test(text)) return "delivered";
   if (/out for delivery|delivery vehicle/.test(text)) return "out-for-delivery";
   if (/customs|clearance|clearing agency|government agency|import scan|export scan/.test(text)) return "customs";
   if (/pickup|picked up|collected/.test(text)) return "pickup";
-  if (/label created|created a label|information received|manifest|booked/.test(text)) return "created";
+  if (/\bcreated\b|label created|information received|manifest|booked/.test(text)) return "created";
   if (/transit|facility|depart|arriv|processing|dispatch|handover|shipment received|shipped/.test(text)) return "transit";
   return "update";
 }
@@ -61,6 +63,7 @@ export function TrackingHistory({ events }: { events?: TrackingEvent[] }) {
                   {event.occurred_at && <time>{displayTime(event.occurred_at)}</time>}
                 </div>
                 <strong>{event.title || event.status || "Tracking update"}</strong>
+                {event.location && <p className="wow-tracking-timeline__location"><MapPin size={13} aria-hidden="true" />{event.location}</p>}
                 {event.description && <p>{event.description}</p>}
               </li>
             );
