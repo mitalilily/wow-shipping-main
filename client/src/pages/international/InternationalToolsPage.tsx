@@ -5,8 +5,8 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
 import { TrackingHistory } from "./TrackingHistory";
+import { TrackingJourney } from "@/components/tracking/TrackingJourney";
 import {
-  CarrierLogo,
   errorMessage,
   Field,
   Notice,
@@ -75,16 +75,11 @@ export function InternationalTrackingPage() {
       </Section>
       {tracking.error && tracking.variables === awb.trim() && <Notice error>{errorMessage(tracking.error)}</Notice>}
       {tracking.data?.lookupKey === trackedKey && trackedKey === awb.trim() && (
-        <Section title="Shipment Details">
-          <div className="wow-row">
-            <CarrierLogo carrier={tracking.data.order.carrier} />
-            <span className="wow-status">{tracking.data.order.status}</span>
-          </div>
-          <p>{tracking.data.order.reference}</p>
-          <p>AWB: {tracking.data.order.awb}</p>
+        <div className="wow-tracking-result">
+          <TrackingJourney awb={tracking.data.order.awb} status={tracking.data.order.status} carrier="International courier services" reference={tracking.data.order.reference} />
           {tracking.data.message && tracking.data.message !== "Live courier tracking" && <Notice>{tracking.data.message}</Notice>}
           <TrackingHistory events={tracking.data.events} />
-        </Section>
+        </div>
       )}
     </div>
   );

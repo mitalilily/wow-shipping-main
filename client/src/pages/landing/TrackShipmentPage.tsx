@@ -19,6 +19,7 @@ import { scrollFadeUp, staggeredChild, animationConfig } from "@/config/animatio
 import { brand } from "@/config";
 import { apiAssetUrl } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
+import { TrackingJourney } from "@/components/tracking/TrackingJourney";
 import {
   usePublicTracking,
   type PublicTrackingEvent,
@@ -130,9 +131,6 @@ const faqs = [
    ═══════════════════════════════════════════════════════════ */
 
 function ShipmentSummary({ shipment }: { shipment: PublicTrackingResult }) {
-  const meta = shipment.courierException
-    ? { label: shipment.courierException.label, pill: "bg-amber-50 border-amber-300 text-amber-900", dot: "bg-amber-500" }
-    : statusMeta(shipment.status);
   const courierLogo = apiAssetUrl(shipment.courier.logoUrl);
   const courierName = shipment.courier.name ?? "Courier";
 
@@ -146,65 +144,7 @@ function ShipmentSummary({ shipment }: { shipment: PublicTrackingResult }) {
     },
   ].filter((fact) => fact.value !== "—");
 
-  return (
-    <div className="bg-background border border-border-light rounded-2xl p-6 sm:p-8 mb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-border-light bg-white overflow-hidden shrink-0">
-              {courierLogo ? (
-                <img
-                  src={courierLogo}
-                  alt={`${courierName} logo`}
-                  className="max-h-9 max-w-9 object-contain"
-                  loading="lazy"
-                />
-              ) : (
-                <Truck className="w-5 h-5 text-primary" />
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs text-muted uppercase tracking-wide mb-1">
-                Courier Partner
-              </p>
-              <p className="text-sm font-semibold text-foreground truncate">
-                {courierName}
-              </p>
-            </div>
-          </div>
-          <div className="mt-4">
-            <p className="text-xs text-muted uppercase tracking-wide mb-1">
-              Tracking Number
-            </p>
-            <p className="text-lg font-bold text-foreground font-mono break-all">
-              {shipment.awb}
-            </p>
-          </div>
-        </div>
-        <div
-          className={`flex items-center gap-2 px-3.5 py-1.5 border rounded-full ${meta.pill}`}
-        >
-          <span className={`w-2 h-2 rounded-full ${meta.dot}`} />
-          <span className="text-xs font-semibold">{meta.label}</span>
-        </div>
-      </div>
-
-      {shipment.currentStatusText && (
-        <p className="text-sm text-foreground/80 mb-6">
-          {shipment.currentStatusText}
-        </p>
-      )}
-
-      {facts.length > 0 && <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {facts.map((f) => (
-          <div key={f.label}>
-            <p className="text-xs text-muted mb-1.5">{f.label}</p>
-            <p className="text-sm font-medium text-foreground">{f.value}</p>
-          </div>
-        ))}
-      </div>}
-    </div>
-  );
+  return <TrackingJourney awb={shipment.awb} status={statusMeta(shipment.status).label} alert={shipment.courierException?.label} carrier={courierName} logoUrl={courierLogo} facts={facts} />;
 }
 
 /* ═══════════════════════════════════════════════════════════

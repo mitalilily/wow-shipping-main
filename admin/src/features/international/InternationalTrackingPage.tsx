@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
 import { TrackingHistory } from "./TrackingHistory";
+import { TrackingJourney } from "./TrackingJourney";
 export default function InternationalTrackingPage() {
   const [params] = useSearchParams();
   const [awb, setAwb] = useState(params.get("awb") || "");
@@ -71,13 +72,11 @@ export default function InternationalTrackingPage() {
         </p>
       )}
       {tracking.data?.lookupKey === trackedKey && trackedKey === awb.trim() && (
-        <section className="wow-section">
-          <h2>
-            {tracking.data.order.awb} · {tracking.data.order.status}
-          </h2>
+        <div className="wow-tracking-result">
+          <TrackingJourney awb={tracking.data.order.awb} status={tracking.data.order.status} carrier="International courier services" reference={tracking.data.order.reference} />
           {tracking.data.message && tracking.data.message !== "Live courier tracking" && <p>{tracking.data.message}</p>}
           <TrackingHistory events={tracking.data.events} />
-        </section>
+        </div>
       )}
     </div>
   );
