@@ -49,10 +49,12 @@ import {
 } from "./shipmozoInternational.js";
 import { generateInternationalHouseLabel } from "../services/documents/index.js";
 import { shipmozoScanTime } from "../services/shipmozoTracking.js";
+import { lookupExternalInternationalTracking, trackingCarrier } from "../services/externalInternationalTracking.js";
 import { skynetConfigured } from "../services/skynetAccount.js";
 import { m5cAccount } from "../services/m5cAccounts.js";
 import { m5cConfigured } from "../services/m5cAccounts.js";
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -918,18 +920,21 @@ internationalRouter.post(
 );
 internationalRouter.get(
   "/tracking",
+  rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }),
   asyncHandler(async (req, res) => {
     const awb = String(req.query.awb || "").trim();
     if (!/^[\w-]{4,100}$/.test(awb))
       throw new AppError(400, "Enter a valid AWB");
+    const selected = trackingCarrier(req.query.courier);
     const [order] = await rows(
       sql`SELECT id,reference,carrier,status,awb,demo_booking,updated_at FROM wowshipping_international_orders WHERE user_id=${req.userId!}::uuid AND awb=${awb}`,
     );
-    if (!order)
-      throw new AppError(
-        404,
-        "No international shipment with this AWB was found in your account",
-      );
+    if (!order || (selected && selected !== order.carrier)) {
+      if (res.locals.isDemo) throw new AppError(404, "No shipment found for this AWB");
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await lookupExternalInternationalTracking(awb, selected));
+      return;
+    }
     const savedTracking = async () => (await rows(sql`SELECT status,title,description,occurred_at
       FROM wowshipping_international_tracking WHERE order_id=${order.id}::uuid
       AND user_id=${req.userId!}::uuid AND fingerprint IS NOT NULL
@@ -1043,6 +1048,13 @@ export function createInternationalAdminRouter(demo = false) {
   } else adminInternationalRouter.use(requireSuperadminAuth);
   if (!demo) {
     adminInternationalRouter.use("/purchase",purchaseRouter);
+    adminInternationalRouter.get("/tracking/live",
+      rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false }),
+      asyncHandler(async(req,res)=>{
+        const awb=String(req.query.awb||"").trim();
+        res.setHeader("Cache-Control", "no-store");
+        res.json(await lookupExternalInternationalTracking(awb,trackingCarrier(req.query.courier)));
+      }));
     adminInternationalRouter.get("/orders/:id/courier-responses", asyncHandler(async (req, res) => {
       const id = uuid(req.params.id);
       const [order] = await rows(sql`SELECT user_id FROM wowshipping_international_orders WHERE id=${id}::uuid`);
