@@ -70,7 +70,7 @@ export function InternationalTrackingPage() {
               maxLength={100}
             />
           </Field>
-          <Field label="Courier (optional)">
+          <Field label="Courier" optional>
             <select value={courier} onChange={(e) => setCourier(e.target.value)}>
               <option value="">Detect automatically</option>
               <option value="m5c">M5C</option>
