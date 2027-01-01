@@ -21,7 +21,7 @@ export default function InternationalTrackingPage() {
         )).data;
         return { ...result, lookupKey };
       } catch (error: any) {
-        if (error?.response?.status !== 404) throw error;
+        if ((error?.status ?? error?.response?.status) !== 404) throw error;
         const result = (await api.get("/international/tracking/live", { params: value })).data;
         return { ...result, lookupKey };
       }
