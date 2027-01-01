@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
+import { TrackingHistory } from "./TrackingHistory";
 export default function InternationalTrackingPage() {
   const [params] = useSearchParams();
   const [awb, setAwb] = useState(params.get("awb") || "");
@@ -86,19 +87,8 @@ export default function InternationalTrackingPage() {
           <h2>
             {tracking.data.order.awb} · {tracking.data.order.status}
           </h2>
-          <p>{tracking.data.message}</p>
-          <ol className="wow-tracking-timeline">
-            {tracking.data.events?.map((e: any, i: number) => (
-              <li key={i}>
-                <strong>{e.title || e.status}</strong>
-                <p>{e.description}</p>
-                <time>{e.occurred_at}</time>
-              </li>
-            ))}
-          </ol>
-          {!tracking.data.events?.length && (
-            <p>No courier scans available yet.</p>
-          )}
+          {tracking.data.message && tracking.data.message !== "Live courier tracking" && <p>{tracking.data.message}</p>}
+          <TrackingHistory events={tracking.data.events} />
         </section>
       )}
     </div>

@@ -1228,3 +1228,106 @@
     margin: 12px 0 0;
   }
 }
+
+/* Courier scans share one compact timeline in tracking and order details. */
+.wow-tracking-history {
+  margin-top: 18px;
+  overflow: hidden;
+  border: 1px solid #dce6f1;
+  border-radius: 14px;
+  background: #fff;
+}
+.wow-tracking-history__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 19px;
+  border-bottom: 1px solid #e4ebf3;
+  color: #173b68;
+}
+.wow-tracking-history__header h3 {
+  margin: 0;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+.wow-tracking-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 20px 22px 2px 28px;
+}
+.wow-tracking-timeline li {
+  --tracking-ink: #315c86;
+  --tracking-soft: #edf4fb;
+  --tracking-edge: #cdddec;
+  position: relative;
+  margin-left: 7px;
+  padding: 0 10px 24px 27px;
+  border-left: 2px solid #dce6f1;
+  color: #152c46;
+}
+.wow-tracking-timeline li:last-child { border-left-color: transparent; }
+.wow-tracking-timeline li::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: -8px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--tracking-ink);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+.wow-tracking-timeline li:first-child::before { background: var(--tracking-ink); }
+.wow-tracking-timeline li[data-stage="delivered"] { --tracking-ink: #08754a; --tracking-soft: #e8f8ef; --tracking-edge: #b8e5cf; }
+.wow-tracking-timeline li[data-stage="out-for-delivery"] { --tracking-ink: #a85b08; --tracking-soft: #fff3df; --tracking-edge: #f6d7a5; }
+.wow-tracking-timeline li[data-stage="exception"] { --tracking-ink: #ad3441; --tracking-soft: #fff0f1; --tracking-edge: #f3c3c9; }
+.wow-tracking-timeline li[data-stage="customs"] { --tracking-ink: #6547ae; --tracking-soft: #f3efff; --tracking-edge: #d8cafa; }
+.wow-tracking-timeline li[data-stage="pickup"] { --tracking-ink: #086e79; --tracking-soft: #e7f7f8; --tracking-edge: #b7e2e6; }
+.wow-tracking-timeline li[data-stage="created"] { --tracking-ink: #526779; --tracking-soft: #f1f5f8; --tracking-edge: #d5e0e8; }
+.wow-tracking-timeline li[data-stage="transit"] { --tracking-ink: #275db3; --tracking-soft: #edf3ff; --tracking-edge: #cbdafa; }
+.wow-tracking-timeline__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 11px;
+  margin-bottom: 7px;
+}
+.wow-tracking-timeline__badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 23px;
+  padding: 2px 9px;
+  border: 1px solid var(--tracking-edge);
+  border-radius: 999px;
+  background: var(--tracking-soft);
+  color: var(--tracking-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.wow-tracking-timeline time {
+  color: #526983;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wow-tracking-timeline li > strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.wow-tracking-timeline li > p {
+  margin: 4px 0 0;
+  color: #526983;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.wow-tracking-history__empty { margin: 0; padding: 22px; color: #526983; }
+@media (max-width: 600px) {
+  .wow-tracking-timeline { padding: 17px 12px 0 18px; }
+  .wow-tracking-timeline li { padding-left: 20px; padding-right: 2px; }
+}

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useDebounce } from "@/hooks/useDebounce";
+import { TrackingHistory } from "./TrackingHistory";
 import {
   CarrierLogo,
   errorMessage,
@@ -92,22 +93,8 @@ export function InternationalTrackingPage() {
           </div>
           <p>{tracking.data.order.reference}</p>
           <p>AWB: {tracking.data.order.awb}</p>
-          <Notice>{tracking.data.message}</Notice>
-          <ol className="wow-tracking-timeline">
-            {tracking.data.events?.map((event: any, index: number) => (
-              <li key={event.stage ?? index}>
-                <strong>{event.title}</strong>
-                <p>{event.description}</p>
-                {event.occurred_at && (
-                  <time>
-                    {Number.isNaN(Date.parse(event.occurred_at))
-                      ? event.occurred_at
-                      : new Date(event.occurred_at).toLocaleString()}
-                  </time>
-                )}
-              </li>
-            ))}
-          </ol>
+          {tracking.data.message && tracking.data.message !== "Live courier tracking" && <Notice>{tracking.data.message}</Notice>}
+          <TrackingHistory events={tracking.data.events} />
         </Section>
       )}
     </div>

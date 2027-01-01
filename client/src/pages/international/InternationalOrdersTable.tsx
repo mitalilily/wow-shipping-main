@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Copy, MoreHorizontal } from "lucide-react";
 import { BulkBooking } from "./BulkBooking";
+import { TrackingHistory } from "./TrackingHistory";
 const InternationalBulkUpload = lazy(() => import("./InternationalBulkUpload"));
 const groups: any = {
   all: [],
@@ -549,19 +550,8 @@ export function InternationalOrdersTable({
               Close tracking
             </button>
           </div>
-          <p>{tracking.message}</p>
-          <ol className="wow-tracking-timeline">
-            {tracking.events?.map((e: any, i: number) => (
-              <li key={i}>
-                <strong>{e.title || e.status}</strong>
-                <p>{e.description}</p>
-                <time>{e.occurred_at}</time>
-              </li>
-            ))}
-          </ol>
-          {!tracking.events?.length && (
-            <p>No courier scans are available yet.</p>
-          )}
+          {tracking.message && tracking.message !== "Live courier tracking" && <p>{tracking.message}</p>}
+          <TrackingHistory events={tracking.events} />
         </section>
       )}
       {booking && (
